@@ -30,9 +30,26 @@ const xml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 // ── Pre Booking ──────────────────────────────────────────────────────────────
 const PB = 'nvocc.pre.booking';
-button(PB, 'action_change_status', async () => input('Change Status', 'cf_set_state', {
-  kind: 'select', options: states(PB).filter(([k]) => ['draft', 'cro_generated', 'expire', 'cancel'].includes(k)),
-}));
+// Upstream opens wizard.nvocc.pre.booking.status (status + change reason).
+const wizardAction = (model, name, context) => ({
+  type: 'ir.actions.act_window', res_model: model, name, target: 'new', views: [[false, 'form']], context,
+});
+button(PB, 'action_change_status', async (ids) => {
+  const r = await one(PB, ids);
+  return wizardAction('wizard.nvocc.pre.booking.status', 'Change Status', { default_pre_booking_id: ids[0], default_pre_booking_state_state: r.state });
+});
+button('wizard.nvocc.pre.booking.status', 'action_change_status', async (ids, kw, ctx) => {
+  const w = await one('wizard.nvocc.pre.booking.status', ids);
+  const pbId = Number(w.pre_booking_id);
+  if (!pbId) throw err(422, 'Pre Booking is required');
+  const target = w.state || w.state_draft;
+  if (target === 'cro_generated') {
+    const lines = await R.MODELS['nvocc.pre.booking.container.lines'].count({ where: { pre_booking_id: String(pbId) } });
+    const pb = await one(PB, [pbId]);
+    if (!lines && pb.packaging_mode !== 'package') throw err(422, 'Please add container details before generating the CRO.');
+  }
+  await set(PB, [pbId], { state: target, ...(w.change_reason_id ? { change_reason_id: Number(w.change_reason_id) } : {}), ...(w.remark ? { add_remark: w.remark } : {}) }, ctx);
+});
 button(PB, 'cf_set_state', async (ids, kw, ctx) => {
   const r = await one(PB, ids);
   if (kw.value === 'cro_generated') {
@@ -93,7 +110,18 @@ button(PB, 'action_create_export_job', async (ids, kw, ctx) => {
 
 // ── Jobs ─────────────────────────────────────────────────────────────────────
 const JOB = 'nvocc.service.job';
-button(JOB, 'action_change_status', async () => input('Change Status', 'cf_set_state', { kind: 'select', options: states(JOB) }));
+// Upstream opens wizard.service.job.status (status + shipment change reason).
+button(JOB, 'action_change_status', async (ids) => {
+  const j = await one(JOB, ids);
+  return wizardAction('wizard.service.job.status', 'Change Status', { default_nvocc_service_job_id: ids[0], default_export_state: j.state, default_state: j.state });
+});
+button('wizard.service.job.status', 'action_change_status', async (ids, kw, ctx) => {
+  const w = await one('wizard.service.job.status', ids);
+  const jobId = Number(w.nvocc_service_job_id);
+  const target = w.export_state || w.state;
+  if (!jobId || !target) throw err(422, 'Choose the new status');
+  await set(JOB, [jobId], { state: target }, ctx);
+});
 button(JOB, 'cf_set_state', async (ids, kw, ctx) => set(JOB, ids, { state: kw.value }, ctx));
 button(JOB, 'action_request_for_direct_do', async (ids, kw, ctx) => set(JOB, ids, { state: 'request_for_do' }, ctx));
 button(JOB, 'action_do_generate', async (ids, kw, ctx) => {
@@ -174,12 +202,79 @@ button(MAN, 'action_export_xml', async (ids) => {
   return download(`${String(m.name).replace(/\W+/g, '_')}.xml`, 'application/xml', `<?xml version="1.0" encoding="UTF-8"?>\n<manifest no="${xml(m.name)}" voyage="${xml(m.voyage_number)}" igm="${xml(m.igm_no)}">\n${await jobXml(jobs)}\n</manifest>\n`);
 });
 const manifestJobs = async (ids) => R.MODELS[JOB].findAll({ where: { job_manifest_id: String(ids[0]) }, order: [['index_number', 'ASC']], raw: true });
-button(MAN, 'action_open_generate_weboc_form', async (ids) => {
-  const m = await one(MAN, ids);
-  const jobs = await manifestJobs(ids);
-  await R.MODELS[JOB].update({ is_weboc_generated: true }, { where: { job_manifest_id: String(m.id) } });
+// Upstream opens generate.manifest.weboc.wizard (index range or chosen jobs).
+button(MAN, 'action_open_generate_weboc_form', async (ids) => wizardAction('generate.manifest.weboc.wizard', 'Generate WeBOC', { default_manifest_id: ids[0], default_show_csv_button: true }));
+button('generate.manifest.weboc.wizard', 'action_generate_csv', async (ids) => {
+  const w = await one('generate.manifest.weboc.wizard', ids);
+  const m = await one(MAN, [Number(w.manifest_id)]);
+  let jobs = await manifestJobs([m.id]);
+  const chosen = Array.isArray(w.job_ids) ? w.job_ids.map(Number) : [];
+  if (chosen.length) jobs = jobs.filter((j) => chosen.includes(j.id));
+  else if (w.from_index || w.to_index) jobs = jobs.filter((j) => (!w.from_index || String(j.index_number) >= String(w.from_index)) && (!w.to_index || String(j.index_number) <= String(w.to_index)));
+  if (!jobs.length) throw err(409, 'No jobs in that index range.');
+  await R.MODELS[JOB].update({ is_weboc_generated: true }, { where: { id: { [Op.in]: jobs.map((j) => j.id) } } });
   return download(`weboc_${String(m.name).replace(/\W+/g, '_')}.csv`, 'text/csv', await manifestCsv(jobs));
 });
+
+// ── Invoice / bill from job charges (service.job.charge.invoice.wizard) ──────
+// One draft CargoFlo document per partner (or one for all), from the chosen
+// charge lines, through the shared charge-to-invoice bridge.
+const chargeDocs = async (wizModel, chargeModel, moveType, ids, ctx) => {
+  const w = await one(wizModel, ids);
+  const jobId = Number(w.service_job_id);
+  const job = await one(JOB, [jobId]);
+  const chosen = Array.isArray(w.charge_ids) && w.charge_ids.length ? w.charge_ids.map(Number) : null;
+  let charges = await R.MODELS[chargeModel].findAll({ where: { nvocc_service_job_id: String(jobId), ...(chosen ? { id: { [Op.in]: chosen } } : {}) }, raw: true });
+  if (w.partner_mode === 'specific' && Array.isArray(w.partner_ids) && w.partner_ids.length) charges = charges.filter((c) => w.partner_ids.map(String).includes(String(c.partner_id)));
+  if (!charges.length) throw err(409, 'No charges to bill.');
+  const models = require('../models');
+  const { buildInvoiceLines } = require('../services/chargeInvoicing');
+  const byPartner = new Map();
+  for (const c of charges) byPartner.set(String(c.partner_id || ''), [...(byPartner.get(String(c.partner_id || '')) || []), c.id]);
+  const made = [];
+  for (const [partnerId] of byPartner) {
+    const org = partnerId ? await models.Organization.findByPk(partnerId, { raw: true }) : null;
+    const move = await models.AccountMove.create({
+      moveType, partner: org ? (org.companyName || org.name) : (moveType === 'out_invoice' ? 'Customer' : 'Vendor'), partnerId: org ? org.id : null,
+      invoiceDate: new Date().toISOString().slice(0, 10), currency: 'AED', createdBy: ctx.uid || null,
+    });
+    const { lines } = await buildInvoiceLines(models, move, [{ parentType: 'og_job', record: job, ref: job.name }]);
+    const mine = lines.filter((l) => byPartner.get(partnerId).some((id) => l.chargeLineId === `og:${chargeModel}:${id}`));
+    if (!mine.length) { await move.destroy(); continue; }
+    await move.update({ addChargesFrom: 'service_job', chargeServiceJobs: [job.name], serviceJobRefs: [job.name], lines: mine });
+    made.push(move.id);
+  }
+  if (!made.length) throw err(409, `Every charge is already ${moveType === 'out_invoice' ? 'invoiced' : 'billed'}.`);
+  return { type: 'cf.url', url: made.length === 1 ? `/admin/accounting/${moveType === 'out_invoice' ? 'customers/invoices' : 'vendors/bills'}/${made[0]}` : `/admin/accounting/${moveType === 'out_invoice' ? 'customers/invoices' : 'vendors/bills'}` };
+};
+button('service.job.charge.invoice.wizard', 'action_generate_invoices', (ids, kw, ctx) => chargeDocs('service.job.charge.invoice.wizard', 'nvocc.revenue.charge', 'out_invoice', ids, ctx));
+button('job.charge.bill.wizard', 'action_generate_bills', (ids, kw, ctx) => chargeDocs('job.charge.bill.wizard', 'nvocc.cost.charge', 'in_invoice', ids, ctx));
+// List Action menu > Create Invoice / Create Vendor Bill on selected charges
+// (upstream server actions bound to the charge models).
+const fromCharges = (chargeModel, wizModel, name, billingType) => async (ids) => {
+  const rows = await R.MODELS[chargeModel].findAll({ where: { id: { [Op.in]: ids } }, raw: true });
+  const jobs = [...new Set(rows.map((r) => r.nvocc_service_job_id).filter(Boolean))];
+  if (jobs.length !== 1) throw err(422, 'Select charges of one job.');
+  return wizardAction(wizModel, name, { default_service_job_id: Number(jobs[0]), default_charge_ids: ids, default_billing_type: billingType, default_partner_mode: 'all', default_amount_conversion_rate: 1 });
+};
+button('nvocc.revenue.charge', 'action_create_customer_invoice', fromCharges('nvocc.revenue.charge', 'service.job.charge.invoice.wizard', 'Create Invoice', 'out_invoice'));
+button('nvocc.detention.charge', 'action_create_customer_invoice', fromCharges('nvocc.detention.charge', 'service.job.charge.invoice.wizard', 'Create Invoice', 'out_invoice'));
+button('nvocc.cost.charge', 'action_create_vendor_bill', fromCharges('nvocc.cost.charge', 'job.charge.bill.wizard', 'Create Vendor Bill', 'in_invoice'));
+button(JOB, 'cf_invoice_wizard', async (ids) => wizardAction('service.job.charge.invoice.wizard', 'Create Invoice', { default_service_job_id: ids[0], default_billing_type: 'out_invoice', default_partner_mode: 'all', default_amount_conversion_rate: 1 }));
+button(JOB, 'cf_bill_wizard', async (ids) => wizardAction('job.charge.bill.wizard', 'Create Bill', { default_service_job_id: ids[0], default_billing_type: 'in_invoice', default_partner_mode: 'all', default_amount_conversion_rate: 1 }));
+
+// ── MNR from a job (maintenance.request.creation.wizard) ─────────────────────
+button('maintenance.request.creation.wizard', 'do_action_mr', async (ids, kw, ctx) => {
+  const w = await one('maintenance.request.creation.wizard', ids);
+  const boxes = Array.isArray(w.container_ids) ? w.container_ids.map(Number) : [];
+  if (!boxes.length) throw err(422, 'Choose at least one container.');
+  const team = await R.MODELS['maintenance.team'].findOne({ raw: true });
+  for (const c of boxes) {
+    await orm().create(MR, { container_id: c, job_id: Number(w.service_job_id), request_type_id: Number(w.request_type_id), request_date: today(), team_id: team && team.id, user_id: ctx.uid, request_user_id: ctx.uid, name: 'MNR', priority: '2' }, ctx);
+  }
+  return actionFor(MR, { domain: [['job_id', '=', Number(w.service_job_id)]] });
+});
+button(JOB, 'action_request_mnr_all_packages', async (ids) => wizardAction('maintenance.request.creation.wizard', 'Create MNR', { default_service_job_id: ids[0] }));
 for (const kind of ['manifest', 'summary', 'recapitulation']) {
   button(MAN, `action_xls_report_freight_${kind}`, async (ids) => { const m = await one(MAN, ids); return download(`freight_${kind}_${String(m.name).replace(/\W+/g, '_')}.csv`, 'text/csv', await manifestCsv(await manifestJobs(ids))); });
 }

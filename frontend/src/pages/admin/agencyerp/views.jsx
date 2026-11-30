@@ -742,9 +742,28 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
 
 // ── List ─────────────────────────────────────────────────────────────────────
 export const ListView = ({
-  model, tv, sv, action, actionContext, baseDomain, onOpen, onCreate, title,
+  model, tv, sv, action, actionContext, baseDomain, onOpen, onCreate, title, onOpenAction,
 }) => {
   const root = useMemo(() => parseArch(tv.arch), [tv.arch]);
+  // Upstream "Action" menu: server actions bound to the model (e.g. charge
+  // lines > Create Invoice), run on the selected rows.
+  const [selected, setSelected] = useState([]);
+  const [bindings, setBindings] = useState([]);
+  const [actMenu, setActMenu] = useState(false);
+  useEffect(() => {
+    api.get('/odoo/bindings', { params: { model } }).then((r) => setBindings(r.data.result || [])).catch(() => setBindings([]));
+  }, [model]);
+  const runBinding = async (b) => {
+    setActMenu(false);
+    try {
+      const res = await rpc(model, b.method, [selected]);
+      if (res && res.type === 'cf.download') saveDownload(res.download);
+      else if (res && res.type === 'cf.url') window.location.assign(res.url);
+      else if (res && res.type && onOpenAction) onOpenAction(res, { active_ids: selected, active_model: model });
+      else toast.success(b.name);
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const fields = tv.fields || {};
   const cols = children(root).filter((n) => n.tagName === 'field' && n.getAttribute('invisible') !== '1' && !modifiersOf(n, {}).columnInvisible);
   const [shown, setShown] = useState(() => new Set(cols.filter((c) => c.getAttribute('optional') !== 'hide').map((c) => c.getAttribute('name'))));
@@ -792,6 +811,9 @@ export const ListView = ({
   const visible = cols.filter((c) => shown.has(c.getAttribute('name')));
   const row = (r) => (
     <tr key={r.id} className={`border-b border-slate-100 hover:bg-[#f2f2f2] cursor-pointer ${decor(r)}`} onClick={() => onOpen(r.id, data.records.map((x) => x.id))}>
+      <td className="px-2 w-6" onClick={(e) => e.stopPropagation()}>
+        <input type="checkbox" checked={selected.includes(r.id)} onChange={() => toggle(r.id)} />
+      </td>
       {visible.map((c) => {
         const fname = c.getAttribute('name');
         const f = fields[fname];
@@ -811,9 +833,24 @@ export const ListView = ({
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-2 border-b">
         <div>
           <div className="text-[18px] text-slate-800 mb-1">{title}</div>
-          {root.getAttribute('create') !== 'false' && root.getAttribute('create') !== '0' && (
-            <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={onCreate}>Create</button>
-          )}
+          <div className="flex items-center gap-2">
+            {root.getAttribute('create') !== 'false' && root.getAttribute('create') !== '0' && (
+              <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={onCreate}>Create</button>
+            )}
+            {selected.length > 0 && bindings.length > 0 && (
+              <div className="relative">
+                <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px] inline-flex items-center gap-1" onClick={() => setActMenu(!actMenu)}>
+                  Action <ChevronDown size={12} />
+                </button>
+                {actMenu && (
+                  <div className="absolute z-40 mt-1 bg-white border shadow-lg rounded py-1 min-w-[200px]">
+                    {bindings.map((b) => <button key={b.method} type="button" className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-[#e9ecef]" onClick={() => runBinding(b)}>{b.name}</button>)}
+                  </div>
+                )}
+              </div>
+            )}
+            {selected.length > 0 && <span className="text-[12px] text-slate-500">{selected.length} selected</span>}
+          </div>
         </div>
         {sv && <SearchBar arch={sv.arch} fields={{ ...(sv.fields || {}), ...fields }} actionContext={actionContext} onChange={(s) => { setOffset(0); setSearch(s); }} />}
         <div className="flex items-center gap-2 text-[13px] text-slate-600">
@@ -830,6 +867,10 @@ export const ListView = ({
         <table className="w-full text-[13px]">
           <thead className="bg-white">
             <tr className="border-b-2 border-slate-300">
+              <th className="px-2 w-6">
+                <input type="checkbox" checked={!!data.records.length && data.records.every((r) => selected.includes(r.id))}
+                  onChange={(e) => setSelected(e.target.checked ? data.records.map((r) => r.id) : [])} />
+              </th>
               {visible.map((c) => {
                 const f = fields[c.getAttribute('name')] || {};
                 return <th key={c.getAttribute('name')} className={`px-2 py-2 font-semibold text-slate-800 whitespace-nowrap ${['integer', 'float', 'monetary'].includes(f.type) ? 'text-right' : 'text-left'}`}>{c.getAttribute('string') || f.string}</th>;
@@ -855,14 +896,14 @@ export const ListView = ({
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={visible.length + 1} className="px-3 py-6 text-center text-slate-400">Loading…</td></tr>}
+            {loading && <tr><td colSpan={visible.length + 2} className="px-3 py-6 text-center text-slate-400">Loading…</td></tr>}
             {!loading && groups && groups.map((g, i) => {
               const gf = search.groupby[0].split(':')[0];
               const label = displayCell(fields[gf] || (sv && sv.fields && sv.fields[gf]), g[gf]) || 'None';
               return (
                 <React.Fragment key={i}>
                   <tr className="bg-[#f2f2f2] border-b cursor-pointer font-semibold" onClick={() => expand(i)}>
-                    <td colSpan={visible.length + 1} className="px-2 py-1.5">{open[i] ? '▾' : '▸'} {label} ({g.__count})</td>
+                    <td colSpan={visible.length + 2} className="px-2 py-1.5">{open[i] ? '▾' : '▸'} {label} ({g.__count})</td>
                   </tr>
                   {open[i] && open[i].map(row)}
                 </React.Fragment>
@@ -870,10 +911,11 @@ export const ListView = ({
             })}
             {!loading && !groups && data.records.map(row)}
             {!loading && !groups && !data.records.length && (
-              <tr><td colSpan={visible.length + 1} className="px-3 py-10 text-center text-slate-400">No records available!</td></tr>
+              <tr><td colSpan={visible.length + 2} className="px-3 py-10 text-center text-slate-400">No records available!</td></tr>
             )}
             {!loading && !groups && hasSums && data.records.length > 0 && (
               <tr className="font-semibold border-t-2">
+                <td />
                 {visible.map((c) => <td key={c.getAttribute('name')} className="px-2 py-1.5 text-right tabular-nums">{c.getAttribute('sum') ? displayCell(fields[c.getAttribute('name')], sumOf(data.records, c)) : ''}</td>)}
                 <td />
               </tr>

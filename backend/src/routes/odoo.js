@@ -130,6 +130,18 @@ router.get('/print/:templateId', async (req, res, next) => {
   }
 });
 
+// List "Action" menu: upstream server actions bound to a model, where the
+// clone implements the method they call.
+router.get('/bindings', (req, res) => {
+  const { BUTTONS } = require('../odoo/methods');
+  const model = String(req.query.model || '');
+  const out = R.U.serverActions
+    .filter((s) => s.model_name === model)
+    .map((s) => ({ name: s.name, method: (String(s.code || '').match(/(?:records|model)\.(\w+)\(/) || [])[1] }))
+    .filter((s) => s.method && BUTTONS[model] && BUTTONS[model][s.method]);
+  res.json({ success: true, result: out });
+});
+
 // A window action by id (smart buttons and type="action" buttons open these).
 router.get('/action/:id', (req, res) => {
   const a = R.U.actions.find((x) => x.id === Number(req.params.id));

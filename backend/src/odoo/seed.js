@@ -65,6 +65,19 @@ const seedOdooMasters = async () => {
     }
   }
   console.log(`  Agency clone masters: ${own} records, ${refs} reference rows`);
+
+  // The company record carries the logo and address the printed documents use.
+  if (R.COMPANY) {
+    const c = R.COMPANY;
+    const row = await R.OgRef.findOne({ where: { model: 'res.company', ref_id: String(c.id) } });
+    const flat = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Array.isArray(v) && v.length === 2 && typeof v[1] === 'string' ? v[0] : v]));
+    if (row) {
+      const data = typeof row.data === 'string' ? JSON.parse(row.data) : (row.data || {});
+      if (!data.logo && flat.logo) await row.update({ data: { ...data, ...flat } });
+    } else {
+      await R.OgRef.create({ model: 'res.company', ref_id: String(c.id), name: c.name, data: flat });
+    }
+  }
 };
 
 module.exports = { ensureOdooTables, seedOdooMasters };

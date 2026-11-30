@@ -22,6 +22,20 @@ const MASTERS = path.join(__dirname, '../agency/upstream/agency-masters.json');
 const U = JSON.parse(fs.readFileSync(UPSTREAM, 'utf8'));
 const MASTER_DATA = fs.existsSync(MASTERS) ? JSON.parse(fs.readFileSync(MASTERS, 'utf8')) : null;
 
+// The instance's popup screens (transient wizards: Change Status, Generate
+// WeBOC, invoice/bill from job charges, MNR creation, container import...)
+// and the company record, read 2026-12-01 (agency-wizards.json).
+const WIZARDS = path.join(__dirname, '../agency/upstream/agency-wizards.json');
+let COMPANY = null;
+if (fs.existsSync(WIZARDS)) {
+  const w = JSON.parse(fs.readFileSync(WIZARDS, 'utf8'));
+  for (const [m, e] of Object.entries(w.wizards || {})) {
+    if (!U.models[m]) U.models[m] = { fields: e.fields, views: e.views, count: 0 };
+    if (MASTER_DATA && e.defaults && !MASTER_DATA.defaults[m]) MASTER_DATA.defaults[m] = e.defaults;
+  }
+  COMPANY = (w.company || [])[0] || null;
+}
+
 // Upstream models that are CargoFlo records.
 const EXTERNAL = {
   'res.partner': { key: 'org', model: 'Organization', label: (r) => (r.customerCode ? `${r.customerCode}: ${r.companyName || r.name}` : (r.companyName || r.name)), search: ['name', 'companyName', 'customerCode'], attrs: ['id', 'name', 'companyName', 'customerCode', 'email', 'phone', 'streetName', 'city', 'country', 'partyTypes'] },
@@ -103,5 +117,5 @@ const fieldsOf = (m) => (U.models[m] ? U.models[m].fields : {});
 const viewsOf = (m) => (U.models[m] ? U.models[m].views : {});
 
 module.exports = {
-  U, MASTER_DATA, MODELS, OgRef, EXTERNAL, OWN, isOwn, isExternal, isRef, tableOf, fieldsOf, viewsOf, storedFields, SYSTEM_FIELDS,
+  U, MASTER_DATA, COMPANY, MODELS, OgRef, EXTERNAL, OWN, isOwn, isExternal, isRef, tableOf, fieldsOf, viewsOf, storedFields, SYSTEM_FIELDS,
 };

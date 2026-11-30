@@ -63,7 +63,7 @@ const ok = (label, cond, detail = '') => {
     pre_booking_container_line_ids: ctype ? [[0, 0, { container_type_id: ctype[0], count: 2 }]] : [],
   }]);
   const ask = await kw('nvocc.pre.booking', 'action_change_status', [[pbId]]);
-  ok('Change Status asks for the new status', ask && ask.type === 'cf.input' && ask.input.options.length > 0);
+  ok('Change Status opens the status wizard', ask && ask.res_model === 'wizard.nvocc.pre.booking.status' && ask.target === 'new');
   for (const [m, kwargs] of [['cf_set_state', { value: 'cro_generated' }], ['action_send_booking_internal_approval', {}], ['approve_booking_internal_team', {}]]) {
     const r = await kw('nvocc.pre.booking', m, [[pbId]], kwargs);
     ok(`booking ${m}`, !(r && r.ERR), JSON.stringify(r).slice(0, 80));
@@ -126,6 +126,31 @@ const ok = (label, cond, detail = '') => {
   await kw('res.partner', 'write', [[pid], { city: 'Dubai', phone: '+971 4 000 0000' }]);
   const [pr] = await kw('res.partner', 'read', [[pid], ['city', 'phone', 'is_company', 'category_ids']]);
   ok('contact edits saved', pr.city === 'Dubai' && pr.category_ids.includes(25), JSON.stringify(pr));
+  // --- Upstream popups: Change Status wizard, invoice from charges, WeBOC ----
+  const pb3 = await kw('nvocc.pre.booking', 'create', [{ date: new Date().toISOString().slice(0, 10), shipment_type_id: 1, cargo_type_id: cargo && cargo.id }]);
+  const wa = await kw('nvocc.pre.booking', 'action_change_status', [[pb3]]);
+  ok('Change Status opens the upstream wizard', wa.res_model === 'wizard.nvocc.pre.booking.status' && wa.target === 'new');
+  const wid = await kw('wizard.nvocc.pre.booking.status', 'create', [{ pre_booking_id: pb3, state: 'cancel', remark: 'e2e' }]);
+  await kw('wizard.nvocc.pre.booking.status', 'action_change_status', [[wid]]);
+  const [pb3r] = await kw('nvocc.pre.booking', 'read', [[pb3], ['state']]);
+  ok('wizard changes the booking status', pb3r.state === 'cancel', pb3r.state);
+  // Invoice a fresh revenue charge through Action > Create Invoice.
+  await kw('nvocc.service.job', 'write', [[job.id], { revenue_line_ids: [[0, 0, { product_id: product && product[0], charge_description: 'BL FEE', quantity: 1, amount_rate: 50, amount_currency_id: usd && usd[0], amount_conversion_rate: 3.6725, partner_id: custId && custId.id }]] }]);
+  const [jr2] = await kw('nvocc.service.job', 'read', [[job.id], ['revenue_line_ids']]);
+  const newCharge = jr2.revenue_line_ids[jr2.revenue_line_ids.length - 1];
+  const bindings = (await call('GET', '/odoo/bindings?model=nvocc.revenue.charge')).j.result;
+  ok('charge list offers Action > Create Invoice', bindings.some((b) => b.method === 'action_create_customer_invoice'));
+  const ia = await kw('nvocc.revenue.charge', 'action_create_customer_invoice', [[newCharge]]);
+  ok('Create Invoice opens the upstream invoice wizard', ia.res_model === 'service.job.charge.invoice.wizard', JSON.stringify(ia).slice(0, 100));
+  const iw = await kw('service.job.charge.invoice.wizard', 'create', [{ service_job_id: job.id, charge_ids: [[6, 0, [newCharge]]], billing_type: 'out_invoice', partner_mode: 'all', amount_conversion_rate: 1 }]);
+  const gen = await kw('service.job.charge.invoice.wizard', 'action_generate_invoices', [[iw]]);
+  ok('wizard drafts the invoice in Accounting', gen && gen.type === 'cf.url' && /invoices\//.test(gen.url), JSON.stringify(gen).slice(0, 120));
+  if (typeof manId === 'number') {
+    const ww = await kw('generate.manifest.weboc.wizard', 'create', [{ manifest_id: manId, from_index: '001', to_index: '999' }]);
+    const csvOut = await kw('generate.manifest.weboc.wizard', 'action_generate_csv', [[ww]]);
+    ok('Generate WeBOC wizard downloads the CSV', csvOut && csvOut.type === 'cf.download' && /weboc_/.test(csvOut.download.filename), JSON.stringify(csvOut).slice(0, 100));
+  }
+
   // Archive the test contact so runs do not pile up in the contact list.
   ok('contact archived', (await kw('res.partner', 'unlink', [[pid]])) === true);
   console.log(`\n${failed ? `${failed} FAILED` : 'ALL PASS'}`);

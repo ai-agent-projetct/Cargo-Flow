@@ -145,6 +145,7 @@ const ActionView = ({ actionsById, openAction }) => {
       baseDomain={baseDomain}
       onOpen={(id) => navigate(`${base}/${id}${qs}`)}
       onCreate={() => navigate(`${base}/new${qs}`)}
+      onOpenAction={openAction}
     />
   );
 };
@@ -193,6 +194,7 @@ const AgencyErp = () => {
 
   const openAction = async (act, env = {}) => {
     try {
+      if (act && act.type === 'cf.url') { window.location.assign(act.url); return; }
       let action = act;
       if (!action.res_model && action.id) action = { ...(await api.get(`/odoo/action/${action.id}`)).data.result, context: act.context };
       if (action.target === 'new') { setDialog({ ...action, env }); return; }
