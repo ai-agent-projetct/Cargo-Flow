@@ -43,10 +43,13 @@ const external = (m) => {
   return e ? { ...e, Model: cg()[e.model] } : null;
 };
 
+const partner = () => require('./partner');
+
 /** [[id, name]] for ids of any model (own, external or reference). */
 const nameGet = async (m, ids) => {
   const list = [...new Set((ids || []).filter((x) => x !== null && x !== undefined && x !== false && x !== ''))].map(String);
   if (!list.length || !m) return [];
+  if (m === 'res.partner.category') return partner().categoryNames(list);
   if (R.isOwn(m)) {
     const rows = await R.MODELS[m].findAll({ where: { id: { [Op.in]: list } }, raw: true });
     return rows.map((r) => [r.id, displayOf(m, r)]);
@@ -64,6 +67,7 @@ const nameSearchIds = async (m, op, value, limit = 2000) => (await nameSearch(m,
 
 const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit = 80) => {
   const like = { [Op.like]: operator === '=' ? name : `%${name || ''}%` };
+  if (m === 'res.partner.category') return (await partner().categorySearch(name)).slice(0, limit || undefined);
   if (R.isOwn(m)) {
     const f = R.fieldsOf(m);
     const cols = ['name', 'code', 'short_name', 'display_name'].filter((c) => f[c] && f[c].store !== false);
@@ -117,6 +121,7 @@ const orderFor = (m, order) => {
 };
 
 const search = async (m, domain = [], { offset = 0, limit = null, order = null } = {}) => {
+  if (m === 'res.partner') return partner().search(domain, { offset, limit });
   if (!R.isOwn(m)) throw httpError(400, `${m} is not searchable here`);
   const rows = await R.MODELS[m].findAll({
     where: await whereFor(m, domain), attributes: ['id'], order: orderFor(m, order),
@@ -124,7 +129,7 @@ const search = async (m, domain = [], { offset = 0, limit = null, order = null }
   });
   return rows.map((r) => r.id);
 };
-const searchCount = async (m, domain = []) => R.MODELS[m].count({ where: await whereFor(m, domain) });
+const searchCount = async (m, domain = []) => (m === 'res.partner' ? partner().searchCount(domain) : R.MODELS[m].count({ where: await whereFor(m, domain) }));
 
 // ── Read ─────────────────────────────────────────────────────────────────────
 // Non-stored values the views test: counters and related fields.
@@ -157,6 +162,7 @@ const relatedValue = async (m, rec, related) => {
 };
 
 const read = async (m, ids, fields = null) => {
+  if (m === 'res.partner') return partner().read(ids, fields);
   if (!R.isOwn(m)) throw httpError(400, `${m} cannot be read here`);
   const all = R.fieldsOf(m);
   const want = (fields && fields.length ? fields : Object.keys(all)).filter((k) => all[k] || k === 'id' || k === 'display_name');
@@ -282,6 +288,7 @@ const applyLines = async (m, id, lines, ctx) => {
 const hooks = () => require('./methods');
 
 const create = async (m, vals, ctx = {}) => {
+  if (m === 'res.partner') return partner().create(vals);
   if (!R.isOwn(m)) throw httpError(400, `${m} cannot be created here`);
   const defaults = await defaultGet(m, Object.keys(R.fieldsOf(m)), ctx);
   let merged = { ...defaults, ...vals };
@@ -299,6 +306,7 @@ const create = async (m, vals, ctx = {}) => {
 };
 
 const write = async (m, ids, vals, ctx = {}) => {
+  if (m === 'res.partner') return partner().write(ids, vals);
   if (!R.isOwn(m)) throw httpError(400, `${m} cannot be written here`);
   let v = vals;
   if (hooks().beforeWrite) v = (await hooks().beforeWrite(m, ids, vals, ctx)) || vals;
@@ -313,6 +321,7 @@ const write = async (m, ids, vals, ctx = {}) => {
 };
 
 const unlink = async (m, ids, ctx = {}) => {
+  if (m === 'res.partner') return partner().unlink(ids);
   if (hooks().beforeUnlink) await hooks().beforeUnlink(m, ids, ctx);
   // Lines go with their parent (ondelete cascade upstream).
   for (const [, f] of Object.entries(R.fieldsOf(m))) {

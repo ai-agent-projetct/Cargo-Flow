@@ -115,6 +115,19 @@ const ok = (label, cond, detail = '') => {
   await kw('nvocc.service.job', 'action_do_generate', [[impId]]);
   const [impDo] = await kw('nvocc.service.job', 'read', [[impId], ['state', 'do_number', 'do_validity']]);
   ok('D/O generated', impDo.state === 'd_o_generated' && /^DO-/.test(impDo.do_number), JSON.stringify(impDo));
+
+  // --- Contacts: upstream partner screens over CargoFlo organizations ---------
+  const pv = await kw('res.partner', 'load_views', [], { views: [[false, 'tree'], [false, 'form'], [false, 'search']] });
+  ok('contact views load', pv.fields_views && pv.fields_views.form && pv.fields_views.tree);
+  const pid = await kw('res.partner', 'create', [{ name: `E2E Line ${Date.now()}`, is_company: true, email: 'ops@e2e.test', category_ids: [[6, 0, [25]]] }]);
+  ok('contact created as an organization', typeof pid === 'string', JSON.stringify(pid));
+  const principals = await kw('res.partner', 'search_read', [[['category_ids', 'in', 25]], ['display_name', 'category_ids']]);
+  ok('Principal menu domain finds it', principals.records.some((p) => p.id === pid), `${principals.length} principals`);
+  await kw('res.partner', 'write', [[pid], { city: 'Dubai', phone: '+971 4 000 0000' }]);
+  const [pr] = await kw('res.partner', 'read', [[pid], ['city', 'phone', 'is_company', 'category_ids']]);
+  ok('contact edits saved', pr.city === 'Dubai' && pr.category_ids.includes(25), JSON.stringify(pr));
+  // Archive the test contact so runs do not pile up in the contact list.
+  ok('contact archived', (await kw('res.partner', 'unlink', [[pid]])) === true);
   console.log(`\n${failed ? `${failed} FAILED` : 'ALL PASS'}`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error('SCRIPT ERROR', e); process.exit(1); });

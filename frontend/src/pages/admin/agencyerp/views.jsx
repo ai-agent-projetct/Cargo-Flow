@@ -17,6 +17,8 @@ import api from '../../../services/api';
 
 const errMsg = (e) => e.response?.data?.message || e.message || 'Something went wrong';
 const cls = (node) => (node.getAttribute('class') || '');
+// Clone records have integer ids; contacts (CargoFlo organizations) UUIDs.
+const recordId = (id) => (Number.isFinite(Number(id)) ? Number(id) : id);
 
 // ── Form ─────────────────────────────────────────────────────────────────────
 const O2MList = ({ name, field, viewField, values, mode, setRows, rows, parentValues, onOpenRow }) => {
@@ -301,7 +303,7 @@ export const FormView = ({
   const load = useCallback(async () => {
     try {
       if (id) {
-        const [rec] = await rpc(model, 'read', [[Number(id)], Object.keys(fields)]);
+        const [rec] = await rpc(model, 'read', [[recordId(id)], Object.keys(fields)]);
         setRecord(rec || {});
         await loadRows(rec || {});
       } else {
@@ -366,7 +368,7 @@ export const FormView = ({
     try {
       const vals = buildVals();
       if (id) {
-        if (Object.keys(vals).length) await rpc(model, 'write', [[Number(id)], vals]);
+        if (Object.keys(vals).length) await rpc(model, 'write', [[recordId(id)], vals]);
         setChanges({});
         setMode('readonly');
         await load();
@@ -389,7 +391,7 @@ export const FormView = ({
     const name = node.getAttribute('name');
     if (node.getAttribute('confirm') && !window.confirm(node.getAttribute('confirm'))) return;
     if (mode === 'edit' && Object.keys(changes).length && !(await save())) return;
-    const recId = Number(id);
+    const recId = recordId(id);
     if (!recId) return;
     const ctx = { ...actionContext, ...(pyEval(node.getAttribute('context') || '{}', { ...values, active_id: recId, active_ids: [recId], id: recId }) || {}) };
     try {
@@ -472,7 +474,7 @@ export const FormView = ({
         {mode === 'readonly' && id && <PrintMenu model={model} id={id} />}
         {mode === 'readonly' && id && (
           <button type="button" className="ml-auto px-2 py-1 rounded text-[13px] text-slate-500 hover:text-red-600 inline-flex items-center gap-1"
-            onClick={async () => { if (!window.confirm('Are you sure you want to delete this record?')) return; try { await rpc(model, 'unlink', [[Number(id)]]); onBack(); } catch (e) { toast.error(errMsg(e)); } }}>
+            onClick={async () => { if (!window.confirm('Are you sure you want to delete this record?')) return; try { await rpc(model, 'unlink', [[recordId(id)]]); onBack(); } catch (e) { toast.error(errMsg(e)); } }}>
             <Trash2 size={13} /> Delete
           </button>
         )}

@@ -13,7 +13,7 @@ const MENU_ROOTS = [
   // Accounting entries whose model is part of the clone (security deposits,
   // principal SOA, automatic transfers, cheque books); the rest are
   // CargoFlo's own accounting screens and are filtered out by model.
-  'Contacts/Principal', 'Accounting',
+  'Contacts', 'Accounting',
 ];
 const MENU_REPORTS = {};
 

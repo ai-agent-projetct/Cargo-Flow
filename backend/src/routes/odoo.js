@@ -12,6 +12,7 @@ router.use(auth, attachPermissions);
 
 // Which CargoFlo ACL model guards each upstream model.
 const ACL_OF = (m) => {
+  if (m === 'res.partner') return 'organization';
   if (/^nvocc\.pre\.booking/.test(m) || m === 'wizard.cro.customer.summary.report') return 'nvocc.pre.booking';
   if (/^nvocc\.manifest/.test(m)) return 'nvocc.manifest';
   if (/^(nvocc\.|wizard\.(operation|freight|principal)|detention|security\.deposit|received\.|refunded\.)/.test(m)) return 'nvocc.service.job';
@@ -40,6 +41,9 @@ const views = (m, types) => {
   return out;
 };
 
+// Clone records have integer ids; contacts (CargoFlo organizations) UUIDs.
+const idList = (a) => (Array.isArray(a) ? a : []).map((x) => (Number.isFinite(Number(x)) ? Number(x) : x));
+
 const DISPATCH = {
   fields_get: (m) => R.fieldsOf(m),
   fields_view_get: (m, args, kw) => {
@@ -66,7 +70,7 @@ const DISPATCH = {
     const records = await orm.read(m, ids, fields);
     return kw.count !== false ? { length: await orm.searchCount(m, domain), records } : records;
   })(),
-  read: (m, args, kw) => orm.read(m, (args[0] || []).map(Number), kw.fields || args[1] || null),
+  read: (m, args, kw) => orm.read(m, idList(args[0]), kw.fields || args[1] || null),
   search: (m, args, kw) => orm.search(m, args[0] || kw.domain || [], { offset: kw.offset, limit: kw.limit, order: kw.order }),
   search_count: (m, args, kw) => orm.searchCount(m, args[0] || kw.domain || []),
   name_search: (m, args, kw) => orm.nameSearch(m, kw.name ?? args[0] ?? '', kw.args || args[1] || [], kw.operator || 'ilike', kw.limit ?? 8),
@@ -74,8 +78,8 @@ const DISPATCH = {
   default_get: (m, args, kw, ctx) => orm.defaultGet(m, args[0] || kw.fields_list || null, ctx),
   read_group: (m, args, kw) => orm.readGroup(m, kw.domain || args[0] || [], kw.groupby || args[2] || []),
   create: (m, args, kw, ctx) => orm.create(m, args[0] || kw.vals || {}, ctx),
-  write: (m, args, kw, ctx) => orm.write(m, (args[0] || []).map(Number), args[1] || kw.vals || {}, ctx),
-  unlink: (m, args, kw, ctx) => orm.unlink(m, (args[0] || []).map(Number), ctx),
+  write: (m, args, kw, ctx) => orm.write(m, idList(args[0]), args[1] || kw.vals || {}, ctx),
+  unlink: (m, args, kw, ctx) => orm.unlink(m, idList(args[0]), ctx),
   onchange: (m, args, kw, ctx) => require('../odoo/methods').onchange(m, args[0] || {}, args[1], ctx),
 };
 
@@ -83,7 +87,8 @@ router.post('/call', async (req, res, next) => {
   const { model, method, args = [], kwargs = {} } = req.body || {};
   try {
     if (!model || !method) return res.status(400).json({ success: false, message: 'model and method are required' });
-    if (!R.isOwn(model) && !['name_search', 'name_get'].includes(method)) {
+    // res.partner is served from CargoFlo's organizations (odoo/partner.js).
+    if (!R.isOwn(model) && model !== 'res.partner' && !['name_search', 'name_get'].includes(method)) {
       return res.status(404).json({ success: false, message: `Model ${model} is not part of the Agency clone` });
     }
     const action = READS.has(method) ? 'read' : (WRITES[method] || 'write');
@@ -128,7 +133,7 @@ router.get('/print/:templateId', async (req, res, next) => {
 // A window action by id (smart buttons and type="action" buttons open these).
 router.get('/action/:id', (req, res) => {
   const a = R.U.actions.find((x) => x.id === Number(req.params.id));
-  if (!a || !R.isOwn(a.res_model)) return res.status(404).json({ success: false, message: 'This action is not part of the Agency clone' });
+  if (!a || !(R.isOwn(a.res_model) || a.res_model === 'res.partner')) return res.status(404).json({ success: false, message: 'This action is not part of the Agency clone' });
   return res.json({ success: true, result: { type: 'ir.actions.act_window', ...a } });
 });
 
@@ -145,7 +150,7 @@ router.get('/menus', (req, res) => {
       return {
         id: m.id, name: m.complete_name.split('/').pop(), path: m.complete_name, sequence: m.sequence,
         parent: m.parent_id ? m.parent_id[1] : null,
-        action: act && R.isOwn(act.res_model) ? {
+        action: act && (R.isOwn(act.res_model) || act.res_model === 'res.partner') ? {
           id: act.id, name: act.name, res_model: act.res_model, domain: act.domain, context: act.context,
           views: act.views, search_view_id: act.search_view_id, limit: act.limit, help: act.help,
         } : null,
