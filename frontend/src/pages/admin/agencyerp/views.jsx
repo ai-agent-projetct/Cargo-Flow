@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  rpc, pyEval, parseArch, children, modifiersOf, pyExpr, displayCell, toWriteValue, saveDownload,
+  rpc, pyEval, parseArch, children, modifiersOf, pyExpr, displayCell, toWriteValue, saveDownload, apiBase,
 } from './runtime';
 import { FieldWidget } from './fields';
 import api from '../../../services/api';
@@ -540,13 +540,13 @@ const PrintMenu = ({ model, id }) => {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(null);
   useEffect(() => {
-    api.get('/odoo/print/templates', { params: { model } }).then((r) => setList(r.data.result || [])).catch(() => setList([]));
+    api.get(`${apiBase()}/print/templates`, { params: { model } }).then((r) => setList(r.data.result || [])).catch(() => setList([]));
   }, [model]);
   if (!list || !list.length) return null;
   const run = async (t) => {
     setBusy(t.id);
     try {
-      const res = await api.get(`/odoo/print/${t.id}`, { params: { res_id: id }, responseType: 'blob' });
+      const res = await api.get(`${apiBase()}/print/${t.id}`, { params: { res_id: id }, responseType: 'blob' });
       window.open(URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' })), '_blank');
     } catch (e) {
       toast.error('Could not print this document');
@@ -751,7 +751,7 @@ export const ListView = ({
   const [bindings, setBindings] = useState([]);
   const [actMenu, setActMenu] = useState(false);
   useEffect(() => {
-    api.get('/odoo/bindings', { params: { model } }).then((r) => setBindings(r.data.result || [])).catch(() => setBindings([]));
+    api.get(`${apiBase()}/bindings`, { params: { model } }).then((r) => setBindings(r.data.result || [])).catch(() => setBindings([]));
   }, [model]);
   const runBinding = async (b) => {
     setActMenu(false);

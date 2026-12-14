@@ -8,17 +8,19 @@ const err = (status, message) => Object.assign(new Error(message), { statusCode:
 const yyyy = () => String(new Date().getFullYear());
 
 // Apps of the instance the clone serves (menu complete_name prefixes).
-const MENU_ROOTS = [
+const MENU_ROOTS = R.INSTANCE === 'agency' ? [
   'Booking', 'Operations', 'Maintenance', 'Repair', 'Schedules', 'Administration',
   // Accounting entries whose model is part of the clone (security deposits,
   // principal SOA, automatic transfers, cheque books); the rest are
   // CargoFlo's own accounting screens and are filtered out by model.
   'Contacts', 'Accounting',
-];
+  // Other instances: every app of the instance.
+] : [...new Set((R.U.menus || []).map((m) => m.complete_name.split('/')[0]))];
 const MENU_REPORTS = {};
 
 const viewById = (id) => {
-  const v = R.MASTER_DATA && R.MASTER_DATA.views && R.MASTER_DATA.views[id];
+  // Action-specific views: in the main extract (dpw) or the masters (agency).
+  const v = (R.U.views && R.U.views[id]) || (R.MASTER_DATA && R.MASTER_DATA.views && R.MASTER_DATA.views[id]);
   return v ? { arch: v.arch, fields: v.fields, view_id: Number(id), name: v.name, model: v.model, type: v.type } : null;
 };
 

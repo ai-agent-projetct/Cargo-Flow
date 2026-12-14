@@ -38,6 +38,8 @@ const adminNavigation = [
   { label: 'Liner Agency', href: '/admin/agency', icon: Ship },
   // Exact clone of the SearatesERP Agency instance, rendered from its views.
   { label: 'SearatesERP Agency', href: '/admin/agency-erp', icon: Anchor },
+  // Exact clone of the DP World Event Logistics SearatesERP.
+  { label: 'SearatesERP DP World', href: '/admin/searates-erp', icon: Ship },
 
   { section: 'TMS' },
   { label: 'TMS Requests', href: '/admin/tms', icon: Truck },

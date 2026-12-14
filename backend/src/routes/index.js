@@ -131,6 +131,27 @@ const registerRoutes = (app, io) => {
   app.use('/api/crm', crmRoutes);
   app.use('/api/agency', require('./agency'));
   app.use('/api/odoo', require('./odoo'));
+  // The DP World Event Logistics SearatesERP clone runs in its own process
+  // (odoo-instance.js, ODOO_INSTANCE=dpw); its calls are forwarded there.
+  app.use('/api/odoo-dpw', (req, res) => {
+    const http = require('http');
+    const body = req.body && Object.keys(req.body).length ? JSON.stringify(req.body) : null;
+    const headers = { 'content-type': 'application/json' };
+    if (req.headers.authorization) headers.authorization = req.headers.authorization;
+    if (body) headers['content-length'] = Buffer.byteLength(body);
+    const upstream = http.request({
+      host: '127.0.0.1', port: Number(process.env.ODOO_DPW_PORT || 5101), path: `/api/odoo${req.url}`, method: req.method, headers,
+    }, (r) => {
+      res.status(r.statusCode);
+      for (const [k, v] of Object.entries(r.headers)) if (!['transfer-encoding', 'connection'].includes(k)) res.setHeader(k, v);
+      r.pipe(res);
+    });
+    upstream.on('error', () => {
+      if (!res.headersSent) res.status(502).json({ success: false, message: 'The SearatesERP (DP World) clone service is not running' });
+    });
+    if (body) upstream.write(body);
+    upstream.end();
+  });
   // Charge lines behind every quote, shipment, service job and pro forma.
   app.use('/api/charge-lines', chargeLineRoutes);
   // Multimodal quote legs.

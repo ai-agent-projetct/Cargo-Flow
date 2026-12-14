@@ -6,7 +6,7 @@ import { LayoutGrid, ChevronDown, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
 import {
-  rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload,
+  rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload, apiBase, setApiBase,
 } from './runtime';
 import { FormView, ListView, ArchBody } from './views';
 
@@ -14,7 +14,8 @@ import { FormView, ListView, ArchBody } from './views';
 // actions and views are the instance's own (backend/src/agency/upstream);
 // this shell only routes between them the way the Odoo web client does.
 
-const BASE = '/admin/agency-erp';
+// Route base of the clone being shown; set by the AgencyErp props.
+let BASE = '/admin/agency-erp';
 const APP_ORDER = ['Booking', 'Operations', 'Maintenance', 'Repair', 'Schedules', 'Contacts', 'Accounting', 'Configuration', 'Reporting', 'Administration'];
 
 const errMsg = (e) => e.response?.data?.message || e.message || 'Something went wrong';
@@ -102,7 +103,7 @@ const ActionView = ({ actionsById, openAction }) => {
   const [action, setAction] = useState(actionsById[actionId] || null);
   useEffect(() => {
     if (actionsById[actionId]) { setAction(actionsById[actionId]); return; }
-    api.get(`/odoo/action/${actionId}`).then((r) => setAction(r.data.result)).catch((e) => toast.error(errMsg(e)));
+    api.get(`${apiBase()}/action/${actionId}`).then((r) => setAction(r.data.result)).catch((e) => toast.error(errMsg(e)));
   }, [actionId, actionsById]);
   const extra = useMemo(() => {
     try { return JSON.parse(new URLSearchParams(location.search).get('ctx') || '{}'); } catch (e) { return {}; }
@@ -161,13 +162,17 @@ const Home = ({ apps }) => (
   </div>
 );
 
-const AgencyErp = () => {
+// base: route prefix; api: '/odoo' (Agency) or '/odoo-dpw' (DP World);
+// title: name shown before an app is opened.
+const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title = 'SearatesERP - Agency' }) => {
+  BASE = base;
+  setApiBase(apiPath);
   const [menus, setMenus] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [openMenu, setOpenMenu] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  useEffect(() => { loadMenus().then(setMenus).catch((e) => toast.error(errMsg(e))); }, []);
+  useEffect(() => { setMenus(null); loadMenus().then(setMenus).catch((e) => toast.error(errMsg(e))); }, [apiPath]);
 
   const actionsById = useMemo(() => Object.fromEntries((menus || []).filter((m) => m.action).map((m) => [m.action.id, m.action])), [menus]);
   // App -> section -> items, in the instance's own order.
@@ -196,7 +201,7 @@ const AgencyErp = () => {
     try {
       if (act && act.type === 'cf.url') { window.location.assign(act.url); return; }
       let action = act;
-      if (!action.res_model && action.id) action = { ...(await api.get(`/odoo/action/${action.id}`)).data.result, context: act.context };
+      if (!action.res_model && action.id) action = { ...(await api.get(`${apiBase()}/action/${action.id}`)).data.result, context: act.context };
       if (action.target === 'new') { setDialog({ ...action, env }); return; }
       const ctx = typeof action.context === 'string' ? ctxEval(action.context, env) : (action.context || {});
       const q = `?ctx=${encodeURIComponent(JSON.stringify({ active_id: env.active_id, context: ctx }))}`;
@@ -205,14 +210,14 @@ const AgencyErp = () => {
     } catch (e) { toast.error(errMsg(e)); }
   };
 
-  if (!menus) return <div className="p-6 text-[13px] text-slate-400">Loading SearatesERP - Agency…</div>;
+  if (!menus) return <div className="p-6 text-[13px] text-slate-400">Loading {title}…</div>;
 
   return (
     <div className="-m-4 md:-m-6 min-h-[calc(100vh-4rem)] bg-[#f9fafb] text-slate-800" style={{ fontFamily: 'Roboto, "Segoe UI", sans-serif' }}>
       {/* Odoo navbar */}
       <nav className="flex items-center h-[46px] bg-[#714B67] text-white px-2 gap-1 relative" onMouseLeave={() => setOpenMenu(null)}>
         <Link to={BASE} className="p-2 hover:bg-white/10 rounded" title="Home menu"><LayoutGrid size={18} /></Link>
-        <span className="text-[16px] font-medium px-2">{currentApp ? currentApp.name : 'SearatesERP - Agency'}</span>
+        <span className="text-[16px] font-medium px-2">{currentApp ? currentApp.name : title}</span>
         {currentApp && [...currentApp.sections.entries()].map(([section, items]) => (section === '' ? items.map((it) => (
           <Link key={it.id} to={it.to} className="px-3 py-3 text-[14px] hover:bg-white/10">{it.name}</Link>
         )) : (

@@ -16,8 +16,17 @@ const fs = require('fs');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
-const UPSTREAM = path.join(__dirname, '../agency/upstream/agency-upstream.json');
-const MASTERS = path.join(__dirname, '../agency/upstream/agency-masters.json');
+// One process serves one upstream instance. The default is the Agency
+// instance; ODOO_INSTANCE=dpw serves the DP World Event Logistics instance
+// (www-staging.dpweventlogistics.tech) from its own files and tables.
+const INSTANCE = process.env.ODOO_INSTANCE || 'agency';
+const INSTANCES = {
+  agency: { dir: '../agency/upstream', prefix: 'agency', table: 'og', skip: /^(mail\.|calendar\.|crm\.|payment\.|account\.edi|ir\.|utm\.|bus\.|res\.partner\.bank$|account\.asset$)/ },
+  dpw: { dir: '../odoo-instances/dpw', prefix: 'dpw', table: 'dw', skip: /^(mail\.|ir\.|utm\.|bus\.|account\.edi|payment\.|calendar\.(attendee|alarm|recurrence))/ },
+};
+const CONF = INSTANCES[INSTANCE] || INSTANCES.agency;
+const UPSTREAM = path.join(__dirname, CONF.dir, `${CONF.prefix}-upstream.json`);
+const MASTERS = path.join(__dirname, CONF.dir, `${CONF.prefix}-masters.json`);
 
 const U = JSON.parse(fs.readFileSync(UPSTREAM, 'utf8'));
 const MASTER_DATA = fs.existsSync(MASTERS) ? JSON.parse(fs.readFileSync(MASTERS, 'utf8')) : null;
@@ -25,7 +34,7 @@ const MASTER_DATA = fs.existsSync(MASTERS) ? JSON.parse(fs.readFileSync(MASTERS,
 // The instance's popup screens (transient wizards: Change Status, Generate
 // WeBOC, invoice/bill from job charges, MNR creation, container import...)
 // and the company record, read 2026-12-01 (agency-wizards.json).
-const WIZARDS = path.join(__dirname, '../agency/upstream/agency-wizards.json');
+const WIZARDS = path.join(__dirname, CONF.dir, `${CONF.prefix}-wizards.json`);
 let COMPANY = null;
 if (fs.existsSync(WIZARDS)) {
   const w = JSON.parse(fs.readFileSync(WIZARDS, 'utf8'));
@@ -45,7 +54,7 @@ const EXTERNAL = {
 };
 
 // Platform plumbing the clone does not reproduce.
-const SKIP = /^(mail\.|calendar\.|crm\.|payment\.|account\.edi|ir\.|utm\.|bus\.|res\.partner\.bank$|account\.asset$)/;
+const SKIP = CONF.skip;
 
 const SYSTEM_FIELDS = new Set(['id', 'display_name', '__last_update', 'create_uid', 'create_date', 'write_uid', 'write_date']);
 
@@ -54,7 +63,7 @@ const isOwn = (m) => OWN.includes(m);
 const isExternal = (m) => !!EXTERNAL[m];
 const isRef = (m) => !!m && !isOwn(m) && !isExternal(m);
 
-const tableOf = (m) => `og_${m.replace(/\./g, '_')}`.slice(0, 64);
+const tableOf = (m) => `${CONF.table}_${m.replace(/\./g, '_')}`.slice(0, 64);
 
 const columnFor = (f) => {
   switch (f.type) {
@@ -94,8 +103,8 @@ for (const m of OWN) {
   attrs.x_display = { type: DataTypes.TEXT, allowNull: true };
   // Explicit short names: table + column can pass MySQL's 64-char limit.
   const m2o = storedFields(m).filter(([, f]) => f.type === 'many2one').slice(0, 24)
-    .map(([k], i) => ({ name: `ix_${tableOf(m).slice(3, 40)}_${i}`, fields: [k] }));
-  MODELS[m] = sequelize.define(`Og_${m.replace(/\./g, '_')}`, attrs, {
+    .map(([k], i) => ({ name: `ix_${tableOf(m).slice(CONF.table.length + 1, 40)}_${i}`, fields: [k] }));
+  MODELS[m] = sequelize.define(`${CONF.table === 'og' ? 'Og' : 'Dw'}_${m.replace(/\./g, '_')}`, attrs, {
     tableName: tableOf(m),
     timestamps: true,
     createdAt: 'create_date',
@@ -105,17 +114,17 @@ for (const m of OWN) {
 }
 
 // Reference models: one row per (model, id).
-const OgRef = sequelize.define('OgRef', {
+const OgRef = sequelize.define(CONF.table === 'og' ? 'OgRef' : 'DwRef', {
   pk: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
   model: { type: DataTypes.STRING(64), allowNull: false },
   ref_id: { type: DataTypes.STRING(40), allowNull: false },
   name: { type: DataTypes.TEXT },
   data: { type: DataTypes.JSON },
-}, { tableName: 'og_refs', timestamps: false, indexes: [{ fields: ['model', 'ref_id'] }] });
+}, { tableName: `${CONF.table}_refs`, timestamps: false, indexes: [{ fields: ['model', 'ref_id'] }] });
 
 const fieldsOf = (m) => (U.models[m] ? U.models[m].fields : {});
 const viewsOf = (m) => (U.models[m] ? U.models[m].views : {});
 
 module.exports = {
-  U, MASTER_DATA, COMPANY, MODELS, OgRef, EXTERNAL, OWN, isOwn, isExternal, isRef, tableOf, fieldsOf, viewsOf, storedFields, SYSTEM_FIELDS,
+  INSTANCE, CONF, U, MASTER_DATA, COMPANY, MODELS, OgRef, EXTERNAL, OWN, isOwn, isExternal, isRef, tableOf, fieldsOf, viewsOf, storedFields, SYSTEM_FIELDS,
 };

@@ -184,6 +184,8 @@ function App() {
               <Route path="agency/*" element={<AgencyLayout />} />
               {/* Exact clone of the SearatesERP Agency instance (upstream views) */}
               <Route path="agency-erp/*" element={<AgencyErp />} />
+              {/* Exact clone of the DP World Event Logistics SearatesERP (upstream views) */}
+              <Route path="searates-erp/*" element={<AgencyErp key="dpw" base="/admin/searates-erp" api="/odoo-dpw" title="SearatesERP - DP World Event Logistics" />} />
 
               {/* Operations, Sales and ETL reports from the shared report
                   engine; the id in the path picks the report. */}

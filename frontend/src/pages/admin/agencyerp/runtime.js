@@ -3,11 +3,17 @@
 // and modifier evaluation. The views themselves come verbatim from upstream.
 import api from '../../../services/api';
 
+// Which clone instance the screens talk to: '/odoo' (Agency) or
+// '/odoo-dpw' (DP World Event Logistics). One instance is open at a time.
+let API_BASE = '/odoo';
+export const setApiBase = (b) => { API_BASE = b || '/odoo'; };
+export const apiBase = () => API_BASE;
+
 export const rpc = async (model, method, args = [], kwargs = {}) => {
-  const res = await api.post('/odoo/call', { model, method, args, kwargs });
+  const res = await api.post(`${API_BASE}/call`, { model, method, args, kwargs });
   return res.data.result;
 };
-export const loadMenus = async () => (await api.get('/odoo/menus')).data.result;
+export const loadMenus = async () => (await api.get(`${API_BASE}/menus`)).data.result;
 
 // ── Python literals ──────────────────────────────────────────────────────────
 // "[('a', '=', 1), ('b', 'in', [True, False])]" -> JSON. Names resolve
