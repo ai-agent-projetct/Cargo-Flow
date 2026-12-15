@@ -66,24 +66,23 @@ const AdminShipmentDetail = () => {
   const [updating, setUpdating] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const [sRes, tRes] = await Promise.all([
-          shipmentsAPI.getById(id),
-          trackingAPI.getByShipment(id),
-        ]);
-        setShipment(sRes.data.data);
-        setTracking(tRes.data?.data || []);
-      } catch {
-        setShipment({ ...mockShipment, id });
-        setTracking(mockTracking);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetch();
-  }, [id]);
+  const fetchShipment = async () => {
+    try {
+      const [sRes, tRes] = await Promise.all([
+        shipmentsAPI.getById(id),
+        trackingAPI.getByShipment(id),
+      ]);
+      setShipment(sRes.data.data);
+      setTracking(tRes.data?.data || []);
+    } catch {
+      setShipment({ ...mockShipment, id });
+      setTracking(mockTracking);
+    } finally {
+      setLoading(false);
+    }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchShipment(); }, [id]);
 
   const handleUpdateStatus = async () => {
     if (!newStatus) { toast.error('Select a status'); return; }

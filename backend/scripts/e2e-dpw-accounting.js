@@ -40,6 +40,8 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
     let r = await read1('account.move', inv, ['state', 'amount_untaxed', 'amount_tax', 'amount_total', 'name', 'tax_totals_json', 'journal_id']);
     ok('invoice draft totals 200 + 30 = 230', r.state === 'draft' && near(r.amount_untaxed, 200) && near(r.amount_tax, 30) && near(r.amount_total, 230), JSON.stringify([r.amount_untaxed, r.amount_tax, r.amount_total, r.journal_id]));
     ok('tax totals widget data', /Untaxed Amount/.test(r.tax_totals_json || ''));
+    const tabs = await read1('account.move', inv, ['invoice_line_ids', 'line_ids']);
+    ok('Invoice Lines tab holds only the product line (tax and receivable lines under Journal Items)', tabs.invoice_line_ids.length === 1 && tabs.line_ids.length === 3, `${tabs.invoice_line_ids.length}/${tabs.line_ids.length}`);
     let res = await call('account.move', 'action_post', [[inv]]);
     r = await read1('account.move', inv, ['state', 'name', 'payment_state', 'amount_residual', 'invoice_date_due']);
     ok('invoice posted with INV sequence', !res.ERR && r.state === 'posted' && /^INV\/\d{4}\/\d{5}$/.test(r.name) && r.payment_state === 'not_paid' && near(r.amount_residual, 230), res.ERR || `${r.name} residual ${r.amount_residual}`);

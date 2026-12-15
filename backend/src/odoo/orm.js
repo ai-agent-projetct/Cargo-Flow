@@ -36,7 +36,14 @@ const patternOf = (m) => {
   PATTERN[m] = best;
   return best;
 };
-const displayOf = (m, r) => r.x_display || fill(patternOf(m), r) || `${m},${r.id}`;
+// Today as Odoo's context_today: the server's calendar date, not UTC's.
+// ponytail: server time zone; use the user's tz (ctx.tz) if users span zones.
+const today = () => new Date().toLocaleDateString('en-CA');
+
+// Models whose name_get upstream is code, not a field pattern.
+const DISPLAY = {};
+const registerDisplay = (m, fn) => { DISPLAY[m] = fn; };
+const displayOf = (m, r) => (DISPLAY[m] && DISPLAY[m](r)) || r.x_display || fill(patternOf(m), r) || `${m},${r.id}`;
 
 const external = (m) => {
   const e = R.EXTERNAL[m];
@@ -131,6 +138,17 @@ const search = async (m, domain = [], { offset = 0, limit = null, order = null }
 };
 const searchCount = async (m, domain = []) => (m === 'res.partner' ? partner().searchCount(domain) : R.MODELS[m].count({ where: await whereFor(m, domain) }));
 
+// A one2many's records, within the field's own domain, as Odoo reads them:
+// invoice_line_ids leaves out tax and receivable lines; package_ids and
+// container_ids share one table.
+const childIds = async (f, id) => {
+  const own = [[f.relation_field, '=', id]];
+  if (Array.isArray(f.domain) && f.domain.length) {
+    try { return await search(f.relation, [...own, ...f.domain], { order: 'id asc' }); } catch (e) { /* a leaf on a field this clone does not store */ }
+  }
+  return search(f.relation, own, { order: 'id asc' });
+};
+
 // ── Read ─────────────────────────────────────────────────────────────────────
 // Non-stored values the views test: counters and related fields.
 const COMPUTES = {};
@@ -188,9 +206,7 @@ const read = async (m, ids, fields = null) => {
       const f = all[k];
       if (COMPUTES[`${m}.${k}`]) { rec[k] = await COMPUTES[`${m}.${k}`](r); continue; }
       if (f.type === 'one2many') {
-        rec[k] = R.isOwn(f.relation) && f.relation_field
-          ? (await R.MODELS[f.relation].findAll({ where: { [f.relation_field]: String(r.id) }, attributes: ['id'], order: [['id', 'ASC']], raw: true })).map((x) => x.id)
-          : [];
+        rec[k] = R.isOwn(f.relation) && f.relation_field ? await childIds(f, r.id) : [];
         continue;
       }
       if (f.store === false) {
@@ -204,7 +220,7 @@ const read = async (m, ids, fields = null) => {
         } else if (/_count$/.test(k) && f.type === 'integer') {
           const o2m = all[k.replace(/_count$/, '_ids')];
           rec[k] = o2m && o2m.type === 'one2many' && R.isOwn(o2m.relation) && o2m.relation_field
-            ? await R.MODELS[o2m.relation].count({ where: { [o2m.relation_field]: String(r.id) } })
+            ? (await childIds(o2m, r.id)).length
             // Stat-button counters: as many as the button opens (smart.js).
             : await require('./smart').count(m, k, r);
         } else rec[k] = f.type === 'many2many' || f.type === 'one2many' ? [] : f.type === 'boolean' ? false : (['integer', 'float', 'monetary'].includes(f.type) ? 0 : false);
@@ -278,10 +294,10 @@ const applyLines = async (m, id, lines, ctx) => {
       else if (c[0] === 2) await unlink(f.relation, [c[1]], ctx);
       else if (c[0] === 3) await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { id: c[1] } });
       else if (c[0] === 4) await R.MODELS[f.relation].update({ [f.relation_field]: String(id) }, { where: { id: c[1] } });
-      else if (c[0] === 5) await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { [f.relation_field]: String(id) } });
-      else if (c[0] === 6) {
-        await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { [f.relation_field]: String(id) } });
-        await R.MODELS[f.relation].update({ [f.relation_field]: String(id) }, { where: { id: { [Op.in]: c[2] || [] } } });
+      else if (c[0] === 5 || c[0] === 6) {
+        const old = await childIds(f, id);
+        if (old.length) await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { id: { [Op.in]: old } } });
+        if (c[0] === 6) await R.MODELS[f.relation].update({ [f.relation_field]: String(id) }, { where: { id: { [Op.in]: c[2] || [] } } });
       }
     }
   }
@@ -352,7 +368,7 @@ const defaultGet = async (m, fields, ctx = {}) => {
       if (f.type === 'many2one' && f.relation === 'res.users') out[k] = ctx.uid || false;
       else if (f.type === 'many2one' && f.relation === 'res.partner') continue;
       else out[k] = v;
-    } else if (f.type === 'date' && f.required) out[k] = new Date().toISOString().slice(0, 10);
+    } else if (f.type === 'date' && f.required) out[k] = today();
   }
   if (hooks().defaults) Object.assign(out, await hooks().defaults(m, ctx));
   // Odoo: context keys default_<field> win (default_move_type on Bills...).
@@ -382,5 +398,5 @@ const readGroup = async (m, domain, groupby) => {
 
 module.exports = {
   search, searchCount, read, searchRead, nameGet, nameSearch, create, write, unlink, defaultGet, readGroup,
-  registerCompute, displayOf, httpError, whereFor,
+  registerCompute, registerDisplay, displayOf, httpError, whereFor, today,
 };

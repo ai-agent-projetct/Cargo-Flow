@@ -43,9 +43,9 @@ paymentRegister.views.form = {
         ${fld('journal_id', 'widget="selection"', { required: true })}
       </group>
       <group name="group2">
-        ${fld('amount')}
-        ${fld('currency_id', '', { required: true })}
-        ${fld('payment_date', '', { required: true })}
+        ${fld('amount', 'on_change="1"')}
+        ${fld('currency_id', 'on_change="1"', { required: true })}
+        ${fld('payment_date', 'on_change="1"', { required: true })}
         ${fld('communication')}
       </group>
       <group name="group3" modifiers="${esc({ invisible: [['payment_difference', '=', 0]] })}">

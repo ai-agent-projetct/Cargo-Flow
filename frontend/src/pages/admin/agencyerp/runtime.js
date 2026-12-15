@@ -105,13 +105,17 @@ export const matchDomain = (domain, rec) => {
   if (domain === true || domain === false) return domain;
   const list = Array.isArray(domain) ? domain : [];
   let i = 0;
-  const test = ([p, op, v]) => {
+  // Odoo reads a single value after in / not in as a one-item list.
+  const asList = (v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
+  const test = ([p, op, v0]) => {
     const x = idOf(rec[p]);
+    // An empty list compared with = / != means "not set", as in Odoo.
+    const v = (op === '=' || op === '==' || op === '!=' || op === '<>') && Array.isArray(v0) && !v0.length ? false : v0;
     switch (op) {
       case '=': case '==': return v === false ? falsy(x) : x == v; // eslint-disable-line eqeqeq
       case '!=': case '<>': return v === false ? !falsy(x) : x != v; // eslint-disable-line eqeqeq
-      case 'in': return (v || []).some((y) => (y === false ? falsy(x) : y == x)); // eslint-disable-line eqeqeq
-      case 'not in': return !(v || []).some((y) => (y === false ? falsy(x) : y == x)); // eslint-disable-line eqeqeq
+      case 'in': return asList(v).some((y) => (y === false ? falsy(x) : y == x)); // eslint-disable-line eqeqeq
+      case 'not in': return !asList(v).some((y) => (y === false ? falsy(x) : y == x)); // eslint-disable-line eqeqeq
       case '>': return x > v;
       case '<': return x < v;
       case '>=': return x >= v;

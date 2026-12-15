@@ -22,7 +22,7 @@ const err = (status, message) => Object.assign(new Error(message), { statusCode:
 const num = (v) => Number(v) || 0;
 const r2 = (x) => Math.round((num(x) + Number.EPSILON * Math.sign(num(x))) * 100) / 100;
 const zero = (x) => Math.abs(num(x)) < 0.005;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => require('./orm').today();
 const idOf = (v) => (Array.isArray(v) ? v[0] : v);
 const list = (v) => (Array.isArray(v) ? v : (typeof v === 'string' && v ? JSON.parse(v) : []));
 const S = (v) => (v === null || v === undefined || v === false ? null : String(idOf(v)));
@@ -567,7 +567,25 @@ const reconciledMoves = async (pay) => {
   return M('account.move').findAll({ where: { id: { [Op.in]: [...new Set(lines.map((l) => l.move_id))] } }, raw: true });
 };
 
-const { registerCompute } = require('./orm');
+const { registerCompute, registerDisplay } = require('./orm');
+
+// Odoo 15 account.move name_get (_get_move_display_name with show_ref).
+const DRAFT_NAME = {
+  out_invoice: 'Draft Invoice', out_refund: 'Draft Credit Note', in_invoice: 'Draft Bill', in_refund: 'Draft Vendor Credit Note',
+  out_receipt: 'Draft Sales Receipt', in_receipt: 'Draft Purchase Receipt', entry: 'Draft Entry',
+};
+// Reset to Draft: posted or cancelled, unless the journal locks posted entries.
+registerCompute('account.move', 'show_reset_to_draft_button', async (r) => {
+  if (!['posted', 'cancel'].includes(r.state)) return false;
+  const j = r.journal_id && R.MODELS['account.journal'] ? await R.MODELS['account.journal'].findByPk(r.journal_id, { raw: true }) : null;
+  return !(j && j.restrict_mode_hash_table);
+});
+registerDisplay('account.move', (r) => {
+  const named = r.name && r.name !== '/';
+  const base = r.state === 'draft' ? `${DRAFT_NAME[r.move_type] || 'Draft Entry'}${named ? ` ${r.name}` : ` (* ${r.id})`}` : (named ? r.name : '/');
+  const ref = r.ref ? ` (${String(r.ref).slice(0, 50)}${String(r.ref).length > 50 ? '...' : ''})` : '';
+  return base + ref;
+});
 const payRow = async (r) => r;
 registerCompute('account.payment', 'reconciled_invoice_ids', async (r) => (await reconciledMoves(await payRow(r))).filter((m) => isSale(m.move_type)).map((m) => m.id));
 registerCompute('account.payment', 'reconciled_invoices_count', async (r) => (await reconciledMoves(r)).filter((m) => isSale(m.move_type)).length);

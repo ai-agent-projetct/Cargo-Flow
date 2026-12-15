@@ -61,7 +61,7 @@ for (const m of ['house.shipment.charge.revenue', 'house.shipment.charge.cost', 
       const cur = String(c.amount_currency_id || c.currency_id || '');
       let conv = 1;
       if (company && cur && cur !== String(company.currency_id)) {
-        const rate = M('res.currency.rate') && await M('res.currency.rate').findOne({ where: { currency_id: cur, name: { [Op.lte]: new Date().toISOString().slice(0, 10) } }, order: [['name', 'DESC']], raw: true });
+        const rate = M('res.currency.rate') && await M('res.currency.rate').findOne({ where: { currency_id: cur, name: { [Op.lte]: orm().today() } }, order: [['name', 'DESC']], raw: true });
         if (!rate || !(Number(rate.rate) > 0)) {
           const row = M('res.currency') ? await M('res.currency').findByPk(cur, { raw: true }) : null;
           throw err(422, `No exchange rate for ${row ? row.name : 'the charge currency'}. Add one under Accounting > Configuration > Currencies.`);

@@ -12,7 +12,7 @@ const { MENU_REPORTS } = require('./methods');
 const M = (m) => R.MODELS[m];
 const num = (v) => Number(v) || 0;
 const r2 = (x) => Math.round(num(x) * 100) / 100;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => require('./orm').today();
 const orm = () => require('./orm');
 
 // Menu path -> report kind.

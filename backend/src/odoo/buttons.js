@@ -8,8 +8,8 @@ const { button, nextNumber } = require('./methods');
 
 const orm = () => require('./orm');
 const err = (status, message) => Object.assign(new Error(message), { statusCode: status });
-const today = () => new Date().toISOString().slice(0, 10);
-const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + (Number(n) || 0)); return x.toISOString().slice(0, 10); };
+const today = () => require('./orm').today();
+const addDays = (d, n) => { const x = new Date(`${String(d).slice(0, 10)}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + (Number(n) || 0)); return x.toISOString().slice(0, 10); };
 const yyyy = () => String(new Date().getFullYear());
 const rows = async (m, ids) => R.MODELS[m].findAll({ where: { id: { [Op.in]: ids } }, raw: true });
 const one = async (m, ids) => { const [r] = await rows(m, ids); if (!r) throw err(404, 'Record not found'); return r; };
@@ -236,7 +236,7 @@ const chargeDocs = async (wizModel, chargeModel, moveType, ids, ctx) => {
     const org = partnerId ? await models.Organization.findByPk(partnerId, { raw: true }) : null;
     const move = await models.AccountMove.create({
       moveType, partner: org ? (org.companyName || org.name) : (moveType === 'out_invoice' ? 'Customer' : 'Vendor'), partnerId: org ? org.id : null,
-      invoiceDate: new Date().toISOString().slice(0, 10), currency: 'AED', createdBy: ctx.uid || null,
+      invoiceDate: today(), currency: 'AED', createdBy: ctx.uid || null,
     });
     const { lines } = await buildInvoiceLines(models, move, [{ parentType: 'og_job', record: job, ref: job.name }]);
     const mine = lines.filter((l) => byPartner.get(partnerId).some((id) => l.chargeLineId === `og:${chargeModel}:${id}`));

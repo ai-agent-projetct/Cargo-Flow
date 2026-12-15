@@ -207,7 +207,7 @@ const ArchBody = ({
             <div key={key} className="mb-2">
               {node.getAttribute('string') && <div className="text-[13px] font-bold border-b border-slate-300 pb-0.5 mb-1 uppercase tracking-wide">{node.getAttribute('string')}</div>}
               <div className="grid gap-x-8" style={{ gridTemplateColumns: `repeat(${col}, minmax(0, 1fr))` }}>
-                {subs.map((c, i) => (c.tagName === 'group' ? innerGroup(c, `${key}.${i}`) : <div key={`${key}.${i}`} style={{ gridColumn: '1 / -1' }}>{node2(c, `${key}.${i}`)}</div>))}
+                {subs.filter((c) => !modifiersOf(c, rec).invisible).map((c, i) => (c.tagName === 'group' ? innerGroup(c, `${key}.${i}`) : <div key={`${key}.${i}`} style={{ gridColumn: '1 / -1' }}>{node2(c, `${key}.${i}`)}</div>))}
               </div>
             </div>
           );
@@ -272,6 +272,19 @@ const ArchBody = ({
   return node2(root, 'r');
 };
 
+/** many2one defaults arrive as ids; show their names. */
+export const withNames = async (fields, vals) => {
+  const out = { ...vals };
+  for (const [k, v] of Object.entries(out)) {
+    const f = fields[k];
+    if (f && f.type === 'many2one' && v && !Array.isArray(v)) {
+      const [pair] = await rpc(f.relation, 'name_get', [[v]]).catch(() => [[v, String(v)]]);
+      out[k] = pair || [v, String(v)];
+    }
+  }
+  return out;
+};
+
 /** The full record view: control panel, header, sheet, chatter. */
 export const FormView = ({
   model, id, fv, actionContext = {}, onBack, onOpenAction, onCreated, title,
@@ -309,15 +322,7 @@ export const FormView = ({
       } else {
         const defaultsFromCtx = Object.fromEntries(Object.entries(actionContext).filter(([k]) => k.startsWith('default_')).map(([k, v]) => [k.slice(8), v]));
         const d = await rpc(model, 'default_get', [Object.keys(fields)], { context: actionContext });
-        const merged = { ...d, ...defaultsFromCtx };
-        // many2one defaults arrive as ids; show their names.
-        for (const [k, v] of Object.entries(merged)) {
-          const f = fields[k];
-          if (f && f.type === 'many2one' && v && !Array.isArray(v)) {
-            const [pair] = await rpc(f.relation, 'name_get', [[v]]).catch(() => [[v, String(v)]]);
-            merged[k] = pair || [v, String(v)];
-          }
-        }
+        const merged = await withNames(fields, { ...d, ...defaultsFromCtx });
         setRecord({});
         setChanges(merged);
         setRowsState(Object.fromEntries(Object.entries(fields).filter(([, f]) => f.type === 'one2many').map(([k]) => [k, []])));

@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 const R = require('./registry');
 
 const orm = () => require('./orm');
-const PRINT_FILE = path.join(__dirname, '../agency/upstream/agency-print.json');
+const PRINT_FILE = path.join(__dirname, R.CONF.dir, `${R.CONF.prefix}-print.json`);
 let PRINT = null;
 const print = () => {
   if (!PRINT) PRINT = fs.existsSync(PRINT_FILE) ? JSON.parse(fs.readFileSync(PRINT_FILE, 'utf8')) : { templates: [], reports: [] };

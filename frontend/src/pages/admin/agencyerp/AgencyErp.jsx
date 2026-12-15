@@ -8,7 +8,7 @@ import api from '../../../services/api';
 import {
   rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload, apiBase, setApiBase,
 } from './runtime';
-import { FormView, ListView, ArchBody } from './views';
+import { FormView, ListView, ArchBody, withNames } from './views';
 import ReportView from './reports';
 
 // SearatesERP "Agency" - the clone of unifeeder-shipping-staging. Menus,
@@ -53,7 +53,7 @@ const WizardDialog = ({ action, onClose, onDone }) => {
         } else {
           const d = await rpc(action.res_model, 'default_get', [Object.keys(form.fields || {})], { context: ctx });
           const fromCtx = Object.fromEntries(Object.entries(ctx).filter(([k]) => k.startsWith('default_')).map(([k, v]) => [k.slice(8), v]));
-          setValues({ ...d, ...fromCtx });
+          setValues(await withNames(form.fields || {}, { ...d, ...fromCtx }));
         }
       } catch (e) { toast.error(errMsg(e)); onClose(); }
     })();
@@ -62,6 +62,16 @@ const WizardDialog = ({ action, onClose, onDone }) => {
   if (!fv || !values) return null;
   const root = parseArch(fv.arch);
   const footer = children(root).find((n) => n.tagName === 'footer');
+  // Fields marked on_change ask the server for the values that follow.
+  const setValue = async (k, v) => {
+    setValues((s) => ({ ...s, [k]: v }));
+    const node = root.querySelector(`field[name="${k}"]`);
+    if (!node || node.getAttribute('on_change') !== '1') return;
+    try {
+      const res = await rpc(action.res_model, 'onchange', [{ ...values, [k]: v }, k], { context: ctx });
+      if (res && res.value && Object.keys(res.value).length) setValues((s) => ({ ...s, ...res.value }));
+    } catch (e) { /* onchange is best effort */ }
+  };
   const run = async (b) => {
     if (b.getAttribute('special') === 'cancel') { onClose(); return; }
     setBusy(true);
@@ -82,7 +92,7 @@ const WizardDialog = ({ action, onClose, onDone }) => {
           <h3 className="text-base">{action.name || root.getAttribute('string')}</h3>
           <button type="button" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="p-4"><ArchBody fv={fv} values={values} mode="edit" model={action.res_model} setValue={(k, v) => setValues((s) => ({ ...s, [k]: v }))} /></div>
+        <div className="p-4"><ArchBody fv={fv} values={values} mode="edit" model={action.res_model} setValue={setValue} /></div>
         <div className="flex gap-2 px-4 py-2 border-t">
           {footer ? children(footer).filter((b) => b.tagName === 'button' && !modifiersOf(b, values).invisible).map((b, i) => (
             <button key={i} type="button" disabled={busy} onClick={() => run(b)}

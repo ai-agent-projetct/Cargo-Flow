@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { X as XIcon } from 'lucide-react';
 
 import { VOLUMETRIC_DIVIDED_VALUES, UOM_OPTIONS } from './volumetricDividedValueData';
 import { TRANSPORT_MODES } from './freightMastersData';
