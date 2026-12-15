@@ -5,7 +5,7 @@
 process.env.ODOO_INSTANCE = 'dpw';
 const BASE = process.env.CARGOFLO_API || 'http://[::1]:5000/api';
 const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.move.line', 'account.payment', 'account.move', 'pro.forma.invoice.line', 'pro.forma.invoice',
-  'house.shipment.charge.revenue', 'house.shipment.charge.cost', 'freight.house.shipment', 'product.product', 'product.template'];
+  'house.shipment.charge.revenue', 'house.shipment.charge.cost', 'freight.house.shipment', 'product.product', 'product.template', 'account.tax.repartition.line', 'account.tax'];
 
 (async () => {
   const { sequelize } = require('../src/config/database');
@@ -28,15 +28,17 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
 
   try {
     const [customer, vendor] = await call('res.partner', 'name_search', [''], { limit: 2 });
-    const tax = (await call('account.tax', 'search_read', [], { domain: [['type_tax_use', '=', 'sale']], fields: ['id'] })).records[0].id;
-    const acc = Object.fromEntries((await call('account.account', 'search_read', [], { domain: [], fields: ['code'] })).records.map((a) => [a.code, a.id]));
-    const tmpl = await M('product.template').create({ name: 'Ocean Freight', detailed_type: 'service', categ_id: '1', uom_id: '1', uom_po_id: '1', company_id: '1', active: true, sale_ok: true, purchase_ok: true });
+    const fx = await require('./lib/dpw-fixture')(call);
+    const tax = fx.saleTax;
+    const co = String(fx.cid);
+    const cur = String(fx.cur);
+    const tmpl = await M('product.template').create({ name: 'Ocean Freight', detailed_type: 'service', categ_id: '1', uom_id: '1', uom_po_id: '1', company_id: co, active: true, sale_ok: true, purchase_ok: true });
     const prod = await M('product.product').create({ product_tmpl_id: String(tmpl.id), active: true, x_display: 'Ocean Freight' });
-    const ship = await M('freight.house.shipment').create({ name: 'E2E-HBL-0001', client_id: String(customer[0]), company_id: '1', shipment_date: new Date().toISOString().slice(0, 10), state: 'booked' });
-    const charge = (vals) => ({ product_id: String(prod.id), quantity: 2, amount_rate: 500, amount_currency_id: '1', currency_id: '1', amount_conversion_rate: 1, house_shipment_id: String(ship.id), tax_ids: [tax], property_account_id: String(acc['400000']), status: 'no', ...vals });
+    const ship = await M('freight.house.shipment').create({ name: 'E2E-HBL-0001', client_id: String(customer[0]), company_id: co, shipment_date: new Date().toISOString().slice(0, 10), state: 'booked' });
+    const charge = (vals) => ({ product_id: String(prod.id), quantity: 2, amount_rate: 500, amount_currency_id: cur, currency_id: cur, amount_conversion_rate: 1, house_shipment_id: String(ship.id), tax_ids: [tax], property_account_id: String(fx.acc.income), status: 'no', ...vals });
     const rev1 = await M('house.shipment.charge.revenue').create(charge({ charge_description: 'Ocean Freight', partner_id: String(customer[0]) }));
     const rev2 = await M('house.shipment.charge.revenue').create(charge({ charge_description: 'THC Origin', partner_id: String(customer[0]), amount_rate: 100, quantity: 1 }));
-    const cost = await M('house.shipment.charge.cost').create(charge({ charge_description: 'Carrier Freight', partner_id: String(vendor ? vendor[0] : customer[0]), amount_rate: 300, property_account_id: String(acc['500000']) }));
+    const cost = await M('house.shipment.charge.cost').create(charge({ charge_description: 'Carrier Freight', partner_id: String(vendor ? vendor[0] : customer[0]), amount_rate: 300, property_account_id: String(fx.acc.expense) }));
 
     const bind = async (m) => (await (await fetch(`${BASE}/odoo-dpw/bindings?model=${m}`, { headers: H })).json()).result.map((b) => b.method);
     const rb = await bind('house.shipment.charge.revenue');

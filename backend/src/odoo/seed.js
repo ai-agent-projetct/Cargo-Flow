@@ -49,7 +49,12 @@ const seedOdooMasters = async () => {
   if (cleared.length) console.log(`  ${R.INSTANCE} clone: starter data replaced by the instance masters (${cleared.join(', ')})`);
   let own = 0;
   let refs = 0;
-  for (const [m, rows] of Object.entries(data.records)) {
+  // Very large reference lists (UN locations, ports, cities) sit in a separate
+  // gzipped <prefix>-masters-bulk.json.gz, read only here so the service does
+  // not keep them in memory.
+  const bulkFile = require('path').join(__dirname, R.CONF.dir, `${R.CONF.prefix}-masters-bulk.json.gz`);
+  const bulk = require('fs').existsSync(bulkFile) ? JSON.parse(require('zlib').gunzipSync(require('fs').readFileSync(bulkFile)).toString('utf8')).records || {} : {};
+  for (const [m, rows] of [...Object.entries(data.records), ...Object.entries(bulk)]) {
     if (!Array.isArray(rows) || !rows.length) continue;
     if (R.isOwn(m)) {
       const Model = R.MODELS[m];

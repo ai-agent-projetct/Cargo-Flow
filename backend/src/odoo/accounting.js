@@ -38,22 +38,30 @@ const TYPE_LABEL = { out_invoice: 'Customer Invoice', out_refund: 'Credit Note',
 const editable = (state) => !state || state === 'draft' || state === 'sent';
 
 // ── Company, currency, accounts, journals ────────────────────────────────────
-const company = async (id) => (id ? M('res.company').findByPk(id, { raw: true }) : null) || M('res.company').findOne({ order: [['id', 'ASC']], raw: true });
+// The working company: the one given, else the company the instance's user
+// worked in when the masters were read, else the first.
+const company = async (id) => (id ? M('res.company').findByPk(S(id), { raw: true }) : null)
+  || (R.MASTER_DATA && R.MASTER_DATA.current_company ? M('res.company').findByPk(R.MASTER_DATA.current_company, { raw: true }) : null)
+  || M('res.company').findOne({ order: [['id', 'ASC']], raw: true });
 const companyCurrency = async (companyId) => { const c = await company(companyId); return c ? S(c.currency_id) : null; };
+// Accounts, journals and rates belong to one company in a multi-company chart.
+const ofCompany = async (companyId) => { const c = await company(companyId); return c ? { company_id: String(c.id) } : {}; };
 
 /** Company-currency units per unit of `currencyId` on `date`. */
-const toCompany = async (currencyId, date, compCur) => {
+const toCompany = async (currencyId, date, compCur, companyId) => {
   if (!currencyId || !compCur || String(currencyId) === String(compCur) || !M('res.currency.rate')) return 1;
-  const row = await M('res.currency.rate').findOne({ where: { currency_id: String(currencyId), name: { [Op.lte]: date || today() } }, order: [['name', 'DESC']], raw: true });
+  const own = await ofCompany(companyId);
+  const row = await M('res.currency.rate').findOne({ where: { currency_id: String(currencyId), name: { [Op.lte]: date || today() }, ...(own.company_id ? { [Op.or]: [{ company_id: own.company_id }, { company_id: null }] } : {}) }, order: [['name', 'DESC']], raw: true });
   return row && num(row.rate) > 0 ? 1 / num(row.rate) : 1;
 };
 
-const accountOfType = async (type) => M('account.account').findOne({ where: { internal_type: type, deprecated: { [Op.not]: true } }, order: [['code', 'ASC']], raw: true });
-const journalFor = async (moveType) => {
+const JOURNAL_ORDER = [['sequence', 'ASC'], ['type', 'ASC'], ['code', 'ASC']]; // account.journal _order
+const accountOfType = async (type, companyId) => M('account.account').findOne({ where: { internal_type: type, deprecated: { [Op.not]: true }, ...(await ofCompany(companyId)) }, order: [['code', 'ASC']], raw: true });
+const journalFor = async (moveType, companyId) => {
   const type = isSale(moveType) ? 'sale' : (/^in_/.test(moveType || '') ? 'purchase' : 'general');
-  return M('account.journal').findOne({ where: { type, active: { [Op.not]: false } }, order: [['sequence', 'ASC'], ['id', 'ASC']], raw: true });
+  return M('account.journal').findOne({ where: { type, active: { [Op.not]: false }, ...(await ofCompany(companyId)) }, order: JOURNAL_ORDER, raw: true });
 };
-const bankJournal = async () => M('account.journal').findOne({ where: { type: { [Op.in]: ['bank', 'cash'] }, active: { [Op.not]: false } }, order: [['type', 'ASC'], ['sequence', 'ASC'], ['id', 'ASC']], raw: true });
+const bankJournal = async (companyId) => M('account.journal').findOne({ where: { type: { [Op.in]: ['bank', 'cash'] }, active: { [Op.not]: false }, ...(await ofCompany(companyId)) }, order: JOURNAL_ORDER, raw: true });
 
 // ── Taxes ────────────────────────────────────────────────────────────────────
 const flatTaxes = async (ids) => {
@@ -124,7 +132,7 @@ const recomputeMove = async (id) => {
   const compCur = await companyCurrency(move.company_id);
   const cur = S(move.currency_id) || compCur;
   const date = move.invoice_date || move.date || today();
-  const rate = await toCompany(cur, date, compCur);
+  const rate = await toCompany(cur, date, compCur, move.company_id);
   const common = {
     journal_id: move.journal_id, company_id: move.company_id, company_currency_id: compCur, currency_id: cur, partner_id: move.partner_id,
     date: move.date, move_name: move.name, parent_state: move.state || 'draft', move_type: type, ref: move.ref, invoice_date: move.invoice_date,
@@ -163,7 +171,7 @@ const recomputeMove = async (id) => {
     const rest = await linesOf(id);
     const sumCur = r2(rest.reduce((s, l) => s + num(l.amount_currency), 0));
     const sumBal = r2(rest.reduce((s, l) => s + num(l.balance), 0));
-    const acc = await accountOfType(isSale(type) ? 'receivable' : 'payable');
+    const acc = await accountOfType(isSale(type) ? 'receivable' : 'payable', move.company_id);
     if ((!zero(sumCur) || !zero(sumBal)) && acc) {
       const due = move.invoice_date ? await dueDate(move.invoice_payment_term_id, move.invoice_date) : (move.invoice_date_due || date);
       await Line.create({
@@ -397,16 +405,16 @@ const cancel = async (ids) => {
 hook('defaults', async (m, ctx = {}) => {
   if (m === 'account.move') {
     const type = ctx.default_move_type || 'entry';
-    const j = ctx.default_move_type ? await journalFor(type) : null;
     const c = await company();
+    const j = ctx.default_move_type ? await journalFor(type, c && c.id) : null;
     return {
       move_type: type, state: 'draft', name: '/', date: today(), payment_state: 'not_paid', ...(j ? { journal_id: j.id, currency_id: S(j.currency_id) || (c && S(c.currency_id)) } : (c ? { currency_id: S(c.currency_id) } : {})), ...(c ? { company_id: c.id } : {}),
     };
   }
   if (m === 'account.move.line') return { quantity: 1, discount: 0 };
   if (m === 'account.payment') {
-    const j = await bankJournal();
     const c = await company();
+    const j = await bankJournal(c && c.id);
     return { payment_type: ctx.default_payment_type || 'inbound', partner_type: ctx.default_partner_type || 'customer', date: today(), state: 'draft', ...(j ? { journal_id: j.id } : {}), ...(c ? { currency_id: S((j && j.currency_id) || c.currency_id), company_id: c.id } : {}) };
   }
   if (m === 'account.payment.register') return registerDefaults(ctx);
@@ -423,7 +431,7 @@ const PAY_ON_MOVE = ['name', 'date', 'journal_id', 'ref', 'currency_id', 'partne
 
 hook('beforeCreate', async (m, vals, ctx = {}) => {
   if (m === 'account.move') {
-    if (!vals.journal_id) { const j = await journalFor(vals.move_type); if (j) vals.journal_id = j.id; }
+    if (!vals.journal_id) { const j = await journalFor(vals.move_type, vals.company_id); if (j) vals.journal_id = j.id; }
     if (!vals.name) vals.name = '/';
   }
   if (m === 'account.move.line' && vals.move_id) {
@@ -435,9 +443,9 @@ hook('beforeCreate', async (m, vals, ctx = {}) => {
     }
   }
   if (m === 'account.payment' && !vals.move_id) {
-    const j = vals.journal_id ? await M('account.journal').findByPk(idOf(vals.journal_id), { raw: true }) : await bankJournal();
+    const j = vals.journal_id ? await M('account.journal').findByPk(idOf(vals.journal_id), { raw: true }) : await bankJournal(vals.company_id);
     if (!j) throw err(422, 'Define a Bank or Cash journal before registering payments.');
-    const c = await company();
+    const c = await company(vals.company_id || j.company_id);
     const move = await M('account.move').create({
       move_type: 'entry', state: 'draft', name: '/', journal_id: String(j.id), date: vals.date || today(), ref: vals.ref || null, partner_id: S(vals.partner_id),
       currency_id: S(vals.currency_id) || S(j.currency_id) || (c && S(c.currency_id)), company_id: c ? String(c.id) : null, payment_state: 'not_paid',
@@ -522,7 +530,7 @@ const paymentAccounts = async (pay, move) => {
   const ml = pay.payment_method_line_id && M('account.payment.method.line') ? await M('account.payment.method.line').findByPk(pay.payment_method_line_id, { raw: true }) : null;
   const outstanding = S(pay.outstanding_account_id) || (ml && S(ml.payment_account_id))
     || (c && S(inbound ? c.account_journal_payment_debit_account_id : c.account_journal_payment_credit_account_id)) || (j && S(j.default_account_id));
-  const dest = S(pay.destination_account_id) || S((await accountOfType(pay.partner_type === 'supplier' ? 'payable' : 'receivable') || {}).id);
+  const dest = S(pay.destination_account_id) || S((await accountOfType(pay.partner_type === 'supplier' ? 'payable' : 'receivable', pay.company_id) || {}).id);
   return { outstanding, dest, matched: !!j && String(outstanding) === String(j.default_account_id) };
 };
 
@@ -540,7 +548,7 @@ const syncPayment = async (payId, created, writeoff = null) => {
   if (!editable(move.state)) return;
   const compCur = await companyCurrency(move.company_id);
   const cur = S(move.currency_id) || compCur;
-  const factor = await toCompany(cur, move.date, compCur);
+  const factor = await toCompany(cur, move.date, compCur, move.company_id);
   const liqCur = r2((pay.payment_type === 'inbound' ? 1 : -1) * num(pay.amount));
   const woCur = writeoff ? r2((pay.payment_type === 'inbound' ? 1 : -1) * writeoff.amount) : 0;
   const base = { move_id: String(move.id), partner_id: S(pay.partner_id) || move.partner_id, payment_id: String(payId), currency_id: cur, date_maturity: move.date, quantity: 1 };
@@ -620,8 +628,8 @@ const registerDefaults = async (ctx) => {
   if (!lines.length) throw err(422, "You can't register a payment because there is nothing left to pay on the selected journal items.");
   if (new Set(lines.map((l) => num(l.amount_residual) > 0)).size > 1) throw err(422, "You can't register payments for journal items being either all inbound, either all outbound.");
   const partners = new Set(moves.map((m) => String(m.partner_id)));
-  const j = await bankJournal();
-  const c = await company();
+  const c = await company(moves[0] && moves[0].company_id);
+  const j = await bankJournal(c && c.id);
   const amount = r2(Math.abs(lines.reduce((s, l) => s + num(l.amount_residual_currency), 0)));
   return {
     line_ids: lines.map((l) => l.id), amount, currency_id: Number(moves[0].currency_id) || moves[0].currency_id, payment_date: today(),

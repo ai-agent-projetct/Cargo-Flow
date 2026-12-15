@@ -6,7 +6,7 @@
 //   node scripts/e2e-dpw-accounting.js
 process.env.ODOO_INSTANCE = 'dpw';
 const BASE = process.env.CARGOFLO_API || 'http://[::1]:5000/api';
-const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.move.line', 'account.payment', 'account.move', 'account.payment.register', 'account.move.reversal'];
+const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.move.line', 'account.payment', 'account.move', 'account.payment.register', 'account.move.reversal', 'account.tax.repartition.line', 'account.tax'];
 
 (async () => {
   const { sequelize } = require('../src/config/database');
@@ -28,12 +28,10 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
   const near = (a, b) => Math.abs(Number(a) - Number(b)) < 0.01;
 
   try {
-    const acc = Object.fromEntries((await call('account.account', 'search_read', [], { domain: [], fields: ['code'] })).records.map((a) => [a.code, a.id]));
-    const taxes = (await call('account.tax', 'search_read', [], { domain: [], fields: ['type_tax_use'] })).records;
-    const saleTax = taxes.find((t) => t.type_tax_use === 'sale').id;
-    const buyTax = taxes.find((t) => t.type_tax_use === 'purchase').id;
+    const fx = await require('./lib/dpw-fixture')(call);
+    const { acc, saleTax, buyTax } = fx;
     const [partner] = await call('res.partner', 'name_search', [''], { limit: 1 });
-    ok('masters present (chart, taxes, a partner)', acc['121000'] && saleTax && partner, partner ? partner[1] : 'no partner');
+    ok('masters present (chart, taxes, a partner)', acc.receivable && acc.expense && acc.liability && Number(saleTax) > 0 && Number(buyTax) > 0 && partner, JSON.stringify({ company: fx.cid, acc, saleTax, buyTax }));
 
     // Customer invoice: 2 x 100 + 15% = 230.
     const inv = await call('account.move', 'create', [{ move_type: 'out_invoice', partner_id: partner[0], invoice_line_ids: [[0, 0, { name: 'Ocean Freight', quantity: 2, price_unit: 100, tax_ids: [[6, 0, [saleTax]]] }]] }], { context: { default_move_type: 'out_invoice' } });
@@ -91,15 +89,15 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
     ok('full refund: credit note posted, invoice reversed', c.move_type === 'out_refund' && c.state === 'posted' && /^RINV\//.test(c.name) && r.payment_state === 'reversed', res.ERR || JSON.stringify([c.name, c.state, r.payment_state, r.amount_residual]));
 
     // Journal entry.
-    const bad = await call('account.move', 'create', [{ move_type: 'entry', line_ids: [[0, 0, { name: 'x', account_id: acc['600000'], debit: 10 }]] }]);
+    const bad = await call('account.move', 'create', [{ move_type: 'entry', line_ids: [[0, 0, { name: 'x', account_id: acc.expense, debit: 10 }]] }]);
     res = await call('account.move', 'action_post', [[bad]]);
     ok('unbalanced entry refused', !!res.ERR, res.ERR);
     await sequelize.query(`DELETE FROM ${R.tableOf('account.move.line')} WHERE move_id = '${bad}'`);
     await R.MODELS['account.move'].destroy({ where: { id: bad } });
-    const je = await call('account.move', 'create', [{ move_type: 'entry', ref: 'Accrual', line_ids: [[0, 0, { name: 'Accrual', account_id: acc['600000'], debit: 40 }], [0, 0, { name: 'Accrual', account_id: acc['201000'], credit: 40 }]] }]);
+    const je = await call('account.move', 'create', [{ move_type: 'entry', ref: 'Accrual', line_ids: [[0, 0, { name: 'Accrual', account_id: acc.expense, debit: 40 }], [0, 0, { name: 'Accrual', account_id: acc.liability, credit: 40 }]] }]);
     res = await call('account.move', 'action_post', [[je]]);
     r = await read1('account.move', je, ['state', 'name', 'amount_total']);
-    ok('journal entry posted (MISC)', r.state === 'posted' && /^MISC\//.test(r.name) && near(r.amount_total, 40), res.ERR || r.name);
+    ok('journal entry posted in the first general journal', r.state === 'posted' && /^[A-Z0-9]+\/\d{4}\/\d{2}\/\d{4}$/.test(r.name) && near(r.amount_total, 40), res.ERR || r.name);
 
     // Reports from the posted items.
     const gl = (await report('general_ledger')).result;
