@@ -20,9 +20,12 @@ const { sequelize } = require('../config/database');
 // instance; ODOO_INSTANCE=dpw serves the DP World Event Logistics instance
 // (www-staging.dpweventlogistics.tech) from its own files and tables.
 const INSTANCE = process.env.ODOO_INSTANCE || 'agency';
+// external: upstream models served from CargoFlo's own records. The DP World
+// clone keeps its invoices, bills and payments in its own tables (dw_*), with
+// the instance's accounting behaviour (accounting.js).
 const INSTANCES = {
-  agency: { dir: '../agency/upstream', prefix: 'agency', table: 'og', skip: /^(mail\.|calendar\.|crm\.|payment\.|account\.edi|ir\.|utm\.|bus\.|res\.partner\.bank$|account\.asset$)/ },
-  dpw: { dir: '../odoo-instances/dpw', prefix: 'dpw', table: 'dw', skip: /^(mail\.|ir\.|utm\.|bus\.|account\.edi|payment\.|calendar\.(attendee|alarm|recurrence))/ },
+  agency: { dir: '../agency/upstream', prefix: 'agency', table: 'og', skip: /^(mail\.|calendar\.|crm\.|payment\.|account\.edi|ir\.|utm\.|bus\.|res\.partner\.bank$|account\.asset$)/, external: ['res.partner', 'res.users', 'account.move', 'account.payment'] },
+  dpw: { dir: '../odoo-instances/dpw', prefix: 'dpw', table: 'dw', skip: /^(mail\.|ir\.|utm\.|bus\.|account\.edi|payment\.|calendar\.(attendee|alarm|recurrence))/, external: ['res.partner', 'res.users'] },
 };
 const CONF = INSTANCES[INSTANCE] || INSTANCES.agency;
 const UPSTREAM = path.join(__dirname, CONF.dir, `${CONF.prefix}-upstream.json`);
@@ -46,12 +49,20 @@ if (fs.existsSync(WIZARDS)) {
 }
 
 // Upstream models that are CargoFlo records.
-const EXTERNAL = {
+const EXTERNAL_ALL = {
   'res.partner': { key: 'org', model: 'Organization', label: (r) => (r.customerCode ? `${r.customerCode}: ${r.companyName || r.name}` : (r.companyName || r.name)), search: ['name', 'companyName', 'customerCode'], attrs: ['id', 'name', 'companyName', 'customerCode', 'email', 'phone', 'streetName', 'city', 'country', 'partyTypes'] },
   'res.users': { key: 'user', model: 'User', label: (r) => r.name || r.email, search: ['name', 'email'], attrs: ['id', 'name', 'email'] },
   'account.move': { key: 'move', model: 'AccountMove', label: (r) => (r.name && r.name !== '/' ? r.name : `Draft ${String(r.id).slice(0, 8)}`), search: ['name', 'partner'], attrs: ['id', 'name', 'partner', 'moveType', 'state', 'amountTotal'] },
   'account.payment': { key: 'payment', model: 'AccountPayment', label: (r) => r.name || r.id, search: ['name'], attrs: ['id', 'name'] },
 };
+const EXTERNAL = Object.fromEntries(CONF.external.map((m) => [m, EXTERNAL_ALL[m]]));
+
+// Invoicing popups the instance opens from its invoice/bill forms (Register
+// Payment, Credit Note), as Odoo 15 defines them, until the instance's own
+// wizard extract supplies them.
+if (!EXTERNAL['account.move']) {
+  for (const [m, e] of Object.entries(require('./std-wizards'))) if (!U.models[m]) U.models[m] = e;
+}
 
 // Platform plumbing the clone does not reproduce.
 const SKIP = CONF.skip;

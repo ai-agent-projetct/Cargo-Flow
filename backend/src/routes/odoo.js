@@ -130,6 +130,23 @@ router.get('/print/:templateId', async (req, res, next) => {
   }
 });
 
+// Report and dashboard screens of the instance's client-action menus
+// (instances whose accounting is clone records). ?format=xlsx exports.
+router.get('/report/:kind', async (req, res, next) => {
+  try {
+    if (!R.isOwn('account.move')) return res.status(404).json({ success: false, message: 'Reports are not part of this clone' });
+    const fr = require('../odoo/finreports');
+    const k = fr.KINDS[req.params.kind];
+    if (!k) return res.status(404).json({ success: false, message: 'Report not found' });
+    if (!(await allowed(req, k.model, 'read'))) return res.status(403).json({ success: false, message: 'You are not allowed to view this report' });
+    const rep = await fr.run(req.params.kind, req.query);
+    return res.json({ success: true, result: req.query.format === 'xlsx' ? fr.toSheet(rep) : rep });
+  } catch (e) {
+    if (e.statusCode && e.statusCode < 500) return res.status(e.statusCode).json({ success: false, message: e.message });
+    return next(e);
+  }
+});
+
 // List "Action" menu: upstream server actions bound to a model, where the
 // clone implements the method they call.
 router.get('/bindings', (req, res) => {
@@ -144,6 +161,13 @@ router.get('/bindings', (req, res) => {
 
 // A window action by id (smart buttons and type="action" buttons open these).
 router.get('/action/:id', (req, res) => {
+  // m:<model> - a stat button's target that has no window action upstream.
+  const model = String(req.params.id).startsWith('m:') ? req.params.id.slice(2) : null;
+  if (model) {
+    if (!R.isOwn(model) && model !== 'res.partner') return res.status(404).json({ success: false, message: 'This action is not part of the clone' });
+    const v = R.viewsOf(model);
+    return res.json({ success: true, result: { type: 'ir.actions.act_window', id: req.params.id, name: (R.U.models[model] && R.U.models[model].description) || model, res_model: model, views: [...(v.tree ? [[false, 'tree']] : []), [false, 'form']], domain: false, context: '{}' } });
+  }
   const a = R.U.actions.find((x) => x.id === Number(req.params.id));
   if (!a || !(R.isOwn(a.res_model) || a.res_model === 'res.partner')) return res.status(404).json({ success: false, message: 'This action is not part of the Agency clone' });
   return res.json({ success: true, result: { type: 'ir.actions.act_window', ...a } });

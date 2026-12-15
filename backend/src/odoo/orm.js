@@ -204,7 +204,9 @@ const read = async (m, ids, fields = null) => {
         } else if (/_count$/.test(k) && f.type === 'integer') {
           const o2m = all[k.replace(/_count$/, '_ids')];
           rec[k] = o2m && o2m.type === 'one2many' && R.isOwn(o2m.relation) && o2m.relation_field
-            ? await R.MODELS[o2m.relation].count({ where: { [o2m.relation_field]: String(r.id) } }) : 0;
+            ? await R.MODELS[o2m.relation].count({ where: { [o2m.relation_field]: String(r.id) } })
+            // Stat-button counters: as many as the button opens (smart.js).
+            : await require('./smart').count(m, k, r);
         } else rec[k] = f.type === 'many2many' || f.type === 'one2many' ? [] : f.type === 'boolean' ? false : (['integer', 'float', 'monetary'].includes(f.type) ? 0 : false);
         continue;
       }
@@ -231,7 +233,7 @@ const searchRead = async (m, domain, fields, opts = {}) => read(m, await search(
 
 // ── Write ────────────────────────────────────────────────────────────────────
 const toColumn = (f, v) => {
-  if (v === false || v === undefined) return f.type === 'boolean' ? false : null;
+  if (v === false || v === undefined || v === null) return f.type === 'boolean' ? false : null;
   if (f.type === 'many2one') return Array.isArray(v) ? String(v[0]) : String(v);
   if (f.type === 'datetime' && typeof v === 'string') return new Date(v.includes('T') ? v : `${v.replace(' ', 'T')}Z`);
   return v;
@@ -291,7 +293,9 @@ const create = async (m, vals, ctx = {}) => {
   if (m === 'res.partner') return partner().create(vals);
   if (!R.isOwn(m)) throw httpError(400, `${m} cannot be created here`);
   const defaults = await defaultGet(m, Object.keys(R.fieldsOf(m)), ctx);
-  let merged = { ...defaults, ...vals };
+  // false clears a default (Odoo); null/undefined - empty columns copied from
+  // another record by server code - mean "not given", so defaults apply.
+  let merged = { ...defaults, ...Object.fromEntries(Object.entries(vals || {}).filter(([, v]) => v !== null && v !== undefined)) };
   if (hooks().beforeCreate) merged = (await hooks().beforeCreate(m, merged, ctx)) || merged;
   const { cols, lines } = prepare(m, merged);
   const missing = Object.entries(R.fieldsOf(m)).filter(([k, f]) => f.required && f.store !== false && f.type !== 'one2many' && !f.related
@@ -351,6 +355,8 @@ const defaultGet = async (m, fields, ctx = {}) => {
     } else if (f.type === 'date' && f.required) out[k] = new Date().toISOString().slice(0, 10);
   }
   if (hooks().defaults) Object.assign(out, await hooks().defaults(m, ctx));
+  // Odoo: context keys default_<field> win (default_move_type on Bills...).
+  for (const [k, v] of Object.entries(ctx || {})) if (k.startsWith('default_') && all[k.slice(8)] && (!fields || fields.includes(k.slice(8)))) out[k.slice(8)] = v;
   return out;
 };
 

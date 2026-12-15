@@ -38,10 +38,15 @@ const toRow = (m, rec) => {
 
 const seedOdooMasters = async () => {
   const data = R.MASTER_DATA;
+  const starter = require('./starter');
   if (!data || !data.records) {
-    console.log('  Agency clone: no agency-masters.json yet - reference data not loaded');
+    const seeded = await starter.seed();
+    console.log(`  ${R.INSTANCE} clone: no ${R.CONF.prefix}-masters.json yet${seeded.length ? ` - Odoo starter data seeded (${seeded.length} models)` : ' - reference data not loaded'}`);
     return;
   }
+  // The extracted masters replace the starter set seeded before they existed.
+  const cleared = await starter.clear();
+  if (cleared.length) console.log(`  ${R.INSTANCE} clone: starter data replaced by the instance masters (${cleared.join(', ')})`);
   let own = 0;
   let refs = 0;
   for (const [m, rows] of Object.entries(data.records)) {

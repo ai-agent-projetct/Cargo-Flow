@@ -105,6 +105,33 @@ export const FieldWidget = ({
   if (!field) return null;
 
   if (widget === 'handle') return <GripVertical size={14} className="text-slate-400" />;
+  // Invoice totals box and the payments under it (JSON the server computes).
+  if (widget === 'account-tax-totals-field' || widget === 'payment') {
+    let data = null;
+    try { data = JSON.parse(value || 'false'); } catch (e) { data = null; }
+    if (!data) return null;
+    if (widget === 'payment') {
+      return (
+        <table className="ml-auto text-[13px]"><tbody>
+          {(data.content || []).map((p) => (
+            <tr key={p.partial_id || p.move_id}>
+              <td className="pr-6 text-right italic text-slate-600">Paid on {fmtDate(p.date)}{p.name ? ` (${p.name})` : ''}</td>
+              <td className="text-right">{fmtNumber(p.amount, 2)}</td>
+            </tr>
+          ))}
+        </tbody></table>
+      );
+    }
+    return (
+      <table className="ml-auto text-[13px]"><tbody>
+        <tr><td className="pr-6 text-right font-semibold">Untaxed Amount:</td><td className="text-right">{fmtNumber(data.amount_untaxed, 2)}</td></tr>
+        {((data.groups_by_subtotal || {})['Untaxed Amount'] || []).map((g) => (
+          <tr key={g.tax_group_name}><td className="pr-6 text-right">{g.tax_group_name}:</td><td className="text-right">{fmtNumber(g.tax_group_amount, 2)}</td></tr>
+        ))}
+        <tr className="border-t border-slate-300 text-[15px] font-bold"><td className="pr-6 text-right">Total:</td><td className="text-right">{fmtNumber(data.amount_total, 2)}</td></tr>
+      </tbody></table>
+    );
+  }
   if (widget === 'priority') {
     const n = Number(value) || 0;
     return (

@@ -77,19 +77,36 @@ const SEQUENCES = {
   'security.deposit': async () => ({ name: await nextNumber('security.deposit', 'name', `SD/${yyyy()}/`, 5) }),
 };
 
-const beforeCreate = async (m, vals) => {
+// Behaviour modules (accounting.js...) register per-model hooks here.
+const HOOKS = { beforeCreate: [], beforeWrite: [], afterWrite: [], beforeUnlink: [], defaults: [], onchange: [] };
+const hook = (kind, fn) => HOOKS[kind].push(fn);
+
+const beforeCreate = async (m, vals, ctx) => {
   if (SEQUENCES[m]) {
     const seq = await SEQUENCES[m](vals);
     for (const [k, v] of Object.entries(seq)) if (placeholder(vals[k])) vals[k] = v;
   }
-  return vals;
+  let v = vals;
+  for (const fn of HOOKS.beforeCreate) v = (await fn(m, v, ctx)) || v;
+  return v;
 };
 
-const beforeWrite = async (m, ids, vals) => vals;
+const beforeWrite = async (m, ids, vals, ctx) => {
+  let v = vals;
+  for (const fn of HOOKS.beforeWrite) v = (await fn(m, ids, v, ctx)) || v;
+  return v;
+};
 // Stored computed fields follow every write (compute.js).
-const afterWrite = async (m, ids) => require('./compute').recompute(m, ids);
-const beforeUnlink = async () => {};
-const defaults = async () => ({});
+const afterWrite = async (m, ids, vals, ctx, created) => {
+  await require('./compute').recompute(m, ids);
+  for (const fn of HOOKS.afterWrite) await fn(m, ids, vals, ctx, created);
+};
+const beforeUnlink = async (m, ids, ctx) => { for (const fn of HOOKS.beforeUnlink) await fn(m, ids, ctx); };
+const defaults = async (m, ctx) => {
+  const out = {};
+  for (const fn of HOOKS.defaults) Object.assign(out, (await fn(m, ctx)) || {});
+  return out;
+};
 
 // ── onchange: recompute related fields from the changed links ────────────────
 const onchange = async (m, values) => {
@@ -106,6 +123,7 @@ const onchange = async (m, values) => {
     const [row] = await orm().read(rf.relation, [Number(id)], [rest[0]]);
     if (row) out[k] = row[rest[0]];
   }
+  for (const fn of HOOKS.onchange) Object.assign(out, (await fn(m, values)) || {});
   return { value: out };
 };
 
@@ -115,17 +133,30 @@ const button = (m, name, fn) => { BUTTONS[m] = BUTTONS[m] || {}; BUTTONS[m][name
 
 const callButton = async (m, method, ids, kwargs, ctx) => {
   const fn = BUTTONS[m] && BUTTONS[m][method];
-  if (!fn) throw err(501, `"${method}" on ${m} is not available in this build yet`);
+  if (!fn) {
+    // Smart buttons (action_open_* / action_view_*): open the linked records.
+    const smart = await require('./smart').resolve(m, method, ids, kwargs, ctx);
+    if (smart) return smart;
+    throw err(501, `"${method}" on ${m} is not available in this build yet`);
+  }
   const result = await fn(ids, kwargs, ctx);
   return result === undefined ? true : result;
 };
 
 module.exports = {
   MENU_ROOTS, MENU_REPORTS, viewById, beforeCreate, beforeWrite, afterWrite, beforeUnlink, defaults, onchange,
-  callButton, button, BUTTONS, nextNumber,
+  callButton, button, BUTTONS, nextNumber, hook, HOOKS,
 };
 
 // Registers the form buttons and report wizards (need `button` above, so
 // they load last).
 require('./buttons');
+// Invoices, bills, payments and credit notes, when the instance's
+// account.move is a clone model (DP World).
+if (R.INSTANCE === 'dpw') require('./dpw');
+if (R.isOwn('account.move')) {
+  require('./accounting');
+  // Report and dashboard screens of the instance's client-action menus.
+  require('./finreports');
+}
 require('./reports');

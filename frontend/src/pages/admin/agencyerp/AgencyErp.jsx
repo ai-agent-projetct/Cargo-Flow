@@ -9,6 +9,7 @@ import {
   rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload, apiBase, setApiBase,
 } from './runtime';
 import { FormView, ListView, ArchBody } from './views';
+import ReportView from './reports';
 
 // SearatesERP "Agency" - the clone of unifeeder-shipping-staging. Menus,
 // actions and views are the instance's own (backend/src/agency/upstream);
@@ -112,7 +113,8 @@ const ActionView = ({ actionsById, openAction }) => {
   if (!action || !fv) return <div className="p-6 text-[13px] text-slate-400">Loading…</div>;
   const env = { uid: 1, active_id: extra.active_id, active_ids: extra.active_id ? [extra.active_id] : [], context: extra };
   const actionContext = { ...ctxEval(action.context, env), ...(extra.context || {}) };
-  const baseDomain = (typeof action.domain === 'string' ? pyEval(action.domain, env) : action.domain) || [];
+  // The action's own domain, plus one a button returned (records it found).
+  const baseDomain = [...((typeof action.domain === 'string' ? pyEval(action.domain, env) : action.domain) || []), ...(extra.domain || [])];
   const base = `${BASE}/action/${actionId}`;
   const qs = location.search;
 
@@ -185,7 +187,7 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
       const section = parts.length > 2 ? parts.slice(1, -1).join(' / ') : '';
       const a = byApp.get(app);
       if (!a.sections.has(section)) a.sections.set(section, []);
-      a.sections.get(section).push({ ...m, to: `${BASE}/action/${m.action ? m.action.id : 0}` });
+      a.sections.get(section).push({ ...m, to: m.report ? `${BASE}/report/${m.report}` : `${BASE}/action/${m.action ? m.action.id : 0}` });
     }
     return [...byApp.values()]
       .map((a) => ({ ...a, first: [...a.sections.values()][0][0].to }))
@@ -193,18 +195,22 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
   }, [menus]);
   const currentApp = useMemo(() => {
     const m = location.pathname.match(/\/action\/(\d+)/);
-    if (!m) return null;
-    return apps.find((a) => [...a.sections.values()].flat().some((i) => i.action && String(i.action.id) === m[1])) || null;
+    const r = location.pathname.match(/\/report\/(\w+)/);
+    if (!m && !r) return null;
+    return apps.find((a) => [...a.sections.values()].flat().some((i) => (m ? i.action && String(i.action.id) === m[1] : i.report === r[1]))) || null;
   }, [apps, location.pathname]);
 
   const openAction = async (act, env = {}) => {
     try {
       if (act && act.type === 'cf.url') { window.location.assign(act.url); return; }
+      if (act && act.type === 'cf.newtab') { window.open(window.location.href, '_blank', 'noopener'); return; }
       let action = act;
       if (!action.res_model && action.id) action = { ...(await api.get(`${apiBase()}/action/${action.id}`)).data.result, context: act.context };
       if (action.target === 'new') { setDialog({ ...action, env }); return; }
       const ctx = typeof action.context === 'string' ? ctxEval(action.context, env) : (action.context || {});
-      const q = `?ctx=${encodeURIComponent(JSON.stringify({ active_id: env.active_id, context: ctx }))}`;
+      // A list a button computed ([('id', 'in', ...)]) travels with the URL.
+      const domain = Array.isArray(act.domain) ? act.domain : undefined;
+      const q = `?ctx=${encodeURIComponent(JSON.stringify({ active_id: env.active_id, context: ctx, domain }))}`;
       if (action.res_id) navigate(`${BASE}/action/${action.id || 0}/${action.res_id}${q}`);
       else navigate(`${BASE}/action/${action.id}${q}`);
     } catch (e) { toast.error(errMsg(e)); }
@@ -237,6 +243,7 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
         <Route index element={<Home apps={apps} />} />
         <Route path="action/:actionId" element={<ActionView actionsById={actionsById} openAction={openAction} />} />
         <Route path="action/:actionId/:recordId" element={<ActionView actionsById={actionsById} openAction={openAction} />} />
+        <Route path="report/:kind" element={<ReportView base={BASE} />} />
       </Routes>
       {dialog && <WizardDialog action={dialog} onClose={() => setDialog(null)} onDone={(next) => { setDialog(null); if (next) openAction(next); else navigate(0); }} />}
     </div>
