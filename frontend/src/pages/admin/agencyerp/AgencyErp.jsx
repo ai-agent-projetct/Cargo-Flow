@@ -106,6 +106,9 @@ const WizardDialog = ({ action, onClose, onDone }) => {
   );
 };
 
+// Names of actions opened outside the menus (breadcrumb labels).
+const ACTION_NAMES = {};
+
 /** List + form of one window action, at /action/:actionId[/:recordId]. */
 const ActionView = ({ actionsById, openAction }) => {
   const { actionId, recordId } = useParams();
@@ -114,7 +117,7 @@ const ActionView = ({ actionsById, openAction }) => {
   const [action, setAction] = useState(actionsById[actionId] || null);
   useEffect(() => {
     if (actionsById[actionId]) { setAction(actionsById[actionId]); return; }
-    api.get(`${apiBase()}/action/${actionId}`).then((r) => setAction(r.data.result)).catch((e) => toast.error(errMsg(e)));
+    api.get(`${apiBase()}/action/${actionId}`).then((r) => { ACTION_NAMES[actionId] = r.data.result.name; setAction(r.data.result); }).catch((e) => toast.error(errMsg(e)));
   }, [actionId, actionsById]);
   const extra = useMemo(() => {
     try { return JSON.parse(new URLSearchParams(location.search).get('ctx') || '{}'); } catch (e) { return {}; }
@@ -127,6 +130,15 @@ const ActionView = ({ actionsById, openAction }) => {
   const baseDomain = [...((typeof action.domain === 'string' ? pyEval(action.domain, env) : action.domain) || []), ...(extra.domain || [])];
   const base = `${BASE}/action/${actionId}`;
   const qs = location.search;
+  // Opened from a button: stay in the app it came from, with its breadcrumbs.
+  const keep = { state: location.state };
+  const trail = (location.state && location.state.crumbs) || [];
+  const crumbs = trail.length ? trail.map((c, i) => (
+    <React.Fragment key={i}>
+      <Link to={c.to} state={{ app: location.state.app, crumbs: trail.slice(0, i) }} className="text-[#017e84] hover:underline">{c.label}</Link>
+      <span className="text-slate-500"> / </span>
+    </React.Fragment>
+  )) : null;
 
   if (recordId) {
     return (
@@ -136,15 +148,16 @@ const ActionView = ({ actionsById, openAction }) => {
         id={recordId === 'new' ? null : recordId}
         fv={fv.form}
         title={action.name}
+        crumbs={crumbs}
         actionContext={actionContext}
-        onBack={() => navigate(`${base}${qs}`)}
-        onCreated={(newId) => navigate(newId ? `${base}/${newId}${qs}` : `${base}/new${qs}`, { replace: !!newId })}
+        onBack={() => navigate(`${base}${qs}`, keep)}
+        onCreated={(newId) => navigate(newId ? `${base}/${newId}${qs}` : `${base}/new${qs}`, { replace: !!newId, ...keep })}
         onOpenAction={openAction}
       />
     );
   }
   if (!fv.tree) {
-    return <FormView model={action.res_model} id={null} fv={fv.form} title={action.name} actionContext={actionContext} onBack={() => navigate(BASE)} onCreated={(newId) => newId && navigate(`${base}/${newId}${qs}`)} onOpenAction={openAction} />;
+    return <FormView model={action.res_model} id={null} fv={fv.form} title={action.name} crumbs={crumbs} actionContext={actionContext} onBack={() => navigate(BASE)} onCreated={(newId) => newId && navigate(`${base}/${newId}${qs}`, keep)} onOpenAction={openAction} />;
   }
   return (
     <ListView
@@ -154,10 +167,11 @@ const ActionView = ({ actionsById, openAction }) => {
       sv={fv.search}
       action={action}
       title={action.name}
+      crumbs={crumbs}
       actionContext={actionContext}
       baseDomain={baseDomain}
-      onOpen={(id) => navigate(`${base}/${id}${qs}`)}
-      onCreate={() => navigate(`${base}/new${qs}`)}
+      onOpen={(id) => navigate(`${base}/${id}${qs}`, keep)}
+      onCreate={() => navigate(`${base}/new${qs}`, keep)}
       onOpenAction={openAction}
     />
   );
@@ -204,25 +218,53 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
       .sort((a, b) => (APP_ORDER.indexOf(a.name) + 99) % 99 - (APP_ORDER.indexOf(b.name) + 99) % 99);
   }, [menus]);
   const currentApp = useMemo(() => {
+    const st = location.state && location.state.app;
+    if (st && apps.some((a) => a.name === st)) return apps.find((a) => a.name === st);
     const m = location.pathname.match(/\/action\/(\d+)/);
     const r = location.pathname.match(/\/report\/(\w+)/);
     if (!m && !r) return null;
     return apps.find((a) => [...a.sections.values()].flat().some((i) => (m ? i.action && String(i.action.id) === m[1] : i.report === r[1]))) || null;
-  }, [apps, location.pathname]);
+  }, [apps, location.pathname, location.state]);
 
   const openAction = async (act, env = {}) => {
     try {
       if (act && act.type === 'cf.url') { window.location.assign(act.url); return; }
       if (act && act.type === 'cf.newtab') { window.open(window.location.href, '_blank', 'noopener'); return; }
+      if (act && act.type === 'cf.tab') { window.open(`${BASE}/action/m:${act.model}/${act.id}`, '_blank', 'noopener'); return; }
+      if (act && act.type === 'cf.notify') { toast.success(act.message); return; }
+      if (act && act.type === 'ir.actions.act_window_close') return;
       let action = act;
-      if (!action.res_model && action.id) action = { ...(await api.get(`${apiBase()}/action/${action.id}`)).data.result, context: act.context };
+      // A button's context, then the opened action's own (it wins, as in Odoo).
+      if (!action.res_model && action.id) {
+        const full = (await api.get(`${apiBase()}/action/${encodeURIComponent(action.id)}`)).data.result;
+        const own = typeof full.context === 'string' ? ctxEval(full.context, env) : (full.context || {});
+        action = { ...full, context: { ...(act.context && typeof act.context === 'object' ? act.context : {}), ...own } };
+      }
       if (action.target === 'new') { setDialog({ ...action, env }); return; }
       const ctx = typeof action.context === 'string' ? ctxEval(action.context, env) : (action.context || {});
       // A list a button computed ([('id', 'in', ...)]) travels with the URL.
       const domain = Array.isArray(act.domain) ? act.domain : undefined;
       const q = `?ctx=${encodeURIComponent(JSON.stringify({ active_id: env.active_id, context: ctx, domain }))}`;
-      if (action.res_id) navigate(`${BASE}/action/${action.id || 0}/${action.res_id}${q}`);
-      else navigate(`${BASE}/action/${action.id}${q}`);
+      // Breadcrumbs as in Odoo: the list, the record, then the opened screen.
+      const prev = (location.state && location.state.crumbs) || [];
+      const here = [];
+      const pm = location.pathname.match(/^(.*\/action\/[^/]+)(?:\/([^/]+))?$/);
+      if (pm) {
+        const aid = pm[1].split('/').pop();
+        const a = actionsById[aid];
+        const listLabel = (a && a.name) || ACTION_NAMES[aid] || 'Back';
+        if (pm[2]) {
+          here.push({ label: listLabel, to: `${pm[1]}${location.search}` });
+          let label = `#${pm[2]}`;
+          if (env.active_model && env.active_id) {
+            try { const [[, nm]] = await rpc(env.active_model, 'name_get', [[env.active_id]]); label = nm || label; } catch (e) { /* id stays */ }
+          }
+          here.push({ label, to: `${location.pathname}${location.search}` });
+        } else here.push({ label: listLabel, to: `${location.pathname}${location.search}` });
+      }
+      const nav = { state: { app: currentApp ? currentApp.name : (location.state && location.state.app), crumbs: [...prev, ...here] } };
+      if (action.res_id) navigate(`${BASE}/action/${action.id || 0}/${action.res_id}${q}`, nav);
+      else navigate(`${BASE}/action/${action.id || `m:${action.res_model}`}${q}`, nav);
     } catch (e) { toast.error(errMsg(e)); }
   };
 

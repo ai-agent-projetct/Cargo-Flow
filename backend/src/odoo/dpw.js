@@ -69,3 +69,13 @@ hook('onchange', async (m, values) => {
 // Numbering, roll-ups, quote and consolidation flow, save checks, reports
 // (Update Exchange Rate on charges, company-scoped, lives there too).
 require('./dpw-ops');
+// Tracking, consolidation helpers, quote tools, documents, previews, CRM.
+require('./dpw-actions');
+require('./dpw-reports');
+require('./dpw-etl');
+
+// Window actions that the instance's buttons open (type="action") but that no
+// menu leads to, read from the instance on 2026-12-17.
+for (const a of require('../odoo-instances/dpw/dpw-extra-actions.json')) {
+  if (!R.U.actions.some((x) => x.id === a.id)) R.U.actions.push(a);
+}

@@ -123,8 +123,13 @@ const onchange = async (m, values, field) => {
     const [row] = await orm().read(rf.relation, [Number(id)], [rest[0]]);
     if (row) out[k] = row[rest[0]];
   }
-  for (const fn of HOOKS.onchange) Object.assign(out, (await fn(m, values, field)) || {});
-  return { value: out };
+  let warning = null;
+  for (const fn of HOOKS.onchange) {
+    const { __warning: w, ...v } = (await fn(m, values, field)) || {};
+    Object.assign(out, v);
+    if (w) warning = w;
+  }
+  return warning ? { value: out, warning } : { value: out };
 };
 
 // ── Buttons ──────────────────────────────────────────────────────────────────

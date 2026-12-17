@@ -89,10 +89,21 @@ const O2MList = ({ name, field, viewField, values, mode, setRows, rows, parentVa
 };
 
 /** A sub-record opened from a one2many, in a dialog. */
-const LineDialog = ({ model, values, onClose, onSave, readonly }) => {
+const LineDialog = ({ model, values, onClose, onSave, readonly, parentCompany }) => {
   const [fv, setFv] = useState(null);
   const [vals, setVals] = useState(values);
   useEffect(() => { rpc(model, 'fields_view_get', [], { view_type: 'form' }).then(setFv).catch((e) => toast.error(errMsg(e))); }, [model]);
+  const setLineValue = async (k, v) => {
+    const next = { ...vals, [k]: v };
+    setVals(next);
+    const f = fv && fv.fields && fv.fields[k];
+    if (!f || ['char', 'text', 'html', 'binary'].includes(f.type)) return;
+    try {
+      const res = await rpc(model, 'onchange', [{ company_id: parentCompany || false, ...next }, k]);
+      if (res && res.value && Object.keys(res.value).length) setVals((s) => ({ ...s, ...res.value }));
+      if (res && res.warning) toast(`${res.warning.title ? `${res.warning.title}: ` : ''}${res.warning.message}`, { icon: '⚠️', duration: 6000 });
+    } catch (e) { /* onchange is best effort */ }
+  };
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-16 px-4">
       <div className="bg-white rounded shadow-xl w-full max-w-5xl max-h-[80vh] overflow-y-auto">
@@ -101,7 +112,7 @@ const LineDialog = ({ model, values, onClose, onSave, readonly }) => {
           <button type="button" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="p-4">
-          {fv ? <ArchBody fv={fv} values={vals} mode={readonly ? 'readonly' : 'edit'} setValue={(k, v) => setVals((s) => ({ ...s, [k]: v }))} model={model} /> : 'Loading…'}
+          {fv ? <ArchBody fv={fv} values={vals} mode={readonly ? 'readonly' : 'edit'} setValue={setLineValue} model={model} /> : 'Loading…'}
         </div>
         <div className="flex justify-end gap-2 px-4 py-2 border-t">
           {!readonly && <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={() => onSave(vals)}>Save &amp; Close</button>}
@@ -140,7 +151,7 @@ const ArchBody = ({
   };
 
   // Odoo's inner group: label/widget pairs flowing into `col` columns.
-  const innerGroup = (node, key) => {
+  const innerGroup = (node, key, style) => {
     const col = Number(node.getAttribute('col') || 2);
     const rowsOut = [];
     let cur = [];
@@ -183,12 +194,17 @@ const ArchBody = ({
     });
     if (cur.length) rowsOut.push(cur);
     return (
-      <div key={key} className="min-w-0">
+      <div key={key} className="min-w-0" style={style}>
         {node.getAttribute('string') && <div className="text-[13px] font-bold text-slate-800 border-b border-slate-300 pb-0.5 mb-1 uppercase tracking-wide">{node.getAttribute('string')}</div>}
         <table className="w-full"><tbody>{rowsOut.map((r, i) => <tr key={i}>{r}</tr>)}</tbody></table>
       </div>
     );
   };
+
+  // Children in document order, text included ("<field/> %", "<td>Due Amount</td>").
+  const mixed = (node, key) => [...node.childNodes].map((c, i) => (c.nodeType === 3
+    ? (c.textContent.trim() ? <span key={`t${i}`} className="text-[13px]">{c.textContent}</span> : null)
+    : node2(c, `${key}.${i}`)));
 
   const node2 = (node, key) => {
     if (!node || node.nodeType !== 1) return null;
@@ -207,7 +223,7 @@ const ArchBody = ({
             <div key={key} className="mb-2">
               {node.getAttribute('string') && <div className="text-[13px] font-bold border-b border-slate-300 pb-0.5 mb-1 uppercase tracking-wide">{node.getAttribute('string')}</div>}
               <div className="grid gap-x-8" style={{ gridTemplateColumns: `repeat(${col}, minmax(0, 1fr))` }}>
-                {subs.filter((c) => !modifiersOf(c, rec).invisible).map((c, i) => (c.tagName === 'group' ? innerGroup(c, `${key}.${i}`) : <div key={`${key}.${i}`} style={{ gridColumn: '1 / -1' }}>{node2(c, `${key}.${i}`)}</div>))}
+                {subs.filter((c) => !modifiersOf(c, rec).invisible).map((c, i) => (c.tagName === 'group' ? innerGroup(c, `${key}.${i}`, { gridColumn: `span ${Math.min(col, Number(c.getAttribute('colspan') || 1))}` }) : <div key={`${key}.${i}`} style={{ gridColumn: '1 / -1' }}>{node2(c, `${key}.${i}`)}</div>))}
               </div>
             </div>
           );
@@ -253,15 +269,24 @@ const ArchBody = ({
         const c = cls(node);
         if (c.includes('oe_button_box') || c.includes('oe_chatter')) return null;
         if (c.includes('oe_title')) return <div key={key} className="mb-3">{kids()}</div>;
-        return <div key={key} className={c.includes('o_row') ? 'flex items-center gap-2' : ''}>{kids()}{[...node.childNodes].filter((t) => t.nodeType === 3 && t.textContent.trim()).map((t, i) => <span key={i} className="text-[13px]">{t.textContent}</span>)}</div>;
+        return <div key={key} className={c.includes('o_row') ? 'flex items-center gap-2' : ''}>{mixed(node, key)}</div>;
       }
       case 'span': case 'strong': case 'b': case 'i': case 'p': case 'code': {
         const text = [...node.childNodes].filter((t) => t.nodeType === 3).map((t) => t.textContent).join('').trim();
         return <span key={key} className={`text-[13px] ${tag === 'strong' || tag === 'b' ? 'font-semibold' : ''}`}>{text}{kids()}</span>;
       }
-      case 'table': return <table key={key} className="text-[13px]"><tbody>{kids()}</tbody></table>;
+      case 'table': {
+        const t = cls(node);
+        const rowsIn = children(node).flatMap((c) => (['tbody', 'thead'].includes(c.tagName) ? children(c) : [c]));
+        return <table key={key} className={`text-[13px] ${t.includes('table') ? 'w-full border-collapse my-2' : ''}`}><tbody>{rowsIn.map((c, i) => node2(c, `${key}.${i}`))}</tbody></table>;
+      }
       case 'tr': return <tr key={key}>{kids()}</tr>;
-      case 'td': return <td key={key} className="pr-3">{kids()}</td>;
+      case 'td': case 'th': {
+        // Bootstrap 4 table colours, as the instance's sheet tables use them.
+        const t = cls(node);
+        const bg = t.includes('table-success') ? 'bg-[#c3e6cb]' : t.includes('table-danger') ? 'bg-[#f5c6cb]' : t.includes('table-info') ? 'bg-[#bee5eb]' : '';
+        return <td key={key} className={`px-3 py-1.5 border border-[#dee2e6] ${bg} ${tag === 'th' ? 'font-semibold' : ''}`}>{mixed(node, key)}</td>;
+      }
       case 'ul': return <ul key={key} className="list-disc ml-5 text-[13px]">{kids()}</ul>;
       case 'li': return <li key={key}>{node.textContent}</li>;
       case 'hr': return <hr key={key} className="my-2" />;
@@ -324,7 +349,7 @@ const Chatter = ({ model, id, stamp }) => {
 
 /** The full record view: control panel, header, sheet, chatter. */
 export const FormView = ({
-  model, id, fv, actionContext = {}, onBack, onOpenAction, onCreated, title,
+  model, id, fv, actionContext = {}, onBack, onOpenAction, onCreated, title, crumbs = null,
 }) => {
   const [record, setRecord] = useState(null);
   const [changes, setChanges] = useState({});
@@ -353,7 +378,7 @@ export const FormView = ({
   const load = useCallback(async () => {
     try {
       if (id) {
-        const [rec] = await rpc(model, 'read', [[recordId(id)], Object.keys(fields)]);
+        const [rec] = await rpc(model, 'read', [[recordId(id)], [...Object.keys(fields), 'display_name']]);
         setRecord(rec || {});
         await loadRows(rec || {});
       } else {
@@ -376,6 +401,7 @@ export const FormView = ({
       try {
         const res = await rpc(model, 'onchange', [{ ...values, [k]: v }, k]);
         if (res && res.value && Object.keys(res.value).length) setChanges((c) => ({ ...c, ...res.value }));
+        if (res && res.warning) toast(`${res.warning.title ? `${res.warning.title}: ` : ''}${res.warning.message}`, { icon: '⚠️', duration: 6000 });
       } catch (e) { /* onchange is best effort */ }
     }
   };
@@ -441,7 +467,8 @@ export const FormView = ({
         const res = await rpc(model, name, [[recId]], { context: ctx });
         await handleResult(res, recId, ctx);
       } else if (type === 'action') {
-        onOpenAction({ type: 'ir.actions.act_window', id: Number(name), context: ctx }, { active_id: recId, active_model: model });
+        // name is the action's id, or its XML id (e.g. account.action_move_line_select).
+        onOpenAction({ type: 'ir.actions.act_window', id: /^\d+$/.test(name) ? Number(name) : name, context: ctx }, { active_id: recId, active_model: model });
       }
     } catch (e) { toast.error(errMsg(e)); }
   };
@@ -455,7 +482,8 @@ export const FormView = ({
       await load();
       return;
     }
-    if (res.type === 'cf.url') { window.location.assign(res.url); return; }
+    if (res.type === 'cf.url') { if (res.newTab) window.open(res.url, '_blank', 'noopener'); else window.location.assign(res.url); return; }
+    if (res.type === 'cf.notify') { toast.success(res.message); await load(); return; }
     onOpenAction(res, { active_id: recId, active_model: model });
   };
   const answer = async (value) => {
@@ -496,6 +524,7 @@ export const FormView = ({
       {/* control panel */}
       <div className="flex items-center justify-between px-4 py-2 bg-white border-b">
         <div className="text-[15px]">
+          {crumbs}
           <button type="button" className="text-[#017e84] hover:underline" onClick={onBack}>{title}</button>
           <span className="text-slate-500"> / </span>
           <span>{recName}</span>
@@ -571,7 +600,7 @@ export const FormView = ({
         )}
         {id && /oe_chatter/.test(fv.arch || '') && <Chatter model={model} id={recordId(id)} stamp={record && record.write_date} />}
       </div>
-      {lineDlg && <LineDialog model={lineDlg.model} values={lineDlg.values} readonly={mode !== 'edit'} onClose={() => setLineDlg(null)} onSave={saveRow} />}
+      {lineDlg && <LineDialog model={lineDlg.model} values={lineDlg.values} readonly={mode !== 'edit'} parentCompany={Array.isArray(values.company_id) ? values.company_id[0] : values.company_id} onClose={() => setLineDlg(null)} onSave={saveRow} />}
       {ask && <AskDialog ask={ask} onCancel={() => setAsk(null)} onOk={answer} />}
     </div>
   );
@@ -788,7 +817,7 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
 
 // ── List ─────────────────────────────────────────────────────────────────────
 export const ListView = ({
-  model, tv, sv, action, actionContext, baseDomain, onOpen, onCreate, title, onOpenAction,
+  model, tv, sv, action, actionContext, baseDomain, onOpen, onCreate, title, onOpenAction, crumbs = null,
 }) => {
   const root = useMemo(() => parseArch(tv.arch), [tv.arch]);
   // Upstream "Action" menu: server actions bound to the model (e.g. charge
@@ -804,7 +833,8 @@ export const ListView = ({
     try {
       const res = await rpc(model, b.method, [selected]);
       if (res && res.type === 'cf.download') saveDownload(res.download);
-      else if (res && res.type === 'cf.url') window.location.assign(res.url);
+      else if (res && res.type === 'cf.notify') toast.success(res.message);
+      else if (res && res.type === 'cf.url') { if (res.newTab) window.open(res.url, '_blank', 'noopener'); else window.location.assign(res.url); }
       else if (res && res.type && onOpenAction) onOpenAction(res, { active_ids: selected, active_model: model });
       else toast.success(b.name);
     } catch (e) { toast.error(errMsg(e)); }
@@ -844,6 +874,28 @@ export const ListView = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, JSON.stringify(domain), JSON.stringify(search.groupby), offset]);
 
+  // many2many_tags columns show the tag names, as the instance's list does.
+  const [tagNames, setTagNames] = useState({});
+  useEffect(() => {
+    const tagCols = cols.filter((c) => c.getAttribute('widget') === 'many2many_tags' && fields[c.getAttribute('name')] && fields[c.getAttribute('name')].relation);
+    if (!tagCols.length) return;
+    const recs = [...data.records, ...Object.values(open).filter(Boolean).flat()];
+    const want = {};
+    for (const c of tagCols) {
+      const rel = fields[c.getAttribute('name')].relation;
+      for (const r of recs) for (const id of (r[c.getAttribute('name')] || [])) if (!tagNames[`${rel}:${id}`]) (want[rel] = want[rel] || new Set()).add(id);
+    }
+    if (!Object.keys(want).length) return;
+    (async () => {
+      const got = {};
+      for (const [rel, ids] of Object.entries(want)) {
+        try { for (const [id, name] of await rpc(rel, 'name_get', [[...ids]])) got[`${rel}:${id}`] = name; } catch { /* names stay hidden */ }
+      }
+      setTagNames((t) => ({ ...t, ...got }));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, open]);
+
   const expand = async (i) => {
     if (open[i]) { setOpen((o) => ({ ...o, [i]: null })); return; }
     const recs = await rpc(model, 'search_read', [], { domain: [...domain, ...groups[i].__domain], fields: fnames, limit: 200, order, count: false });
@@ -867,6 +919,9 @@ export const ListView = ({
         let v = displayCell(f, r[fname]);
         if ((w === 'badge' || w === 'label_selection') && v) v = <span className="px-2 py-0.5 rounded-full bg-[#e9ecef] text-[12px]">{v}</span>;
         if (w === 'boolean_toggle') v = <span className={`inline-block w-6 h-3 rounded-full ${r[fname] ? 'bg-[#017e84]' : 'bg-slate-300'}`} />;
+        if (w === 'many2many_tags' && f && f.type === 'many2many') {
+          v = (r[fname] || []).map((id) => <span key={id} className="mr-1 px-2 py-0.5 rounded-full bg-[#e9ecef] text-[12px]">{tagNames[`${f.relation}:${id}`] || ''}</span>);
+        }
         return <td key={fname} className={`px-2 py-1.5 whitespace-nowrap ${f && ['integer', 'float', 'monetary'].includes(f.type) ? 'text-right tabular-nums' : ''}`}>{v}</td>;
       })}
     </tr>
@@ -878,7 +933,7 @@ export const ListView = ({
     <div className="bg-white min-h-full">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-2 border-b">
         <div>
-          <div className="text-[18px] text-slate-800 mb-1">{title}</div>
+          <div className="text-[18px] text-slate-800 mb-1">{crumbs}{title}</div>
           <div className="flex items-center gap-2">
             {root.getAttribute('create') !== 'false' && root.getAttribute('create') !== '0' && (
               <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={onCreate}>Create</button>

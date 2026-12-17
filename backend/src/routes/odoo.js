@@ -8,6 +8,52 @@ const R = require('../odoo/registry');
 const orm = require('../odoo/orm');
 
 const router = express.Router();
+
+// Public shipment tracking (no sign-in), by booking, HBL or container number:
+// status, route, dates and the milestones marked customer-visible. No party
+// names, cargo values or charges. Limited per address to slow guessing.
+const TRACK_HITS = new Map();
+router.get('/track/:ref', async (req, res, next) => {
+  try {
+    const HM = 'freight.house.shipment';
+    if (!R.isOwn(HM)) return res.status(404).json({ success: false, message: 'Tracking is not part of this clone' });
+    const ip = req.ip || 'x';
+    const now = Date.now();
+    const hits = (TRACK_HITS.get(ip) || []).filter((t) => now - t < 60000);
+    if (hits.length >= 30) return res.status(429).json({ success: false, message: 'Too many tracking requests: try again in a minute.' });
+    TRACK_HITS.set(ip, [...hits, now]);
+    if (TRACK_HITS.size > 5000) TRACK_HITS.clear();
+    const ref = String(req.params.ref || '').trim();
+    if (ref.length < 4 || ref.length > 64) return res.status(400).json({ success: false, message: 'Enter a booking, HBL or container number.' });
+    let ids = await orm.search(HM, ['|', ['booking_nomination_no', '=', ref], ['hbl_number', '=', ref]], { limit: 1 });
+    if (!ids.length && R.isOwn('freight.house.shipment.package')) {
+      const pk = await orm.searchRead('freight.house.shipment.package', [['container_number.container_number', '=', ref]], ['shipment_id'], { limit: 1 });
+      if (pk[0] && pk[0].shipment_id) ids = [pk[0].shipment_id[0]];
+    }
+    if (!ids.length) return res.status(404).json({ success: false, message: 'No shipment found with this number.' });
+    const f = R.fieldsOf(HM);
+    const want = ['booking_nomination_no', 'hbl_number', 'state', 'transport_mode_id', 'origin_un_location_id', 'destination_un_location_id', 'origin_port_un_location_id', 'destination_port_un_location_id', 'etd_time', 'eta_time', 'atd_time', 'ata_time', 'vessel_id', 'voyage_number', 'shipping_line_id', 'container_ids', 'event_ids', 'shipment_tracking_url'];
+    const [h] = await orm.read(HM, ids, want.filter((k) => f[k]));
+    const lbl = (v) => (Array.isArray(v) ? v[1] : (v || ''));
+    const sel = (f.state && f.state.selection) || [];
+    const ev = h.event_ids && h.event_ids.length ? await orm.read('freight.house.shipment.event', h.event_ids, ['event_type_id', 'location', 'estimated_datetime', 'actual_datetime', 'description', 'public_visible']) : [];
+    const cont = h.container_ids && h.container_ids.length ? await orm.read('freight.house.shipment.package', h.container_ids, ['container_type_id', 'container_number']) : [];
+    const milestones = ev.filter((e) => e.public_visible)
+      .map((e) => ({ event: lbl(e.event_type_id), location: e.location || '', datetime: e.actual_datetime || e.estimated_datetime || '', completed: !!e.actual_datetime, description: e.description || '' }))
+      .sort((a, b) => String(a.datetime).localeCompare(String(b.datetime)));
+    return res.json({
+      success: true,
+      data: {
+        job_number: h.booking_nomination_no, hbl_number: h.hbl_number || '', status: (sel.find((s) => s[0] === h.state) || [h.state, h.state])[1], mode: lbl(h.transport_mode_id),
+        origin: lbl(h.origin_port_un_location_id) || lbl(h.origin_un_location_id), destination: lbl(h.destination_port_un_location_id) || lbl(h.destination_un_location_id),
+        etd: h.etd_time || '', eta: h.eta_time || '', atd: h.atd_time || '', ata: h.ata_time || '', carrier: lbl(h.shipping_line_id), vessel: [lbl(h.vessel_id), h.voyage_number].filter(Boolean).join(' / '),
+        containers: cont.map((c) => [lbl(c.container_number), lbl(c.container_type_id)].filter(Boolean).join(' ')).filter(Boolean),
+        carrier_tracking_url: h.shipment_tracking_url || '', milestones,
+      },
+    });
+  } catch (e) { return next(e); }
+});
+
 router.use(auth, attachPermissions);
 
 // Which CargoFlo ACL model guards each upstream model.
@@ -100,18 +146,19 @@ const DISPATCH = {
   search_read: (m, args, kw, ctx) => (async () => {
     const domain = kw.domain || args[0] || [];
     const fields = kw.fields || args[1] || null;
-    const opts = { offset: kw.offset || 0, limit: kw.limit || null, order: kw.order || null };
+    const context = kw.context || {};
+    const opts = { offset: kw.offset || 0, limit: kw.limit || null, order: kw.order || null, context };
     const ids = await orm.search(m, domain, opts);
     const records = await orm.read(m, ids, fields);
-    return kw.count !== false ? { length: await orm.searchCount(m, domain), records } : records;
+    return kw.count !== false ? { length: await orm.searchCount(m, domain, context), records } : records;
   })(),
   read: (m, args, kw) => orm.read(m, idList(args[0]), kw.fields || args[1] || null),
-  search: (m, args, kw) => orm.search(m, args[0] || kw.domain || [], { offset: kw.offset, limit: kw.limit, order: kw.order }),
-  search_count: (m, args, kw) => orm.searchCount(m, args[0] || kw.domain || []),
-  name_search: (m, args, kw) => orm.nameSearch(m, kw.name ?? args[0] ?? '', kw.args || args[1] || [], kw.operator || 'ilike', kw.limit ?? 8),
+  search: (m, args, kw) => orm.search(m, args[0] || kw.domain || [], { offset: kw.offset, limit: kw.limit, order: kw.order, context: kw.context }),
+  search_count: (m, args, kw) => orm.searchCount(m, args[0] || kw.domain || [], kw.context),
+  name_search: (m, args, kw) => orm.nameSearch(m, kw.name ?? args[0] ?? '', kw.args || args[1] || [], kw.operator || 'ilike', kw.limit ?? 8, kw.context),
   name_get: (m, args) => orm.nameGet(m, args[0] || []),
   default_get: (m, args, kw, ctx) => orm.defaultGet(m, args[0] || kw.fields_list || null, ctx),
-  read_group: (m, args, kw) => orm.readGroup(m, kw.domain || args[0] || [], kw.groupby || args[2] || []),
+  read_group: (m, args, kw) => orm.readGroup(m, kw.domain || args[0] || [], kw.groupby || args[2] || [], kw.context),
   create: (m, args, kw, ctx) => orm.create(m, args[0] || kw.vals || {}, ctx),
   write: (m, args, kw, ctx) => orm.write(m, idList(args[0]), args[1] || kw.vals || {}, ctx),
   unlink: (m, args, kw, ctx) => orm.unlink(m, idList(args[0]), ctx),
@@ -213,8 +260,9 @@ router.get('/action/:id', (req, res) => {
     const v = R.viewsOf(model);
     return res.json({ success: true, result: { type: 'ir.actions.act_window', id: req.params.id, name: (R.U.models[model] && R.U.models[model].description) || model, res_model: model, views: [...(v.tree ? [[false, 'tree']] : []), [false, 'form']], domain: false, context: '{}' } });
   }
-  const a = R.U.actions.find((x) => x.id === Number(req.params.id));
-  if (!a || !(R.isOwn(a.res_model) || a.res_model === 'res.partner')) return res.status(404).json({ success: false, message: 'This action is not part of the Agency clone' });
+  // By id, or by the XML id a type="action" button names.
+  const a = R.U.actions.find((x) => x.id === Number(req.params.id) || (x.xml_id && x.xml_id === req.params.id));
+  if (!a || !(R.isOwn(a.res_model) || a.res_model === 'res.partner')) return res.status(404).json({ success: false, message: 'This screen is not part of the clone (it belongs to a platform module the clone leaves out).' });
   return res.json({ success: true, result: { type: 'ir.actions.act_window', ...a } });
 });
 
@@ -241,5 +289,10 @@ router.get('/menus', (req, res) => {
     .filter((m) => m.action || m.report);
   res.json({ success: true, result: menus });
 });
+
+// Load the instance's behaviour (computed fields, buttons, hooks) at start-up,
+// not on the first write: reads made before any save would otherwise miss
+// the computed values (list totals, smart-button counters).
+require('../odoo/methods');
 
 module.exports = router;

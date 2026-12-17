@@ -51,7 +51,7 @@ const DEF = {
   MAWB: ['High', 'Master Shipment > MAWB', 'MAWB number cannot be fetched from the MAWB stock', 'On an air master click Fetch MAWB Stocks: "not available"; picking a stock line by hand does not mark it used.'],
   CUS_SAVE: ['High', 'House Shipment > Customs', 'Customs declaration details are not saved', 'Fill customs declaration number/date and add a customs document: values are lost on reload.'],
   EV_STATE: ['Medium', 'House Shipment > Milestones', 'Milestones do not move the shipment status', 'Add milestone "Departed from Origin Port" with an actual date: status stays Booked/Generated instead of In Transit; same for Arrived and Delivered.'],
-  EV_FETCH: ['Medium', 'House Shipment', '"Fetch Milestones" (carrier tracking) is not available', 'Click Fetch Milestones on a house shipment: "not available in this build yet".'],
+  EV_FETCH: ['Medium', 'House Shipment', '"Fetch Milestones" fails', 'Click Fetch Milestones on a house shipment with route legs.'],
   CH_ONCH: ['High', 'House Shipment > Charges', 'Choosing a charge currency does not fill the exchange rate', 'Add a revenue charge in EUR: Conversion Rate is not filled from the currency rates.'],
   CH_TOT: ['Critical', 'House Shipment > Charges', 'Charge totals are not computed when charges are entered', 'Add a charge qty 2 x 100 USD: Total (charge currency) and Total (company currency) stay 0 until Update Exchange Rate is pressed per charge.'],
   CH_RATE: ['High', 'House Shipment > Charges > Update Exchange Rate', 'Update Exchange Rate ignores the working company\'s rates', 'Company 16 rate AED 3.6725/USD; press Update Exchange Rate on an AED charge: conversion uses another company\'s rate.'],
@@ -78,7 +78,7 @@ const DEF = {
   VAL_QTY: ['Medium', 'Quotes > Charges', 'Negative charge quantity is accepted', 'Enter quantity -2 on a quote charge line: it saves.'],
   VAL_DG: ['High', 'House Shipment > Dangerous Goods', 'Dangerous goods shipment saves without UN number or class', 'Tick Is Hazardous on a house shipment, leave UN number and class empty, save: it saves.'],
   VAL_REEFER: ['High', 'House Shipment > Containers', 'Reefer container saves without a set temperature', 'Add a 40RE container without temperature: it saves.'],
-  VAL_OOG: ['Low', 'House Shipment > Containers', 'Out-of-gauge (flat rack) container saves without over-dimensions', 'Add a 40FR container with no over length / width / height: it saves.'],
+  VAL_OOG: ['Low', 'House Shipment > Containers', 'Out-of-gauge (flat rack) container gives no warning without over-dimensions', 'Add a 40FR container with no over length / width / height: no warning.'],
   CANCEL_INV: ['High', 'House Shipment > Change Status', 'A shipment in transit with a posted invoice can be cancelled without any check', 'Post an invoice for an in-transit job, Change Status to Cancelled: accepted with no warning, invoice left open.'],
   AMEND_LOG: ['Medium', 'House Shipment > Chatter', 'Amendments to a booking are not logged', 'Change vessel / voyage / ETA on an in-transit job: no change history is recorded on the job.'],
   SPLIT: ['Medium', 'Quotes', 'Quote does not show the shipments booked from it', 'Book two partial shipments against one quote: the quote shipment count stays 0.'],
@@ -389,8 +389,11 @@ const SCENARIOS = [
     extra: async (ctx) => {
       const c = (await readMany('freight.house.shipment.package', (await read1(HM, ctx.hid, ['container_ids'])).container_ids, ['is_oog_container', 'over_height', 'over_width']))[0] || {};
       check('OOG', 'Flat rack recognised as out-of-gauge, over-dimensions kept', 'OOG, over height 60, over width 35', `${c.is_oog_container ? 'OOG' : 'not OOG'}, ${c.over_height} / ${c.over_width}`, c.is_oog_container && near(c.over_height, 60) && near(c.over_width, 35), 'MD_OOG');
-      const bad = await tryRpc(HM, 'write', [[ctx.hid], { container_ids: [[0, 0, await containerVals({ type: '40FR', qty: 1, kg: 1000, cbm: 10 }, {})]] }]);
-      check('Validation', 'Flat rack without over-dimensions is flagged', 'rejected or warned', bad.ok ? 'saved silently' : bad.err, !bad.ok, 'VAL_OOG');
+      // As on the instance, the container line warns while it is entered.
+      const fr = await containerVals({ type: '40FR', qty: 1, kg: 1000, cbm: 10 }, {});
+      const oc = await tryRpc('freight.house.shipment.package', 'onchange', [{ ...fr, shipment_id: ctx.hid, over_lenght: 0, over_width: 0, over_height: 0 }, 'container_type_id', {}]);
+      const warn = oc.ok && oc.res && oc.res.warning;
+      check('Validation', 'Flat rack without over-dimensions is flagged', 'warning on entry', warn ? `warned: ${warn.message}` : (oc.ok ? 'no warning' : oc.err), !!warn, 'VAL_OOG');
     } },
   { no: 21, group: 'D', name: 'Split shipment (one booking, partial deliveries)', client: 'CUST', shipper: 'CUST', consignee: 'CNEE_IN', mode: 'SEA', type: 'EXP', cargo: 'FCL', service: 'P2P', incoterm: 'CFR',
     origin: 'AEJEA', dest: 'INNSA', pol: 'AEJEA', pod: 'INNSA', carrier: 'Maersk Line', doc: 'hbl_generated', oneQuote: true,
@@ -844,7 +847,7 @@ async function lifecycle(sc) {
       if (seen.arrival) check('Milestones', 'Arrival milestone puts the job Arrived', 'arrived', seen.arrival, seen.arrival === 'arrived', 'EV_STATE');
       if (seen.delivery) check('Milestones', 'Delivery milestone completes the job', 'completed', seen.delivery, seen.delivery === 'completed', 'EV_STATE');
       const fm = await tryRpc(HM, 'action_update_milestones_for_shipment', [[hid]]);
-      check('Milestones', 'Fetch Milestones from the carrier', 'tracking events pulled', fm.ok ? 'ok' : fm.err, fm.ok, 'EV_FETCH');
+      check('Milestones', 'Fetch Milestones (from the route legs)', 'milestones built', fm.ok ? (fm.res && fm.res.message) || 'ok' : fm.err, fm.ok, 'EV_FETCH');
       await tryRpc(HM, 'cf_set_state', [[hid]], { value: h.noDelivery ? 'in_transit' : 'completed' });
       step(`Workaround: status set with Change Status to ${h.noDelivery ? 'in_transit' : 'completed'}`);
     });
@@ -1090,18 +1093,12 @@ function writeReport() {
 }
 
 RESULTS.missing = [
-  'Quote-to-booking automation: approval workflow, publish to customer, convert quote to shipment / service job, revise quote, fetch buy/sell tariffs into the quote.',
-  'Job numbering for quotes, house and master shipments (numbering sequences per mode and direction).',
-  'Cargo and profit calculations on the job: package volume, volumetric weight (1:6000 air), chargeable weight, W/M, TEU, charge totals, estimated / received / due revenue, cost and margin, and their roll-up to the master.',
-  'Consolidation tools: create master from house, attach / detach houses, fetch packages and containers from houses, cost apportionment from master to houses.',
-  'Printed documents: House and Master B/L, HAWB / MAWB, CMR / lorry receipt, packing list, arrival notice, delivery order, cargo manifest, FCR / multimodal transport document.',
-  'Carrier tracking integration (CargoesFlow sync, Fetch Milestones, vessel / flight number lookup) and milestone-driven status changes, plus customer-facing tracking.',
-  'Validations a forwarding ERP needs: dangerous goods (UN number, class, packing group, segregation), reefer set-points, out-of-gauge dimensions, ETA after ETD, no negative weights or quantities.',
-  'Single-currency invoicing of a multi-currency job (invoice currency with conversion of each charge), with exchange-rate defaults taken from the working company.',
-  'Amendment control: change log on bookings, cancellation rules once cargo has moved or invoices exist (credit-note prompt).',
-  'Role-based access designed for DP World: sales, operations and billing groups mapped to quotes, shipments and charges (today all DP World freight models use the Agency configuration permission).',
-  'Warehousing (receiving, put-away, stock, release) and fleet management (vehicles, drivers, trip sheets, proof of delivery) — only Warehouse/Depot and truck number masters exist.',
-  'Operational reports with output: Shipment Profit Report, Customer-wise / Shipper-wise / Volume reports (PDF/XLSX buttons), Invoice Analysis.',
+  'Carrier data from CargoesFlow (DP World\'s tracking platform): Submit / Sync to CargoesFlow need DP World\'s CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job\'s route legs (and master to houses), and Track opens the job\'s CargoesFlow link when one is set.',
+  'Sending e-mail (documents, Opportunity Detail Report) needs the SMTP settings (SMTP_HOST / SMTP_USER / SMTP_PASS); until they are set those buttons say so.',
+  'Print layouts render with the Stimulsoft engine in trial mode (watermark) until a Stimulsoft license key (STIMULSOFT_LICENSE_KEY) is set.',
+  'Not on the instance either, so not cloned: warehousing operations and fleet management (only the Warehouse/Depot and truck masters exist there), EDI e-invoicing, online card payments, Azure Key Vault, incoming mail fetching.',
+  'Buttons the instance itself hides (invisible): Rate Request, Send for Pricing Approval, Rate Request Summary, Generate ReExport Shipment.',
+  'Python "Auto Action Code" on ETL templates runs on the instance\'s server; the clone imports the data without it.',
 ];
 
 (async () => {

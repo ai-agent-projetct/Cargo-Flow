@@ -70,9 +70,19 @@ const nameGet = async (m, ids) => {
   return rows.map((r) => [isNaN(Number(r.ref_id)) ? r.ref_id : Number(r.ref_id), r.name]);
 };
 
+// Odoo's active_test: archived records stay out of searches unless the
+// domain mentions `active` or the context sets active_test=False.
+const activeDomain = (m, domain, context) => {
+  const d = domain || [];
+  if (!R.isOwn(m) || !R.fieldsOf(m).active || !R.MODELS[m].rawAttributes.active) return d;
+  if (context && context.active_test === false) return d;
+  if (d.some((t) => Array.isArray(t) && (t[0] === 'active' || String(t[0]).endsWith('.active')))) return d;
+  return [...d, ['active', '=', true]];
+};
+
 const nameSearchIds = async (m, op, value, limit = 2000) => (await nameSearch(m, value, [], op, limit)).map(([id]) => id);
 
-const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit = 80) => {
+const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit = 80, context = null) => {
   const like = { [Op.like]: operator === '=' ? name : `%${name || ''}%` };
   if (m === 'res.partner.category') return (await partner().categorySearch(name)).slice(0, limit || undefined);
   if (R.isOwn(m)) {
@@ -81,7 +91,7 @@ const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit =
     // (transport.mode, cargo.type...) but it is computed, not in the table.
     const attrs = R.MODELS[m].rawAttributes;
     const cols = ['name', 'code', 'short_name', 'display_name'].filter((c) => f[c] && f[c].store !== false && attrs[c]);
-    let where = await whereFor(m, domain);
+    let where = await whereFor(m, activeDomain(m, domain, context));
     if (name) where = { [Op.and]: [where, { [Op.or]: [...cols.map((c) => ({ [c]: like })), { x_display: like }] }] };
     const rows = await R.MODELS[m].findAll({ where, limit: limit || undefined, order: [['id', 'ASC']], raw: true });
     return rows.map((r) => [r.id, displayOf(m, r)]);
@@ -149,20 +159,22 @@ const refresh = (m) => {
   return BUILDING[m];
 };
 
-const search = async (m, domain = [], { offset = 0, limit = null, order = null } = {}) => {
+const search = async (m, domain = [], {
+  offset = 0, limit = null, order = null, context = null,
+} = {}) => {
   if (m === 'res.partner') return partner().search(domain, { offset, limit });
   if (!R.isOwn(m)) throw httpError(400, `${m} is not searchable here`);
   await refresh(m);
   const rows = await R.MODELS[m].findAll({
-    where: await whereFor(m, domain), attributes: ['id'], order: orderFor(m, order),
+    where: await whereFor(m, activeDomain(m, domain, context)), attributes: ['id'], order: orderFor(m, order),
     offset: offset || 0, ...(limit ? { limit } : {}), raw: true,
   });
   return rows.map((r) => r.id);
 };
-const searchCount = async (m, domain = []) => {
+const searchCount = async (m, domain = [], context = null) => {
   if (m === 'res.partner') return partner().searchCount(domain);
   await refresh(m);
-  return R.MODELS[m].count({ where: await whereFor(m, domain) });
+  return R.MODELS[m].count({ where: await whereFor(m, activeDomain(m, domain, context)) });
 };
 
 // A one2many's records, within the field's own domain, as Odoo reads them:
@@ -409,7 +421,8 @@ const defaultGet = async (m, fields, ctx = {}) => {
 };
 
 // ── Group by (list grouping and search panel counts) ─────────────────────────
-const readGroup = async (m, domain, groupby) => {
+const readGroup = async (m, domainIn, groupby, context = null) => {
+  const domain = activeDomain(m, domainIn, context);
   const field = String(Array.isArray(groupby) ? groupby[0] : groupby).split(':')[0];
   const f = R.fieldsOf(m)[field];
   if (!f || f.store === false) return [];

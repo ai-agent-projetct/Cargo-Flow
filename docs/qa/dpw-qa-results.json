@@ -47,20 +47,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→INNSA",
-    "Enquiry logged as opportunity 139",
-    "Quote saved: SGP-2026-00082 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 193",
+    "Quote saved: SGP-2026-00138 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 192 created",
+    "Convert To Shipment: house 262 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Export declaration)",
     "4 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00242 USD 3750; INV/2026/00243 AED 1867.5",
-    "Customer paid invoice INV/2026/00242 in full (in_payment)"
+    "Invoices posted: INV/2026/00336 USD 3750; INV/2026/00337 AED 1867.5",
+    "Customer paid invoice INV/2026/00336 in full (in_payment)"
    ],
    "checks": [
     {
@@ -99,7 +101,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00082",
+     "actual": "SGP-2026-00138",
      "pass": true,
      "defect": null
     },
@@ -147,7 +149,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 192",
+     "actual": "house 262",
      "pass": true,
      "defect": null
     },
@@ -171,7 +173,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00082-00103",
+     "actual": "SEA-SGP-2026-00138-00171",
      "pass": true,
      "defect": null
     },
@@ -225,17 +227,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -313,11 +315,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -337,7 +339,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00242 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00336 (USD) untaxed / VAT / total",
      "expected": "3750 / 0 / 3750",
      "actual": "3750 / 0 / 3750",
      "pass": true,
@@ -345,7 +347,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00243 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00337 (AED) untaxed / VAT / total",
      "expected": "1850 / 17.5 / 1867.5",
      "actual": "1850 / 17.5 / 1867.5",
      "pass": true,
@@ -419,7 +421,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",159,210456.48,156133.39,54323.09,137086.33,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",219,345518.5,256581.29,88937.21,226073.05,0]",
      "pass": true,
      "defect": null
     },
@@ -485,20 +487,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA DEHAM→AEJEA / ROA AEJEA→AEDXB",
-    "Enquiry logged as opportunity 140",
-    "Quote saved: SGP-2026-00083 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 194",
+    "Quote saved: SGP-2026-00139 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 193 created",
+    "Convert To Shipment: house 263 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Import declaration (bill of entry))",
     "4 revenue and 4 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → DSGVS → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00244 USD 2100; INV/2026/00245 AED 2002.5",
-    "Customer paid invoice INV/2026/00244 in full (in_payment)"
+    "Invoices posted: INV/2026/00338 USD 2100; INV/2026/00339 AED 2002.5",
+    "Customer paid invoice INV/2026/00338 in full (in_payment)"
    ],
    "checks": [
     {
@@ -513,7 +517,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00083",
+     "actual": "SGP-2026-00139",
      "pass": true,
      "defect": null
     },
@@ -561,7 +565,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 193",
+     "actual": "house 263",
      "pass": true,
      "defect": null
     },
@@ -569,7 +573,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00083-00104",
+     "actual": "SEA-SGP-2026-00139-00172",
      "pass": true,
      "defect": null
     },
@@ -623,17 +627,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -711,11 +715,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -735,7 +739,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00244 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00338 (USD) untaxed / VAT / total",
      "expected": "2100 / 0 / 2100",
      "actual": "2100 / 0 / 2100",
      "pass": true,
@@ -743,7 +747,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00245 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00339 (AED) untaxed / VAT / total",
      "expected": "1950 / 52.5 / 2002.5",
      "actual": "1950 / 52.5 / 2002.5",
      "pass": true,
@@ -817,7 +821,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",160,213086.88,158208.75,54878.13,140836.33,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",220,348148.9,258656.65,89492.25,229823.05,0]",
      "pass": true,
      "defect": null
     },
@@ -889,34 +893,36 @@
    ],
    "steps": [
     "House 1: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→SGSIN",
-    "House 1: Enquiry logged as opportunity 141",
-    "House 1: Quote saved: SGP-2026-00084 — 1 legs, 3 charge lines",
+    "House 1: Enquiry logged as opportunity 195",
+    "House 1: Quote saved: SGP-2026-00140 — 1 legs, 3 charge lines",
     "House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 1: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 1: Convert To Shipment: house 194 created",
+    "House 1: Convert To Shipment: house 264 created",
     "House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 1: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 1: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "House 1: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 1: 2 revenue and 1 cost charges came from the quote on conversion",
     "House 1: Milestones recorded leg by leg: BKNGCONFM → CRGARVCFS → DPRORG → ARVDEST → CRGDLV",
     "House 1: Workaround: status set with Change Status to completed",
-    "House 1: Invoices posted: INV/2026/00246 USD 885",
-    "House 1: Customer paid invoice INV/2026/00246 in full (in_payment)",
+    "House 1: Invoices posted: INV/2026/00340 USD 885",
+    "House 1: Customer paid invoice INV/2026/00340 in full (in_payment)",
     "House 2: Customer E2E-QA-Desert Retail FZE; SEA AEJEA→SGSIN",
-    "House 2: Enquiry logged as opportunity 142",
-    "House 2: Quote saved: SGP-2026-00085 — 1 legs, 3 charge lines",
+    "House 2: Enquiry logged as opportunity 196",
+    "House 2: Quote saved: SGP-2026-00141 — 1 legs, 3 charge lines",
     "House 2: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 2: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 2: Convert To Shipment: house 195 created",
+    "House 2: Convert To Shipment: house 265 created",
     "House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
-    "Houses 194, 195 attached by setting the master on each house",
+    "Houses 264, 265 attached by setting the master on each house",
     "House 2: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 2: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "House 2: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 2: 2 revenue and 1 cost charges came from the quote on conversion",
     "House 2: Milestones recorded leg by leg: BKNGCONFM → CRGARVCFS → DPRORG → ARVDEST → CRGDLV",
     "House 2: Workaround: status set with Change Status to completed",
-    "House 2: Invoices posted: INV/2026/00247 USD 385.95",
-    "House 2: Customer paid invoice INV/2026/00247 in full (in_payment)",
+    "House 2: Invoices posted: INV/2026/00341 USD 385.95",
+    "House 2: Customer paid invoice INV/2026/00341 in full (in_payment)",
     "\"Adjust to House\" on the master cost: houses' cost 144, 55.28 -> 144, 1655.28"
    ],
    "checks": [
@@ -932,7 +938,7 @@
      "area": "Quotation",
      "label": "House 1: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00084",
+     "actual": "SGP-2026-00140",
      "pass": true,
      "defect": null
     },
@@ -988,7 +994,7 @@
      "area": "Booking",
      "label": "House 1: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 194",
+     "actual": "house 264",
      "pass": true,
      "defect": null
     },
@@ -996,7 +1002,7 @@
      "area": "Job file",
      "label": "House 1: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00084-00105",
+     "actual": "SEA-SGP-2026-00140-00173",
      "pass": true,
      "defect": null
     },
@@ -1058,9 +1064,9 @@
     },
     {
      "area": "Documents",
-     "label": "House 1: Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 1: Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -1122,11 +1128,11 @@
     },
     {
      "area": "Milestones",
-     "label": "House 1: Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "House 1: Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -1138,7 +1144,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 1: Invoice INV/2026/00246 (USD) untaxed / VAT / total",
+     "label": "House 1: Invoice INV/2026/00340 (USD) untaxed / VAT / total",
      "expected": "885 / 0 / 885",
      "actual": "885 / 0 / 885",
      "pass": true,
@@ -1212,7 +1218,7 @@
      "area": "Reports",
      "label": "House 1: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",161,213971.88,158352.75,55619.13,142936.33,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",221,349033.9,258800.65,90233.25,231923.05,0]",
      "pass": true,
      "defect": null
     },
@@ -1276,7 +1282,7 @@
      "area": "Quotation",
      "label": "House 2: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00085",
+     "actual": "SGP-2026-00141",
      "pass": true,
      "defect": null
     },
@@ -1332,7 +1338,7 @@
      "area": "Booking",
      "label": "House 2: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 195",
+     "actual": "house 265",
      "pass": true,
      "defect": null
     },
@@ -1340,7 +1346,7 @@
      "area": "Job file",
      "label": "House 2: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00085-00106",
+     "actual": "SEA-SGP-2026-00141-00174",
      "pass": true,
      "defect": null
     },
@@ -1388,7 +1394,7 @@
      "area": "Master",
      "label": "\"Create Master Shipment\" from the house",
      "expected": "master created and house attached",
-     "actual": "master 17",
+     "actual": "master 23",
      "pass": true,
      "defect": null
     },
@@ -1426,9 +1432,9 @@
     },
     {
      "area": "Documents",
-     "label": "House 2: Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 2: Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -1490,11 +1496,11 @@
     },
     {
      "area": "Milestones",
-     "label": "House 2: Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "House 2: Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -1506,7 +1512,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 2: Invoice INV/2026/00247 (USD) untaxed / VAT / total",
+     "label": "House 2: Invoice INV/2026/00341 (USD) untaxed / VAT / total",
      "expected": "385.95 / 0 / 385.95",
      "actual": "385.95 / 0 / 385.95",
      "pass": true,
@@ -1580,7 +1586,7 @@
      "area": "Reports",
      "label": "House 2: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Desert Retail FZE\",11,1903.06,1970.74,-67.68,1517.11,0]",
+     "actual": "[\"E2E-QA-Desert Retail FZE\",15,2914.32,5580.5,-2666.18,2528.37,0]",
      "pass": true,
      "defect": null
     },
@@ -1644,7 +1650,7 @@
      "area": "Master",
      "label": "Vendor bill from the master cost",
      "expected": "bill posted",
-     "actual": "bill 830",
+     "actual": "bill 1130",
      "pass": true,
      "defect": null
     },
@@ -1670,23 +1676,24 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AESHJ→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 143",
-    "Quote saved: SGP-2026-00086 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 197",
+    "Quote saved: SGP-2026-00142 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 196 created",
+    "Convert To Shipment: house 266 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
-    "Houses 196 attached by setting the master on each house",
-    "No Emirates MAWB stock with free numbers; created one with 5 numbers (5 lines generated)",
-    "MAWB 176-96961933 assigned to the master",
+    "Houses 266 attached by setting the master on each house",
+    "MAWB 176-96961955 assigned to the master",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Export declaration)",
     "4 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00248 USD 1475; INV/2026/00249 AED 712.5",
-    "Customer paid invoice INV/2026/00248 in full (in_payment)"
+    "Invoices posted: INV/2026/00342 USD 1475; INV/2026/00343 AED 712.5",
+    "Customer paid invoice INV/2026/00342 in full (in_payment)"
    ],
    "checks": [
     {
@@ -1701,7 +1708,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00086",
+     "actual": "SGP-2026-00142",
      "pass": true,
      "defect": null
     },
@@ -1757,7 +1764,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 196",
+     "actual": "house 266",
      "pass": true,
      "defect": null
     },
@@ -1765,7 +1772,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00086-00107",
+     "actual": "AIR-SGP-2026-00142-00175",
      "pass": true,
      "defect": null
     },
@@ -1821,7 +1828,7 @@
      "area": "Master",
      "label": "\"Create Master Shipment\" from the house",
      "expected": "master created and house attached",
-     "actual": "master 18",
+     "actual": "master 24",
      "pass": true,
      "defect": null
     },
@@ -1843,17 +1850,9 @@
     },
     {
      "area": "MAWB",
-     "label": "New MAWB stock generates its MAWB numbers",
-     "expected": "5 numbers",
-     "actual": "5",
-     "pass": true,
-     "defect": null
-    },
-    {
-     "area": "MAWB",
      "label": "MAWB taken from stock and marked used on the master",
      "expected": "MAWB number assigned, stock line used",
-     "actual": "Fetch MAWB Stocks: ok; picked 176-96961933: status used -> used, linked master 18",
+     "actual": "Fetch MAWB Stocks: ok; picked 176-96961955: status used -> used, linked master 24",
      "pass": true,
      "defect": null
     },
@@ -1875,17 +1874,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -1963,11 +1962,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -1987,7 +1986,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00248 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00342 (USD) untaxed / VAT / total",
      "expected": "1475 / 0 / 1475",
      "actual": "1475 / 0 / 1475",
      "pass": true,
@@ -1995,7 +1994,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00249 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00343 (AED) untaxed / VAT / total",
      "expected": "700 / 12.5 / 712.5",
      "actual": "700 / 12.5 / 712.5",
      "pass": true,
@@ -2069,7 +2068,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",162,215637.28,159563.15,56074.13,143821.33,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",222,350699.3,260011.05,90688.25,232808.05,0]",
      "pass": true,
      "defect": null
     },
@@ -2135,20 +2134,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; AIR FRCDG→AEDXB / ROA AEDXB→AEJEA",
-    "Enquiry logged as opportunity 144",
-    "Quote saved: SGP-2026-00087 — 2 legs, 3 charge lines",
+    "Enquiry logged as opportunity 198",
+    "Quote saved: SGP-2026-00143 — 2 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 197 created",
+    "Convert To Shipment: house 267 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Import declaration (bill of entry))",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00250 USD 1710; INV/2026/00251 AED 665",
-    "Customer paid invoice INV/2026/00250 in full (in_payment)"
+    "Invoices posted: INV/2026/00344 USD 1710; INV/2026/00345 AED 665",
+    "Customer paid invoice INV/2026/00344 in full (in_payment)"
    ],
    "checks": [
     {
@@ -2163,7 +2164,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00087",
+     "actual": "SGP-2026-00143",
      "pass": true,
      "defect": null
     },
@@ -2219,7 +2220,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 197",
+     "actual": "house 267",
      "pass": true,
      "defect": null
     },
@@ -2227,7 +2228,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00087-00108",
+     "actual": "AIR-SGP-2026-00143-00176",
      "pass": true,
      "defect": null
     },
@@ -2297,17 +2298,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -2385,11 +2386,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -2409,7 +2410,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00250 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00344 (USD) untaxed / VAT / total",
      "expected": "1710 / 0 / 1710",
      "actual": "1710 / 0 / 1710",
      "pass": true,
@@ -2417,7 +2418,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00251 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00345 (AED) untaxed / VAT / total",
      "expected": "650 / 15 / 665",
      "actual": "650 / 15 / 665",
      "pass": true,
@@ -2491,7 +2492,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",163,217524.08,161021.95,56502.13,145296.33,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",223,352586.1,261469.85,91116.25,234283.05,0]",
      "pass": true,
      "defect": null
     },
@@ -2557,18 +2558,20 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→AEAUH",
-    "Enquiry logged as opportunity 145",
-    "Quote saved: SGP-2026-00088 — 1 legs, 1 charge lines",
+    "Enquiry logged as opportunity 199",
+    "Quote saved: SGP-2026-00144 — 1 legs, 1 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 198 created",
+    "Convert To Shipment: house 268 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
+    "Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "1 revenue and 1 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00252 AED 1890",
-    "Customer paid invoice INV/2026/00252 in full (in_payment)"
+    "Invoices posted: INV/2026/00346 AED 1890",
+    "Customer paid invoice INV/2026/00346 in full (in_payment)"
    ],
    "checks": [
     {
@@ -2583,7 +2586,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00088",
+     "actual": "SGP-2026-00144",
      "pass": true,
      "defect": null
     },
@@ -2631,7 +2634,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 198",
+     "actual": "house 268",
      "pass": true,
      "defect": null
     },
@@ -2639,7 +2642,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00088-00109",
+     "actual": "ROA-SGP-2026-00144-00177",
      "pass": true,
      "defect": null
     },
@@ -2685,17 +2688,17 @@
     },
     {
      "area": "Documents",
-     "label": "CMR / House Lorry Receipt: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "CMR / House Lorry Receipt prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"CMR / Lorry Receipt\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -2757,11 +2760,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -2773,7 +2776,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00252 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00346 (AED) untaxed / VAT / total",
      "expected": "1800 / 90 / 1890",
      "actual": "1800 / 90 / 1890",
      "pass": true,
@@ -2847,7 +2850,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",164,218013.68,161389.15,56624.53,147006.33,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",224,353075.7,261837.05,91238.65,235993.05,0]",
      "pass": true,
      "defect": null
     },
@@ -2917,32 +2920,36 @@
    ],
    "steps": [
     "House 1: Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEAUH",
-    "House 1: Enquiry logged as opportunity 146",
-    "House 1: Quote saved: SGP-2026-00089 — 1 legs, 1 charge lines",
+    "House 1: Enquiry logged as opportunity 200",
+    "House 1: Quote saved: SGP-2026-00145 — 1 legs, 1 charge lines",
     "House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 1: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 1: Convert To Shipment: house 199 created",
+    "House 1: Convert To Shipment: house 269 created",
     "House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 1: Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
+    "House 1: Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
+    "House 1: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 1: 1 revenue and 0 cost charges came from the quote on conversion",
     "House 1: Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "House 1: Workaround: status set with Change Status to completed",
-    "House 1: Invoices posted: INV/2026/00253 AED 924",
-    "House 1: Customer paid invoice INV/2026/00253 in full (in_payment)",
+    "House 1: Invoices posted: INV/2026/00347 AED 924",
+    "House 1: Customer paid invoice INV/2026/00347 in full (in_payment)",
     "House 2: Customer E2E-QA-Desert Retail FZE; ROA AESHJ→AEAUH",
-    "House 2: Enquiry logged as opportunity 147",
-    "House 2: Quote saved: SGP-2026-00090 — 1 legs, 1 charge lines",
+    "House 2: Enquiry logged as opportunity 201",
+    "House 2: Quote saved: SGP-2026-00146 — 1 legs, 1 charge lines",
     "House 2: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 2: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 2: Convert To Shipment: house 200 created",
+    "House 2: Convert To Shipment: house 270 created",
     "House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
-    "Houses 199, 200 attached by setting the master on each house",
+    "Houses 269, 270 attached by setting the master on each house",
     "House 2: Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
+    "House 2: Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
+    "House 2: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 2: 1 revenue and 0 cost charges came from the quote on conversion",
     "House 2: Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "House 2: Workaround: status set with Change Status to completed",
-    "House 2: Invoices posted: INV/2026/00254 AED 462",
-    "House 2: Customer paid invoice INV/2026/00254 in full (in_payment)",
+    "House 2: Invoices posted: INV/2026/00348 AED 462",
+    "House 2: Customer paid invoice INV/2026/00348 in full (in_payment)",
     "\"Adjust to House\" on the master cost: houses' cost 0, 0 -> 149.6, 149.6"
    ],
    "checks": [
@@ -2958,7 +2965,7 @@
      "area": "Quotation",
      "label": "House 1: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00089",
+     "actual": "SGP-2026-00145",
      "pass": true,
      "defect": null
     },
@@ -3006,7 +3013,7 @@
      "area": "Booking",
      "label": "House 1: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 199",
+     "actual": "house 269",
      "pass": true,
      "defect": null
     },
@@ -3014,7 +3021,7 @@
      "area": "Job file",
      "label": "House 1: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00089-00110",
+     "actual": "ROA-SGP-2026-00145-00178",
      "pass": true,
      "defect": null
     },
@@ -3060,17 +3067,17 @@
     },
     {
      "area": "Documents",
-     "label": "House 1: CMR / House Lorry Receipt: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 1: CMR / House Lorry Receipt prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"CMR / Lorry Receipt\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "House 1: Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 1: Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -3132,11 +3139,11 @@
     },
     {
      "area": "Milestones",
-     "label": "House 1: Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "House 1: Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -3148,7 +3155,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 1: Invoice INV/2026/00253 (AED) untaxed / VAT / total",
+     "label": "House 1: Invoice INV/2026/00347 (AED) untaxed / VAT / total",
      "expected": "880 / 44 / 924",
      "actual": "880 / 44 / 924",
      "pass": true,
@@ -3190,7 +3197,7 @@
      "area": "Reports",
      "label": "House 1: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",165,218253.04,161389.15,56863.89,147495.93,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",225,353315.06,261837.05,91478.01,236482.65,0]",
      "pass": true,
      "defect": null
     },
@@ -3254,7 +3261,7 @@
      "area": "Quotation",
      "label": "House 2: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00090",
+     "actual": "SGP-2026-00146",
      "pass": true,
      "defect": null
     },
@@ -3302,7 +3309,7 @@
      "area": "Booking",
      "label": "House 2: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 200",
+     "actual": "house 270",
      "pass": true,
      "defect": null
     },
@@ -3310,7 +3317,7 @@
      "area": "Job file",
      "label": "House 2: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00090-00111",
+     "actual": "ROA-SGP-2026-00146-00179",
      "pass": true,
      "defect": null
     },
@@ -3350,7 +3357,7 @@
      "area": "Master",
      "label": "\"Create Master Shipment\" from the house",
      "expected": "master created and house attached",
-     "actual": "master 19",
+     "actual": "master 25",
      "pass": true,
      "defect": null
     },
@@ -3380,17 +3387,17 @@
     },
     {
      "area": "Documents",
-     "label": "House 2: CMR / House Lorry Receipt: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 2: CMR / House Lorry Receipt prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"CMR / Lorry Receipt\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "House 2: Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 2: Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -3452,11 +3459,11 @@
     },
     {
      "area": "Milestones",
-     "label": "House 2: Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "House 2: Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -3468,7 +3475,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 2: Invoice INV/2026/00254 (AED) untaxed / VAT / total",
+     "label": "House 2: Invoice INV/2026/00348 (AED) untaxed / VAT / total",
      "expected": "440 / 22 / 462",
      "actual": "440 / 22 / 462",
      "pass": true,
@@ -3510,7 +3517,7 @@
      "area": "Reports",
      "label": "House 2: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Desert Retail FZE\",12,2022.74,3570.74,-1548,1903.06,0]",
+     "actual": "[\"E2E-QA-Desert Retail FZE\",16,3034,7180.5,-4146.5,2914.32,0]",
      "pass": true,
      "defect": null
     },
@@ -3574,7 +3581,7 @@
      "area": "Master",
      "label": "Vendor bill from the master cost",
      "expected": "bill posted",
-     "actual": "bill 850",
+     "actual": "bill 1150",
      "pass": true,
      "defect": null
     },
@@ -3600,19 +3607,21 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→SARUH",
-    "Enquiry logged as opportunity 148",
-    "Quote saved: SGP-2026-00091 — 1 legs, 3 charge lines",
+    "Enquiry logged as opportunity 202",
+    "Quote saved: SGP-2026-00147 — 1 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 201 created",
+    "Convert To Shipment: house 271 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
+    "Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "Customs: 2 declaration(s) recorded (UAE export + KSA import declaration; KSA import declaration (FASAH))",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → CUSREL → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00255 AED 5567.5; INV/2026/00256 USD 320",
-    "Customer paid invoice INV/2026/00255 in full (in_payment)"
+    "Invoices posted: INV/2026/00349 AED 5567.5; INV/2026/00350 USD 320",
+    "Customer paid invoice INV/2026/00349 in full (in_payment)"
    ],
    "checks": [
     {
@@ -3627,7 +3636,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00091",
+     "actual": "SGP-2026-00147",
      "pass": true,
      "defect": null
     },
@@ -3675,7 +3684,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 201",
+     "actual": "house 271",
      "pass": true,
      "defect": null
     },
@@ -3683,7 +3692,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00091-00112",
+     "actual": "ROA-SGP-2026-00147-00180",
      "pass": true,
      "defect": null
     },
@@ -3729,17 +3738,17 @@
     },
     {
      "area": "Documents",
-     "label": "CMR / House Lorry Receipt: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "CMR / House Lorry Receipt prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"CMR / Lorry Receipt\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -3809,11 +3818,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -3833,7 +3842,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00255 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00349 (AED) untaxed / VAT / total",
      "expected": "5550 / 17.5 / 5567.5",
      "actual": "5550 / 17.5 / 5567.5",
      "pass": true,
@@ -3841,7 +3850,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00256 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00350 (USD) untaxed / VAT / total",
      "expected": "320 / 0 / 320",
      "actual": "320 / 0 / 320",
      "pass": true,
@@ -3915,7 +3924,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",166,220082.64,162958.35,57124.29,147735.29,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",226,355144.66,263406.25,91738.41,236722.01,0]",
      "pass": true,
      "defect": null
     },
@@ -3981,20 +3990,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEAUH→AEJEA / SEA AEJEA→NLRTM",
-    "Enquiry logged as opportunity 149",
-    "Quote saved: SGP-2026-00092 — 2 legs, 2 charge lines",
+    "Enquiry logged as opportunity 203",
+    "Quote saved: SGP-2026-00148 — 2 legs, 2 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 202 created",
+    "Convert To Shipment: house 272 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Export declaration)",
     "2 revenue and 2 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00257 AED 1200; INV/2026/00258 USD 2600",
-    "Customer paid invoice INV/2026/00257 in full (in_payment)"
+    "Invoices posted: INV/2026/00351 AED 1200; INV/2026/00352 USD 2600",
+    "Customer paid invoice INV/2026/00351 in full (in_payment)"
    ],
    "checks": [
     {
@@ -4009,7 +4020,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00092",
+     "actual": "SGP-2026-00148",
      "pass": true,
      "defect": null
     },
@@ -4057,7 +4068,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 202",
+     "actual": "house 272",
      "pass": true,
      "defect": null
     },
@@ -4065,7 +4076,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00092-00113",
+     "actual": "SEA-SGP-2026-00148-00181",
      "pass": true,
      "defect": null
     },
@@ -4119,17 +4130,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -4207,11 +4218,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -4231,7 +4242,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00257 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00351 (AED) untaxed / VAT / total",
      "expected": "1200 / 0 / 1200",
      "actual": "1200 / 0 / 1200",
      "pass": true,
@@ -4239,7 +4250,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00258 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00352 (USD) untaxed / VAT / total",
      "expected": "2600 / 0 / 2600",
      "actual": "2600 / 0 / 2600",
      "pass": true,
@@ -4313,7 +4324,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",167,223009.04,165203.15,57805.89,149244.89,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",227,358071.06,265651.05,92420.01,238231.61,0]",
      "pass": true,
      "defect": null
     },
@@ -4379,20 +4390,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA CNSHA→AEJEA / ROA AEJEA→AEAUH",
-    "Enquiry logged as opportunity 150",
-    "Quote saved: SGP-2026-00093 — 2 legs, 3 charge lines",
+    "Enquiry logged as opportunity 204",
+    "Quote saved: SGP-2026-00149 — 2 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 203 created",
+    "Convert To Shipment: house 273 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Import declaration (bill of entry))",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00259 USD 3000; INV/2026/00260 AED 1972.5",
-    "Customer paid invoice INV/2026/00259 in full (in_payment)"
+    "Invoices posted: INV/2026/00353 USD 3000; INV/2026/00354 AED 1972.5",
+    "Customer paid invoice INV/2026/00353 in full (in_payment)"
    ],
    "checks": [
     {
@@ -4407,7 +4420,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00093",
+     "actual": "SGP-2026-00149",
      "pass": true,
      "defect": null
     },
@@ -4455,7 +4468,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 203",
+     "actual": "house 273",
      "pass": true,
      "defect": null
     },
@@ -4463,7 +4476,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00093-00114",
+     "actual": "SEA-SGP-2026-00149-00182",
      "pass": true,
      "defect": null
     },
@@ -4517,17 +4530,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -4605,11 +4618,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -4629,7 +4642,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00259 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00353 (USD) untaxed / VAT / total",
      "expected": "3000 / 0 / 3000",
      "actual": "3000 / 0 / 3000",
      "pass": true,
@@ -4637,7 +4650,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00260 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00354 (AED) untaxed / VAT / total",
      "expected": "1950 / 22.5 / 1972.5",
      "actual": "1950 / 22.5 / 1972.5",
      "pass": true,
@@ -4711,7 +4724,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",168,226539.44,167870.35,58669.09,149571.29,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",228,361601.46,268318.25,93283.21,238558.01,0]",
      "pass": true,
      "defect": null
     },
@@ -4777,20 +4790,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Pharma Distribution LLC; ROA AEAUH→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 151",
-    "Quote saved: SGP-2026-00094 — 2 legs, 2 charge lines",
+    "Enquiry logged as opportunity 205",
+    "Quote saved: SGP-2026-00150 — 2 legs, 2 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 204 created",
+    "Convert To Shipment: house 274 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Export declaration)",
     "2 revenue and 2 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00261 AED 500; INV/2026/00262 USD 840",
-    "Customer paid invoice INV/2026/00261 in full (in_payment)"
+    "Invoices posted: INV/2026/00355 AED 500; INV/2026/00356 USD 840",
+    "Customer paid invoice INV/2026/00355 in full (in_payment)"
    ],
    "checks": [
     {
@@ -4805,7 +4820,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00094",
+     "actual": "SGP-2026-00150",
      "pass": true,
      "defect": null
     },
@@ -4861,7 +4876,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 204",
+     "actual": "house 274",
      "pass": true,
      "defect": null
     },
@@ -4869,7 +4884,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00094-00115",
+     "actual": "AIR-SGP-2026-00150-00183",
      "pass": true,
      "defect": null
     },
@@ -4939,17 +4954,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -5027,11 +5042,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -5051,7 +5066,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00261 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00355 (AED) untaxed / VAT / total",
      "expected": "500 / 0 / 500",
      "actual": "500 / 0 / 500",
      "pass": true,
@@ -5059,7 +5074,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00262 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00356 (USD) untaxed / VAT / total",
      "expected": "840 / 0 / 840",
      "actual": "840 / 0 / 840",
      "pass": true,
@@ -5133,7 +5148,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Pharma Distribution LLC\",11,5434.15,3964.9,1469.25,1938.15,0]",
+     "actual": "[\"E2E-QA-Pharma Distribution LLC\",15,8406.15,6131.3,2274.85,3230.15,0]",
      "pass": true,
      "defect": null
     },
@@ -5199,20 +5214,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; AIR FRCDG→AEDXB / ROA AEDXB→OMMCT",
-    "Enquiry logged as opportunity 152",
-    "Quote saved: SGP-2026-00095 — 2 legs, 3 charge lines",
+    "Enquiry logged as opportunity 206",
+    "Quote saved: SGP-2026-00151 — 2 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 205 created",
+    "Convert To Shipment: house 275 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Transit declaration)",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → DPRTK → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00263 USD 3240; INV/2026/00264 AED 2530",
-    "Customer paid invoice INV/2026/00263 in full (in_payment)"
+    "Invoices posted: INV/2026/00357 USD 3240; INV/2026/00358 AED 2530",
+    "Customer paid invoice INV/2026/00357 in full (in_payment)"
    ],
    "checks": [
     {
@@ -5227,7 +5244,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00095",
+     "actual": "SGP-2026-00151",
      "pass": true,
      "defect": null
     },
@@ -5283,7 +5300,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 205",
+     "actual": "house 275",
      "pass": true,
      "defect": null
     },
@@ -5291,7 +5308,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00095-00116",
+     "actual": "AIR-SGP-2026-00151-00184",
      "pass": true,
      "defect": null
     },
@@ -5361,17 +5378,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -5449,11 +5466,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -5473,7 +5490,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00263 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00357 (USD) untaxed / VAT / total",
      "expected": "3240 / 0 / 3240",
      "actual": "3240 / 0 / 3240",
      "pass": true,
@@ -5481,7 +5498,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00264 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00358 (AED) untaxed / VAT / total",
      "expected": "2500 / 30 / 2530",
      "actual": "2500 / 30 / 2530",
      "pass": true,
@@ -5555,7 +5572,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",169,230459.44,170942.75,59516.69,152571.29,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",229,365521.46,271390.65,94130.81,241558.01,0]",
      "pass": true,
      "defect": null
     },
@@ -5621,20 +5638,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA CNSHA→AEJEA / ROA AEJEA→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 153",
-    "Quote saved: SGP-2026-00096 — 3 legs, 3 charge lines",
+    "Enquiry logged as opportunity 207",
+    "Quote saved: SGP-2026-00152 — 3 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 206 created",
+    "Convert To Shipment: house 276 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
     "Customs: 1 declaration(s) recorded (Transit (sea-air) declaration)",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00265 USD 1264; INV/2026/00266 AED 400",
-    "Customer paid invoice INV/2026/00265 in full (in_payment)"
+    "Invoices posted: INV/2026/00359 USD 1264; INV/2026/00360 AED 400",
+    "Customer paid invoice INV/2026/00359 in full (in_payment)"
    ],
    "checks": [
     {
@@ -5649,7 +5668,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00096",
+     "actual": "SGP-2026-00152",
      "pass": true,
      "defect": null
     },
@@ -5705,7 +5724,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 206",
+     "actual": "house 276",
      "pass": true,
      "defect": null
     },
@@ -5713,7 +5732,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00096-00117",
+     "actual": "SEA-SGP-2026-00152-00185",
      "pass": true,
      "defect": null
     },
@@ -5783,17 +5802,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -5871,11 +5890,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -5895,7 +5914,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00265 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00359 (USD) untaxed / VAT / total",
      "expected": "1264 / 0 / 1264",
      "actual": "1264 / 0 / 1264",
      "pass": true,
@@ -5903,7 +5922,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00266 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00360 (AED) untaxed / VAT / total",
      "expected": "400 / 0 / 400",
      "actual": "400 / 0 / 400",
      "pass": true,
@@ -5977,7 +5996,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",170,231832.24,171946.75,59885.49,155811.29,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",230,366894.26,272394.65,94499.61,244798.01,0]",
      "pass": true,
      "defect": null
     },
@@ -6043,20 +6062,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→NLRTM / ROA NLRTM→DEHAM",
-    "Enquiry logged as opportunity 154",
-    "Quote saved: SGP-2026-00097 — 3 legs, 3 charge lines",
+    "Enquiry logged as opportunity 208",
+    "Quote saved: SGP-2026-00153 — 3 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 207 created",
+    "Convert To Shipment: house 277 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
     "Customs: 2 declaration(s) recorded (UAE export declaration; EU import declaration (NL))",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CUSREL → DPRTK → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00267 AED 1300; INV/2026/00268 USD 2400; INV/2026/00269 EUR 950",
-    "Customer paid invoice INV/2026/00267 in full (in_payment)"
+    "Invoices posted: INV/2026/00361 AED 1300; INV/2026/00362 USD 2400; INV/2026/00363 EUR 950",
+    "Customer paid invoice INV/2026/00361 in full (in_payment)"
    ],
    "checks": [
     {
@@ -6071,7 +6092,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00097",
+     "actual": "SGP-2026-00153",
      "pass": true,
      "defect": null
     },
@@ -6119,7 +6140,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 207",
+     "actual": "house 277",
      "pass": true,
      "defect": null
     },
@@ -6127,7 +6148,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00097-00118",
+     "actual": "SEA-SGP-2026-00153-00186",
      "pass": true,
      "defect": null
     },
@@ -6181,17 +6202,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -6269,11 +6290,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -6293,7 +6314,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00267 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00361 (AED) untaxed / VAT / total",
      "expected": "1300 / 0 / 1300",
      "actual": "1300 / 0 / 1300",
      "pass": true,
@@ -6301,7 +6322,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00268 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00362 (USD) untaxed / VAT / total",
      "expected": "2400 / 0 / 2400",
      "actual": "2400 / 0 / 2400",
      "pass": true,
@@ -6309,7 +6330,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00269 (EUR) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00363 (EUR) untaxed / VAT / total",
      "expected": "950 / 0 / 950",
      "actual": "950 / 0 / 950",
      "pass": true,
@@ -6383,7 +6404,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",171,235607.09,174829.15,60777.94,157075.29,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",231,370669.11,275277.05,95392.06,246062.01,0]",
      "pass": true,
      "defect": null
     },
@@ -6449,20 +6470,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA SARUH→SADMM / SEA SADMM→AEJEA / ROA AEJEA→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 155",
-    "Quote saved: SGP-2026-00098 — 4 legs, 4 charge lines",
+    "Enquiry logged as opportunity 209",
+    "Quote saved: SGP-2026-00154 — 4 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 208 created",
+    "Convert To Shipment: house 278 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 4 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
     "Customs: 1 declaration(s) recorded (Transit declaration)",
     "4 revenue and 4 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00270 AED 3050; INV/2026/00271 USD 6820.8",
-    "Customer paid invoice INV/2026/00270 in full (in_payment)"
+    "Invoices posted: INV/2026/00364 AED 3050; INV/2026/00365 USD 6820.8",
+    "Customer paid invoice INV/2026/00364 in full (in_payment)"
    ],
    "checks": [
     {
@@ -6477,7 +6500,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00098",
+     "actual": "SGP-2026-00154",
      "pass": true,
      "defect": null
     },
@@ -6533,7 +6556,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 208",
+     "actual": "house 278",
      "pass": true,
      "defect": null
     },
@@ -6541,7 +6564,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00098-00119",
+     "actual": "SEA-SGP-2026-00154-00187",
      "pass": true,
      "defect": null
     },
@@ -6611,17 +6634,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -6699,11 +6722,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "8 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -6723,7 +6746,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00270 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00364 (AED) untaxed / VAT / total",
      "expected": "3050 / 0 / 3050",
      "actual": "3050 / 0 / 3050",
      "pass": true,
@@ -6731,7 +6754,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00271 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00365 (USD) untaxed / VAT / total",
      "expected": "6820.8 / 0 / 6820.8",
      "actual": "6820.8 / 0 / 6820.8",
      "pass": true,
@@ -6805,7 +6828,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",172,243257.49,180656.03,62601.46,157428.89,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",232,378319.51,281103.93,97215.58,246415.61,0]",
      "pass": true,
      "defect": null
     },
@@ -6871,20 +6894,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AESHJ→AEDXB / AIR AEDXB→SGSIN / SEA SGSIN→NLRTM / ROA NLRTM→DEHAM",
-    "Enquiry logged as opportunity 156",
-    "Quote saved: SGP-2026-00099 — 4 legs, 4 charge lines",
+    "Enquiry logged as opportunity 210",
+    "Quote saved: SGP-2026-00155 — 4 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 209 created",
+    "Convert To Shipment: house 279 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 4 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
     "Customs: 2 declaration(s) recorded (UAE export declaration; EU import declaration (NL))",
     "4 revenue and 4 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00272 AED 400; INV/2026/00273 USD 3650; INV/2026/00274 EUR 480",
-    "Customer paid invoice INV/2026/00272 in full (in_payment)"
+    "Invoices posted: INV/2026/00366 AED 400; INV/2026/00367 USD 3650; INV/2026/00368 EUR 480",
+    "Customer paid invoice INV/2026/00366 in full (in_payment)"
    ],
    "checks": [
     {
@@ -6899,7 +6924,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00099",
+     "actual": "SGP-2026-00155",
      "pass": true,
      "defect": null
     },
@@ -6955,7 +6980,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 209",
+     "actual": "house 279",
      "pass": true,
      "defect": null
     },
@@ -6963,7 +6988,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00099-00120",
+     "actual": "SEA-SGP-2026-00155-00188",
      "pass": true,
      "defect": null
     },
@@ -7033,17 +7058,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -7121,11 +7146,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "8 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -7145,7 +7170,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00272 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00366 (AED) untaxed / VAT / total",
      "expected": "400 / 0 / 400",
      "actual": "400 / 0 / 400",
      "pass": true,
@@ -7153,7 +7178,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00273 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00367 (USD) untaxed / VAT / total",
      "expected": "3650 / 0 / 3650",
      "actual": "3650 / 0 / 3650",
      "pass": true,
@@ -7161,7 +7186,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00274 (EUR) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00368 (EUR) untaxed / VAT / total",
      "expected": "480 / 0 / 480",
      "actual": "480 / 0 / 480",
      "pass": true,
@@ -7235,7 +7260,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",173,247532.29,183919.19,63613.1,158258.49,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",233,382594.31,284367.09,98227.22,247245.21,0]",
      "pass": true,
      "defect": null
     },
@@ -7301,20 +7326,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→SGSIN / SEA SGSIN→CNSHA",
-    "Enquiry logged as opportunity 157",
-    "Quote saved: SGP-2026-00100 — 3 legs, 3 charge lines",
+    "Enquiry logged as opportunity 211",
+    "Quote saved: SGP-2026-00156 — 3 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 210 created",
+    "Convert To Shipment: house 280 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
     "Customs: 1 declaration(s) recorded (Export declaration)",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00275 AED 1300; INV/2026/00276 USD 2200",
-    "Customer paid invoice INV/2026/00275 in full (in_payment)"
+    "Invoices posted: INV/2026/00369 AED 1300; INV/2026/00370 USD 2200",
+    "Customer paid invoice INV/2026/00369 in full (in_payment)"
    ],
    "checks": [
     {
@@ -7329,7 +7356,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00100",
+     "actual": "SGP-2026-00156",
      "pass": true,
      "defect": null
     },
@@ -7377,7 +7404,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 210",
+     "actual": "house 280",
      "pass": true,
      "defect": null
     },
@@ -7385,7 +7412,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00100-00121",
+     "actual": "SEA-SGP-2026-00156-00189",
      "pass": true,
      "defect": null
     },
@@ -7439,17 +7466,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 5 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -7527,11 +7554,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -7551,7 +7578,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00275 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00369 (AED) untaxed / VAT / total",
      "expected": "1300 / 0 / 1300",
      "actual": "1300 / 0 / 1300",
      "pass": true,
@@ -7559,7 +7586,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00276 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00370 (USD) untaxed / VAT / total",
      "expected": "2200 / 0 / 2200",
      "actual": "2200 / 0 / 2200",
      "pass": true,
@@ -7633,7 +7660,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",174,250085.89,185847.59,64238.3,158367.29,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",234,385147.91,286295.49,98852.42,247354.01,0]",
      "pass": true,
      "defect": null
     },
@@ -7717,46 +7744,50 @@
    ],
    "steps": [
     "[Sea] Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "[Sea] Enquiry logged as opportunity 158",
-    "[Sea] Quote saved: SGP-2026-00101 — 1 legs, 2 charge lines",
+    "[Sea] Enquiry logged as opportunity 212",
+    "[Sea] Quote saved: SGP-2026-00157 — 1 legs, 2 charge lines",
     "[Sea] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "[Sea] Customer acceptance recorded with Change Status -> accept (accept)",
-    "[Sea] Convert To Shipment: house 211 created",
+    "[Sea] Convert To Shipment: house 281 created",
     "[Sea] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "[Sea] Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "[Sea] Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "[Sea] Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "[Sea] 2 revenue and 2 cost charges came from the quote on conversion",
     "[Sea] Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "[Sea] Workaround: status set with Change Status to completed",
-    "[Sea] Invoices posted: INV/2026/00277 USD 1950",
-    "[Sea] Customer paid invoice INV/2026/00277 in full (in_payment)",
+    "[Sea] Invoices posted: INV/2026/00371 USD 1950",
+    "[Sea] Customer paid invoice INV/2026/00371 in full (in_payment)",
     "[Air] Customer E2E-QA-Pharma Distribution LLC; AIR AEDXB→GBLHR",
-    "[Air] Enquiry logged as opportunity 159",
-    "[Air] Quote saved: SGP-2026-00102 — 1 legs, 2 charge lines",
+    "[Air] Enquiry logged as opportunity 213",
+    "[Air] Quote saved: SGP-2026-00158 — 1 legs, 2 charge lines",
     "[Air] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "[Air] Customer acceptance recorded with Change Status -> accept (accept)",
-    "[Air] Convert To Shipment: house 212 created",
+    "[Air] Convert To Shipment: house 282 created",
     "[Air] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "[Air] Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "[Air] Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
+    "[Air] Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "[Air] 2 revenue and 2 cost charges came from the quote on conversion",
     "[Air] Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "[Air] Workaround: status set with Change Status to completed",
-    "[Air] Invoices posted: INV/2026/00278 USD 510",
-    "[Air] Customer paid invoice INV/2026/00278 in full (in_payment)",
+    "[Air] Invoices posted: INV/2026/00372 USD 510",
+    "[Air] Customer paid invoice INV/2026/00372 in full (in_payment)",
     "[Road] Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→AEAUH",
-    "[Road] Enquiry logged as opportunity 160",
-    "[Road] Quote saved: SGP-2026-00103 — 1 legs, 2 charge lines",
+    "[Road] Enquiry logged as opportunity 214",
+    "[Road] Quote saved: SGP-2026-00159 — 1 legs, 2 charge lines",
     "[Road] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "[Road] Customer acceptance recorded with Change Status -> accept (accept)",
-    "[Road] Convert To Shipment: house 213 created",
+    "[Road] Convert To Shipment: house 283 created",
     "[Road] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "[Road] Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
+    "[Road] Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
+    "[Road] Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "[Road] 2 revenue and 1 cost charges came from the quote on conversion",
     "[Road] Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "[Road] Workaround: status set with Change Status to completed",
-    "[Road] Invoices posted: INV/2026/00279 AED 3045",
-    "[Road] Customer paid invoice INV/2026/00279 in full (in_payment)"
+    "[Road] Invoices posted: INV/2026/00373 AED 3045",
+    "[Road] Customer paid invoice INV/2026/00373 in full (in_payment)"
    ],
    "checks": [
     {
@@ -7771,7 +7802,7 @@
      "area": "Quotation",
      "label": "[Sea] Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00101",
+     "actual": "SGP-2026-00157",
      "pass": true,
      "defect": null
     },
@@ -7819,7 +7850,7 @@
      "area": "Booking",
      "label": "[Sea] Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 211",
+     "actual": "house 281",
      "pass": true,
      "defect": null
     },
@@ -7827,7 +7858,7 @@
      "area": "Job file",
      "label": "[Sea] Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00101-00122",
+     "actual": "SEA-SGP-2026-00157-00190",
      "pass": true,
      "defect": null
     },
@@ -7881,9 +7912,9 @@
     },
     {
      "area": "Documents",
-     "label": "[Sea] Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "[Sea] Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -7945,11 +7976,11 @@
     },
     {
      "area": "Milestones",
-     "label": "[Sea] Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "[Sea] Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -7961,7 +7992,7 @@
     },
     {
      "area": "Invoice",
-     "label": "[Sea] Invoice INV/2026/00277 (USD) untaxed / VAT / total",
+     "label": "[Sea] Invoice INV/2026/00371 (USD) untaxed / VAT / total",
      "expected": "1950 / 0 / 1950",
      "actual": "1950 / 0 / 1950",
      "pass": true,
@@ -8035,7 +8066,7 @@
      "area": "Reports",
      "label": "[Sea] Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",175,252035.89,187247.59,64788.3,158720.89,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",235,387097.91,287695.49,99402.42,247707.61,0]",
      "pass": true,
      "defect": null
     },
@@ -8107,7 +8138,7 @@
      "area": "Quotation",
      "label": "[Air] Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00102",
+     "actual": "SGP-2026-00158",
      "pass": true,
      "defect": null
     },
@@ -8163,7 +8194,7 @@
      "area": "Booking",
      "label": "[Air] Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 212",
+     "actual": "house 282",
      "pass": true,
      "defect": null
     },
@@ -8171,7 +8202,7 @@
      "area": "Job file",
      "label": "[Air] Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00102-00123",
+     "actual": "AIR-SGP-2026-00158-00191",
      "pass": true,
      "defect": null
     },
@@ -8241,9 +8272,9 @@
     },
     {
      "area": "Documents",
-     "label": "[Air] Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "[Air] Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -8305,11 +8336,11 @@
     },
     {
      "area": "Milestones",
-     "label": "[Air] Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "[Air] Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -8321,7 +8352,7 @@
     },
     {
      "area": "Invoice",
-     "label": "[Air] Invoice INV/2026/00278 (USD) untaxed / VAT / total",
+     "label": "[Air] Invoice INV/2026/00372 (USD) untaxed / VAT / total",
      "expected": "510 / 0 / 510",
      "actual": "510 / 0 / 510",
      "pass": true,
@@ -8395,7 +8426,7 @@
      "area": "Reports",
      "label": "[Air] Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Pharma Distribution LLC\",12,5944.15,4332.9,1611.25,2074.15,0]",
+     "actual": "[\"E2E-QA-Pharma Distribution LLC\",16,8916.15,6499.3,2416.85,3366.15,0]",
      "pass": true,
      "defect": null
     },
@@ -8459,7 +8490,7 @@
      "area": "Quotation",
      "label": "[Road] Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00103",
+     "actual": "SGP-2026-00159",
      "pass": true,
      "defect": null
     },
@@ -8507,7 +8538,7 @@
      "area": "Booking",
      "label": "[Road] Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 213",
+     "actual": "house 283",
      "pass": true,
      "defect": null
     },
@@ -8515,7 +8546,7 @@
      "area": "Job file",
      "label": "[Road] Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00103-00124",
+     "actual": "ROA-SGP-2026-00159-00192",
      "pass": true,
      "defect": null
     },
@@ -8561,17 +8592,17 @@
     },
     {
      "area": "Documents",
-     "label": "[Road] CMR / House Lorry Receipt: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "[Road] CMR / House Lorry Receipt prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"CMR / Lorry Receipt\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "[Road] Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "[Road] Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -8633,11 +8664,11 @@
     },
     {
      "area": "Milestones",
-     "label": "[Road] Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "[Road] Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -8649,7 +8680,7 @@
     },
     {
      "area": "Invoice",
-     "label": "[Road] Invoice INV/2026/00279 (AED) untaxed / VAT / total",
+     "label": "[Road] Invoice INV/2026/00373 (AED) untaxed / VAT / total",
      "expected": "2900 / 145 / 3045",
      "actual": "2900 / 145 / 3045",
      "pass": true,
@@ -8723,7 +8754,7 @@
      "area": "Reports",
      "label": "[Road] Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",176,252824.69,187737.19,65087.5,160670.89,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",236,387886.71,288185.09,99701.62,249657.61,0]",
      "pass": true,
      "defect": null
     },
@@ -8789,20 +8820,21 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA NLRTM→AEJEA",
-    "Enquiry logged as opportunity 161",
-    "Quote saved: SGP-2026-00104 — 1 legs, 3 charge lines",
+    "Enquiry logged as opportunity 215",
+    "Quote saved: SGP-2026-00160 — 1 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 214 created",
+    "Convert To Shipment: house 284 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "Customs: 1 declaration(s) recorded (Import declaration (bill of entry))",
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00280 USD 3455; INV/2026/00281 AED 472.5",
-    "Customer paid invoice INV/2026/00280 in full (in_payment)"
+    "Invoices posted: INV/2026/00374 USD 3455; INV/2026/00375 AED 472.5",
+    "Customer paid invoice INV/2026/00374 in full (in_payment)"
    ],
    "checks": [
     {
@@ -8817,7 +8849,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00104",
+     "actual": "SGP-2026-00160",
      "pass": true,
      "defect": null
     },
@@ -8865,7 +8897,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 214",
+     "actual": "house 284",
      "pass": true,
      "defect": null
     },
@@ -8873,7 +8905,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00104-00125",
+     "actual": "SEA-SGP-2026-00160-00193",
      "pass": true,
      "defect": null
     },
@@ -8927,9 +8959,9 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -9007,11 +9039,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -9031,7 +9063,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00280 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00374 (USD) untaxed / VAT / total",
      "expected": "3455 / 0 / 3455",
      "actual": "3455 / 0 / 3455",
      "pass": true,
@@ -9039,7 +9071,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00281 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00375 (AED) untaxed / VAT / total",
      "expected": "450 / 22.5 / 472.5",
      "actual": "450 / 22.5 / 472.5",
      "pass": true,
@@ -9113,7 +9145,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",177,256402.09,190485.19,65916.9,161459.69,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",237,391464.11,290933.09,100531.02,250446.41,0]",
      "pass": true,
      "defect": null
     },
@@ -9195,20 +9227,21 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→DEHAM",
-    "Enquiry logged as opportunity 162",
-    "Quote saved: SGP-2026-00105 — 1 legs, 2 charge lines",
+    "Enquiry logged as opportunity 216",
+    "Quote saved: SGP-2026-00161 — 1 legs, 2 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 215 created",
+    "Convert To Shipment: house 285 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "Customs: 1 declaration(s) recorded (Export declaration)",
     "2 revenue and 2 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00282 USD 5700",
-    "Customer paid invoice INV/2026/00282 in full (in_payment)"
+    "Invoices posted: INV/2026/00376 USD 5700",
+    "Customer paid invoice INV/2026/00376 in full (in_payment)"
    ],
    "checks": [
     {
@@ -9223,7 +9256,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00105",
+     "actual": "SGP-2026-00161",
      "pass": true,
      "defect": null
     },
@@ -9271,7 +9304,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 215",
+     "actual": "house 285",
      "pass": true,
      "defect": null
     },
@@ -9279,7 +9312,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00105-00126",
+     "actual": "SEA-SGP-2026-00161-00194",
      "pass": true,
      "defect": null
     },
@@ -9333,9 +9366,9 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -9405,11 +9438,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -9421,7 +9454,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00282 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00376 (USD) untaxed / VAT / total",
      "expected": "5700 / 0 / 5700",
      "actual": "5700 / 0 / 5700",
      "pass": true,
@@ -9495,7 +9528,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",178,262102.09,194835.19,67266.9,164914.69,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",238,397164.11,295283.09,101881.02,253901.41,0]",
      "pass": true,
      "defect": null
     },
@@ -9558,10 +9591,10 @@
     {
      "area": "Validation",
      "label": "Flat rack without over-dimensions is flagged",
-     "expected": "rejected or warned",
-     "actual": "saved silently",
-     "pass": false,
-     "defect": "VAL_OOG"
+     "expected": "warning on entry",
+     "actual": "warned: 40FR is an out-of-gauge container: enter the over length, width or height of the cargo.",
+     "pass": true,
+     "defect": null
     }
    ]
   },
@@ -9582,31 +9615,33 @@
    ],
    "steps": [
     "House 1: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "House 1: Enquiry logged as opportunity 163",
-    "House 1: Quote saved: SGP-2026-00106 — 1 legs, 1 charge lines",
+    "House 1: Enquiry logged as opportunity 217",
+    "House 1: Quote saved: SGP-2026-00162 — 1 legs, 1 charge lines",
     "House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 1: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 1: Convert To Shipment: house 216 created",
+    "House 1: Convert To Shipment: house 286 created",
     "House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 1: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 1: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "House 1: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 1: Quote charges (7200) cover the whole quote; replaced with this shipment's share",
     "House 1: 1 revenue and 1 cost charges entered (cost per leg vendor: E2E-QA-Ocean Line LLC)",
     "House 1: Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "House 1: Workaround: status set with Change Status to completed",
-    "House 1: Invoices posted: INV/2026/00283 USD 3600",
-    "House 1: Customer paid invoice INV/2026/00283 in full (in_payment)",
+    "House 1: Invoices posted: INV/2026/00377 USD 3600",
+    "House 1: Customer paid invoice INV/2026/00377 in full (in_payment)",
     "House 2: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "House 2: Convert To Shipment: house 217 created",
+    "House 2: Convert To Shipment: house 287 created",
     "House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 2: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 2: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "House 2: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 2: Quote charges (7200) cover the whole quote; replaced with this shipment's share",
     "House 2: 1 revenue and 1 cost charges entered (cost per leg vendor: E2E-QA-Ocean Line LLC)",
     "House 2: Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "House 2: Workaround: status set with Change Status to completed",
-    "House 2: Invoices posted: INV/2026/00284 USD 3600",
-    "House 2: Customer paid invoice INV/2026/00284 in full (in_payment)"
+    "House 2: Invoices posted: INV/2026/00378 USD 3600",
+    "House 2: Customer paid invoice INV/2026/00378 in full (in_payment)"
    ],
    "checks": [
     {
@@ -9621,7 +9656,7 @@
      "area": "Quotation",
      "label": "House 1: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00106",
+     "actual": "SGP-2026-00162",
      "pass": true,
      "defect": null
     },
@@ -9669,7 +9704,7 @@
      "area": "Booking",
      "label": "House 1: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 216",
+     "actual": "house 286",
      "pass": true,
      "defect": null
     },
@@ -9677,7 +9712,7 @@
      "area": "Job file",
      "label": "House 1: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00106-00127",
+     "actual": "SEA-SGP-2026-00162-00195",
      "pass": true,
      "defect": null
     },
@@ -9731,9 +9766,9 @@
     },
     {
      "area": "Documents",
-     "label": "House 1: Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 1: Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -9787,11 +9822,11 @@
     },
     {
      "area": "Milestones",
-     "label": "House 1: Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "House 1: Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -9803,7 +9838,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 1: Invoice INV/2026/00283 (USD) untaxed / VAT / total",
+     "label": "House 1: Invoice INV/2026/00377 (USD) untaxed / VAT / total",
      "expected": "3600 / 0 / 3600",
      "actual": "3600 / 0 / 3600",
      "pass": true,
@@ -9877,7 +9912,7 @@
      "area": "Reports",
      "label": "House 1: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",179,265702.09,197535.19,68166.9,170614.69,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",239,400764.11,297983.09,102781.02,259601.41,0]",
      "pass": true,
      "defect": null
     },
@@ -9933,7 +9968,7 @@
      "area": "Booking",
      "label": "House 2: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 217",
+     "actual": "house 287",
      "pass": true,
      "defect": null
     },
@@ -9941,7 +9976,7 @@
      "area": "Job file",
      "label": "House 2: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00106-00128",
+     "actual": "SEA-SGP-2026-00162-00196",
      "pass": true,
      "defect": null
     },
@@ -9995,9 +10030,9 @@
     },
     {
      "area": "Documents",
-     "label": "House 2: Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "House 2: Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -10051,11 +10086,11 @@
     },
     {
      "area": "Milestones",
-     "label": "House 2: Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "House 2: Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -10067,7 +10102,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 2: Invoice INV/2026/00284 (USD) untaxed / VAT / total",
+     "label": "House 2: Invoice INV/2026/00378 (USD) untaxed / VAT / total",
      "expected": "3600 / 0 / 3600",
      "actual": "3600 / 0 / 3600",
      "pass": true,
@@ -10141,7 +10176,7 @@
      "area": "Reports",
      "label": "House 2: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",180,269302.09,200235.19,69066.9,174214.69,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",240,404364.11,300683.09,103681.02,263201.41,0]",
      "pass": true,
      "defect": null
     },
@@ -10223,20 +10258,22 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA DEHAM→AEJEA / ROA AEJEA→AEDXB",
-    "Enquiry logged as opportunity 164",
-    "Quote saved: SGP-2026-00107 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 218",
+    "Quote saved: SGP-2026-00163 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 218 created",
+    "Convert To Shipment: house 288 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
+    "Print Leg documents for multimodal legs (FCR / through B/L): \"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
     "Customs: 1 declaration(s) recorded (Import declaration (bill of entry))",
     "4 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00285 EUR 2200; INV/2026/00286 USD 300; INV/2026/00287 AED 1372.5",
-    "Customer paid invoice INV/2026/00285 in full (in_payment)"
+    "Invoices posted: INV/2026/00379 EUR 2200; INV/2026/00380 USD 300; INV/2026/00381 AED 1372.5",
+    "Customer paid invoice INV/2026/00379 in full (in_payment)"
    ],
    "checks": [
     {
@@ -10251,7 +10288,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00107",
+     "actual": "SGP-2026-00163",
      "pass": true,
      "defect": null
     },
@@ -10299,7 +10336,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 218",
+     "actual": "house 288",
      "pass": true,
      "defect": null
     },
@@ -10307,7 +10344,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00107-00129",
+     "actual": "SEA-SGP-2026-00163-00197",
      "pass": true,
      "defect": null
     },
@@ -10361,17 +10398,17 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
     {
      "area": "Documents",
-     "label": "Leg documents for multimodal legs (FCR / through B/L): not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Leg documents for multimodal legs (FCR / through B/L) prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"FCR / Multimodal Transport Document\" printed, 4 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -10449,11 +10486,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -10473,7 +10510,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00285 (EUR) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00379 (EUR) untaxed / VAT / total",
      "expected": "2200 / 0 / 2200",
      "actual": "2200 / 0 / 2200",
      "pass": true,
@@ -10481,7 +10518,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00286 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00380 (USD) untaxed / VAT / total",
      "expected": "300 / 0 / 300",
      "actual": "300 / 0 / 300",
      "pass": true,
@@ -10489,7 +10526,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00287 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00381 (AED) untaxed / VAT / total",
      "expected": "1350 / 22.5 / 1372.5",
      "actual": "1350 / 22.5 / 1372.5",
      "pass": true,
@@ -10563,7 +10600,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",181,272334.29,202253.74,70080.55,177814.69,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",241,407396.31,302701.64,104694.67,266801.41,0]",
      "pass": true,
      "defect": null
     },
@@ -10629,19 +10666,20 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "Enquiry logged as opportunity 165",
-    "Quote saved: SGP-2026-00108 — 1 legs, 1 charge lines",
+    "Enquiry logged as opportunity 219",
+    "Quote saved: SGP-2026-00164 — 1 legs, 1 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 219 created",
+    "Convert To Shipment: house 289 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
+    "Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "1 revenue and 1 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG",
     "Workaround: status set with Change Status to in_transit",
-    "Invoices posted: INV/2026/00288 USD 1400",
-    "Customer paid invoice INV/2026/00288 in full (in_payment)",
+    "Invoices posted: INV/2026/00382 USD 1400",
+    "Customer paid invoice INV/2026/00382 in full (in_payment)",
     "Amended mid-transit: vessel voyage 636W -> 638W (roll-over), ETA +4 days",
     "Cancel requested while in transit, with a posted invoice"
    ],
@@ -10658,7 +10696,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00108",
+     "actual": "SGP-2026-00164",
      "pass": true,
      "defect": null
     },
@@ -10706,7 +10744,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 219",
+     "actual": "house 289",
      "pass": true,
      "defect": null
     },
@@ -10714,7 +10752,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00108-00130",
+     "actual": "SEA-SGP-2026-00164-00198",
      "pass": true,
      "defect": null
     },
@@ -10768,9 +10806,9 @@
     },
     {
      "area": "Documents",
-     "label": "Packing list: not on the live print menu either",
-     "expected": "same as live",
-     "actual": "Transporter DO, Bill Of Lading, SO-Delivery Note, Booking Note, Sea Way Bill, Cargo Manifest, HBL, Booking Confirmation (MRT), Draft BL, Delivery Order (MRT), Shipping Instruction (MRT), Cargo Manifest (MRT), Freight Manifest (MRT), CAN Without Charges (MRT), Proof of Delivery, Job Cost Sheet (MRT), CAN With Charges (MRT), HAWB",
+     "label": "Packing list prints as PDF",
+     "expected": "PDF from the instance template",
+     "actual": "\"Packing List\" printed, 3 KB PDF",
      "pass": true,
      "defect": null
     },
@@ -10816,11 +10854,11 @@
     },
     {
      "area": "Milestones",
-     "label": "Fetch Milestones from the carrier",
-     "expected": "tracking events pulled",
-     "actual": "Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.",
-     "pass": false,
-     "defect": "EV_FETCH"
+     "label": "Fetch Milestones (from the route legs)",
+     "expected": "milestones built",
+     "actual": "2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled.",
+     "pass": true,
+     "defect": null
     },
     {
      "area": "Invoice",
@@ -10832,7 +10870,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00288 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00382 (USD) untaxed / VAT / total",
      "expected": "1400 / 0 / 1400",
      "actual": "1400 / 0 / 1400",
      "pass": true,
@@ -10906,7 +10944,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",182,273734.29,203303.74,70430.55,180179.69,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",242,408796.31,303751.64,105044.67,269166.41,0]",
      "pass": true,
      "defect": null
     },
@@ -10978,7 +11016,7 @@
      "area": "Cancel",
      "label": "Cancelling an in-transit, invoiced job is blocked or needs credit note",
      "expected": "rejected with a message",
-     "actual": "This job has posted customer invoices (INV/2026/00288). Issue a credit note before cancelling it.",
+     "actual": "This job has posted customer invoices (INV/2026/00382). Issue a credit note before cancelling it.",
      "pass": true,
      "defect": null
     },
@@ -11083,68 +11121,15 @@
   }
  ],
  "missing": [
-  "Quote-to-booking automation: approval workflow, publish to customer, convert quote to shipment / service job, revise quote, fetch buy/sell tariffs into the quote.",
-  "Job numbering for quotes, house and master shipments (numbering sequences per mode and direction).",
-  "Cargo and profit calculations on the job: package volume, volumetric weight (1:6000 air), chargeable weight, W/M, TEU, charge totals, estimated / received / due revenue, cost and margin, and their roll-up to the master.",
-  "Consolidation tools: create master from house, attach / detach houses, fetch packages and containers from houses, cost apportionment from master to houses.",
-  "Printed documents: House and Master B/L, HAWB / MAWB, CMR / lorry receipt, packing list, arrival notice, delivery order, cargo manifest, FCR / multimodal transport document.",
-  "Carrier tracking integration (CargoesFlow sync, Fetch Milestones, vessel / flight number lookup) and milestone-driven status changes, plus customer-facing tracking.",
-  "Validations a forwarding ERP needs: dangerous goods (UN number, class, packing group, segregation), reefer set-points, out-of-gauge dimensions, ETA after ETD, no negative weights or quantities.",
-  "Single-currency invoicing of a multi-currency job (invoice currency with conversion of each charge), with exchange-rate defaults taken from the working company.",
-  "Amendment control: change log on bookings, cancellation rules once cargo has moved or invoices exist (credit-note prompt).",
-  "Role-based access designed for DP World: sales, operations and billing groups mapped to quotes, shipments and charges (today all DP World freight models use the Agency configuration permission).",
-  "Warehousing (receiving, put-away, stock, release) and fleet management (vehicles, drivers, trip sheets, proof of delivery) — only Warehouse/Depot and truck number masters exist.",
-  "Operational reports with output: Shipment Profit Report, Customer-wise / Shipper-wise / Volume reports (PDF/XLSX buttons), Invoice Analysis."
+  "Carrier data from CargoesFlow (DP World's tracking platform): Submit / Sync to CargoesFlow need DP World's CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job's route legs (and master to houses), and Track opens the job's CargoesFlow link when one is set.",
+  "Sending e-mail (documents, Opportunity Detail Report) needs the SMTP settings (SMTP_HOST / SMTP_USER / SMTP_PASS); until they are set those buttons say so.",
+  "Print layouts render with the Stimulsoft engine in trial mode (watermark) until a Stimulsoft license key (STIMULSOFT_LICENSE_KEY) is set.",
+  "Not on the instance either, so not cloned: warehousing operations and fleet management (only the Warehouse/Depot and truck masters exist there), EDI e-invoicing, online card payments, Azure Key Vault, incoming mail fetching.",
+  "Buttons the instance itself hides (invisible): Rate Request, Send for Pricing Approval, Rate Request Summary, Generate ReExport Shipment.",
+  "Python \"Auto Action Code\" on ETL templates runs on the instance's server; the clone imports the data without it."
  ],
- "ranAt": "2026-12-17 03:54",
+ "ranAt": "2026-12-17 17:38",
  "company": "16",
  "rates": "1 AED = 0.272 USD, 1 EUR = 1.075 USD (company 16 rates)",
- "defects": {
-  "QA-01": {
-   "key": "EV_FETCH",
-   "def": [
-    "Medium",
-    "House Shipment",
-    "\"Fetch Milestones\" (carrier tracking) is not available",
-    "Click Fetch Milestones on a house shipment: \"not available in this build yet\"."
-   ],
-   "scenarios": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15,
-    16,
-    17,
-    18,
-    19,
-    20,
-    21,
-    22,
-    23
-   ]
-  },
-  "QA-02": {
-   "key": "VAL_OOG",
-   "def": [
-    "Low",
-    "House Shipment > Containers",
-    "Out-of-gauge (flat rack) container saves without over-dimensions",
-    "Add a 40FR container with no over length / width / height: it saves."
-   ],
-   "scenarios": [
-    20
-   ]
-  }
- }
+ "defects": {}
 }

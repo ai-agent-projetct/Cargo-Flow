@@ -162,6 +162,8 @@ hook('beforeCreate', async (m, v) => {
   if (PKG[m]) await checkPackage(m, v);
   if (ROUTES[m]) checkLeg(v);
   if (m === QL) checkQuoteLine(v);
+  // The list's "Status" column (quote_rate_request_state) follows the quote's state.
+  if (m === QM && !v.quote_rate_request_state) v.quote_rate_request_state = v.state || 'draft';
   return v;
 });
 
@@ -175,6 +177,7 @@ hook('beforeWrite', async (m, ids, v) => {
     if (m === HM && v.state === 'cancelled') await checkCancel(id);
     if (m === MM && 'mawb_stock_line_id' in v) await linkMawb(id, v.mawb_stock_line_id);
   }
+  if (m === QM && v.state && !('quote_rate_request_state' in v)) v.quote_rate_request_state = v.state;
   return v;
 });
 
@@ -354,10 +357,52 @@ const quoteTotals = async (r) => {
   const cost = r2(sum(lines, 'total_cost_amount'));
   return { rev, cost, profit: r2(rev - cost), pct: cost ? ((rev - cost) / cost) * 100 : 0 };
 };
+registerCompute(QM, 'quote_rate_request_state', (r) => r.quote_rate_request_state || r.state || false);
 registerCompute(QM, 'estimated_total_revenue', async (r) => (await quoteTotals(r)).rev);
 registerCompute(QM, 'estimated_total_cost', async (r) => (await quoteTotals(r)).cost);
 registerCompute(QM, 'estimated_profit', async (r) => (await quoteTotals(r)).profit);
 registerCompute(QM, 'estimated_margin_percent', async (r) => (await quoteTotals(r)).pct);
+
+// A job without charges reads "$0 (0)" on the instance, not blank.
+for (const jm of [HM, MM]) {
+  for (const k of ['revenue_charge_state_info', 'cost_charge_state_info']) registerCompute(jm, k, async (r) => r[k] || `${await symbolOf(r.company_id)}0 (0)`);
+}
+
+// Master smart buttons: the charges of its houses (not stored on the instance).
+const houseCharges = async (r, side) => {
+  const hs = await rows(HM, { parent_id: String(r.id) });
+  let cnt = 0;
+  let amt = 0;
+  for (const h of hs) {
+    const ch = await rows(`house.shipment.charge.${side}`, { house_shipment_id: String(h.id) });
+    cnt += ch.length;
+    amt += sum(ch, 'total_amount');
+  }
+  return { cnt, info: `${await symbolOf(r.company_id)}${human(r2(amt))} (${cnt})` };
+};
+registerCompute(MM, 'house_shipment_revenue_charges_count', async (r) => (await houseCharges(r, 'revenue')).cnt);
+registerCompute(MM, 'house_shipment_cost_charges_count', async (r) => (await houseCharges(r, 'cost')).cnt);
+registerCompute(MM, 'house_shipment_revenue_charge_state_info', async (r) => (await houseCharges(r, 'revenue')).info);
+registerCompute(MM, 'house_shipment_cost_charge_state_info', async (r) => (await houseCharges(r, 'cost')).info);
+
+// Each new quote / house / master / service job gets one document line per
+// active document type of its model, as on the instance.
+const DOC_LINES = {
+  [HM]: ['833', 'freight.house.shipment.document'], [MM]: ['851', 'freight.master.shipment.document'],
+  [QM]: ['920', 'freight.quote.document'], 'freight.service.job': ['1917', 'freight.service.job.document'],
+};
+const addDocLines = async (m, id) => {
+  const [modelId, dm] = DOC_LINES[m];
+  const parent = (R.fieldsOf(m).document_ids || {}).relation_field;
+  if (!own(dm) || !own('freight.document.type') || !parent) return;
+  if ((await rows(dm, { [parent]: String(id) })).length) return;
+  const types = await M('freight.document.type').findAll({ where: { model_id: modelId, active: true }, order: [['sequence', 'ASC'], ['id', 'ASC']], raw: true });
+  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  for (const t of types) await orm().create(dm, { name: t.name, document_type_id: t.id, document_mode: t.document_mode, datetime: now, [parent]: id });
+};
+hook('afterWrite', async (m, ids, vals, ctx, created) => {
+  if (created && DOC_LINES[m]) for (const id of ids) await addDocLines(m, id);
+});
 
 // Received / paid follow payments, so they are read live.
 for (const k of ['received_revenue', 'paid_cost', 'received_margin', 'received_margin_percentage', 'due_revenue', 'due_cost']) {
@@ -466,15 +511,18 @@ hook('onchange', async (m, values, field) => {
   const out = {};
   if (CHARGES[m]) {
     let conv = n(values.amount_conversion_rate);
-    if (field === 'amount_currency_id' || !conv) conv = (await rateOf(values.amount_currency_id, await companyOf(m, values))) || 1;
-    if (field === 'amount_currency_id' || !n(values.amount_conversion_rate)) out.amount_conversion_rate = conv;
+    // Without the job's company the rate is unknown: leave it to the save.
+    const co = await companyOf(m, values);
+    if (co && (field === 'amount_currency_id' || !conv)) conv = (await rateOf(values.amount_currency_id, co)) || 1;
+    if (co && (field === 'amount_currency_id' || !n(values.amount_conversion_rate))) out.amount_conversion_rate = conv;
+    conv = conv || 1;
     const tc = r2(n(values.quantity) * n(values.amount_rate));
     Object.assign(out, { total_currency_amount: tc, total_amount: r2(tc * conv) });
   }
   if (m === QL) {
-    const co = S((await row(QM, values.quotation_id) || {}).company_id);
-    if (field === 'sell_currency_id' && S(values.sell_currency_id)) out.sell_conversion_rate = (await rateOf(values.sell_currency_id, co)) || 1;
-    if (field === 'cost_currency_id' && S(values.cost_currency_id)) out.cost_conversion_rate = (await rateOf(values.cost_currency_id, co)) || 1;
+    const co = S((await row(QM, values.quotation_id) || {}).company_id) || S(values.company_id);
+    if (co && field === 'sell_currency_id' && S(values.sell_currency_id)) out.sell_conversion_rate = (await rateOf(values.sell_currency_id, co)) || 1;
+    if (co && field === 'cost_currency_id' && S(values.cost_currency_id)) out.cost_conversion_rate = (await rateOf(values.cost_currency_id, co)) || 1;
     const q = n(values.quantity);
     const sell = r2(q * n(values.sell_amount_rate) * (n(out.sell_conversion_rate ?? values.sell_conversion_rate) || 1));
     const cost = r2(q * n(values.cost_amount_rate) * (n(out.cost_conversion_rate ?? values.cost_conversion_rate) || 1));
@@ -488,10 +536,37 @@ hook('onchange', async (m, values, field) => {
   if ([HM, MM, QM].includes(m) && ['cargo_type_id', 'transport_mode_id', 'shipment_type_id'].includes(field)) {
     for (const [k, x] of Object.entries(await shapeOf({ cargo_type_id: S(values.cargo_type_id), transport_mode_id: S(values.transport_mode_id), shipment_type_id: S(values.shipment_type_id) }))) if (F(m)[k]) out[k] = x;
   }
+  // Invoice currency on a revenue charge: the charge converted into it
+  // through the company rates (charge -> company -> invoice currency).
+  if (CHARGES[m] && F(m).invoice_currency_id && S(values.invoice_currency_id) && ['invoice_currency_id', 'amount_currency_id', 'quantity', 'amount_rate'].includes(field)) {
+    const co = await companyOf(m, values);
+    const from = (await rateOf(values.amount_currency_id, co)) || 1;
+    const to = (await rateOf(values.invoice_currency_id, co)) || 1;
+    out.invoice_conversion_rate = Math.round((from / to) * 1e6) / 1e6;
+    out.invoice_currency_amount = r2(n(values.quantity) * n(values.amount_rate) * out.invoice_conversion_rate);
+  }
+  // Out-of-gauge container without over-dimensions: warn, saving stays
+  // allowed as on the instance.
+  if (PKG[m] && values.package_mode === 'container' && S(values.container_type_id) && ['container_type_id', 'over_lenght', 'over_width', 'over_height'].includes(field)
+    && !n(values.over_lenght) && !n(values.over_width) && !n(values.over_height)) {
+    const t = await row('freight.container.type', values.container_type_id);
+    const cat = t && await row('freight.container.category', t.category_id);
+    if (cat && cat.is_oog_container) out.__warning = { title: 'Out-of-gauge container', message: `${t.code || t.name} is an out-of-gauge container: enter the over length, width or height of the cargo.` };
+  }
+  // Dangerous goods line: UN number (4 digits) and the packing group for the
+  // classes that have one (not explosives, gases or radioactive, 1 / 2 / 7).
+  if (PKG[m] && values.is_hazardous && ['is_hazardous', 'un_code', 'haz_class_id', 'package_group'].includes(field)) {
+    const un = String(values.un_code || '').replace(/^UN\s*/i, '').trim();
+    const cls = S(values.haz_class_id) ? await row('haz.sub.class.code', values.haz_class_id) : null;
+    const clsNo = cls ? String(cls.code || cls.name || '').match(/\d/) : null;
+    if (un && !/^\d{4}$/.test(un)) out.__warning = { title: 'Dangerous goods', message: `UN number "${values.un_code}" should be 4 digits (e.g. UN1203).` };
+    else if (clsNo && !['1', '2', '7'].includes(clsNo[0]) && !values.package_group) out.__warning = { title: 'Dangerous goods', message: `Class ${cls.code || cls.name}: choose the packing group (I, II or III).` };
+  }
   return out;
 });
 
 // ── Buttons ──────────────────────────────────────────────────────────────────
+let quoteHouseVals = null;
 const act = (model, resId, extra = {}) => ({ type: 'ir.actions.act_window', res_model: model, view_mode: 'form', views: [[false, 'form']], target: 'current', ...(resId ? { res_id: resId } : {}), ...extra });
 const SKIP = new Set(['id', 'name', 'state', 'display_name', 'create_uid', 'create_date', 'write_uid', 'write_date', '__last_update', 'access_token', 'booking_nomination_no', 'parent_id']);
 // Values of `from` for the fields `to` has with the same name and type.
@@ -550,10 +625,14 @@ if (own(QM)) {
     gross_weight_unit: 'gross_weight_unit', gross_weight_unit_uom_id: 'gross_weight_unit_uom_id', volume_unit: 'volume_unit', volume_unit_uom_id: 'volume_unit_uom_id',
     net_weight_unit: 'net_weight_unit', weight_volume_unit: 'weight_volume_unit', pack_unit: 'pack_unit',
   };
-  const convert = async (ids, kw, ctx) => {
+  const convert = async (ids, kw, ctx, extra = {}) => {
     const q = await row(QM, ids[0]);
     need(q, ['accept'], 'Convert To Shipment');
     if (q.shipment_count === 'single' && (await rows(HM, { shipment_quote_id: String(q.id) })).some((h) => h.state !== 'cancelled')) throw err(422, 'This quote is already converted to a shipment.');
+    const hid = await orm().create(HM, { ...await quoteHouseVals(q, ctx), ...extra }, ctx);
+    return act(HM, hid, { name: 'House Shipment' });
+  };
+  quoteHouseVals = async (q, ctx) => {
     const vals = { ...await orm().defaultGet(HM, null, ctx), ...sameFields(QM, HM, q) };
     for (const [a, b] of Object.entries(QUOTE_TO_HOUSE)) if (q[a] !== null && q[a] !== undefined && F(HM)[b]) vals[b] = F(HM)[b].type === 'many2one' ? Number(q[a]) : q[a];
     Object.assign(vals, { shipment_quote_id: q.id, state: 'created', shipment_date: orm().today() });
@@ -567,11 +646,12 @@ if (own(QM)) {
     const base = (l) => ({ product_id: S(l.product_id), charge_description: l.service_name, quantity: l.quantity, measurement_basis_id: S(l.measurement_basis_id), status: 'no' });
     vals.revenue_charge_ids = lines.filter((l) => n(l.sell_amount_rate)).map((l) => [0, 0, { ...base(l), amount_currency_id: S(l.sell_currency_id), amount_conversion_rate: l.sell_conversion_rate, amount_rate: l.sell_amount_rate, partner_id: S(l.debtor_partner_id) || S(q.client_id), tax_ids: [[6, 0, list(l.tax_ids)]] }]);
     vals.cost_charge_ids = lines.filter((l) => n(l.cost_amount_rate)).map((l) => [0, 0, { ...base(l), amount_currency_id: S(l.cost_currency_id), amount_conversion_rate: l.cost_conversion_rate, amount_rate: l.cost_amount_rate, partner_id: S(l.creditor_partner_id), tax_ids: [[6, 0, list(l.supplier_tax_ids)]] }]);
-    const hid = await orm().create(HM, vals, ctx);
-    return act(HM, hid, { name: 'House Shipment' });
+    return vals;
   };
-  button(QM, 'action_create_shipment', convert);
-  button(QM, 'action_quote_multi_carrier_shipment', convert);
+  button(QM, 'action_create_shipment', (ids, kw, ctx) => convert(ids, kw, ctx));
+  button(QM, 'action_quote_multi_carrier_shipment', (ids, kw, ctx) => convert(ids, kw, ctx));
+  // Convert To Direct Shipment: the same job, flagged direct (no master).
+  button(QM, 'action_create_direct_shipment', (ids, kw, ctx) => convert(ids, kw, ctx, { is_direct_shipment: true }));
 }
 
 if (own(HM) && own(MM)) {
@@ -684,17 +764,10 @@ if (own('master.shipment.charge.cost') && own('house.shipment.charge.cost')) {
           measurement_basis_id: S(c.measurement_basis_id), quantity: 1, amount_rate: part, amount_currency_id: S(c.amount_currency_id), amount_conversion_rate: c.amount_conversion_rate, status: 'no',
         }, ctx);
       }
+      // The instance marks the master cost Adjusted (read 2026-12-17).
+      if (!['partial', 'fully_billed'].includes(c.status)) await save('master.shipment.charge.cost', c.id, { status: 'adjusted' });
     }
     return true;
-  });
-}
-
-// ── Fetch Milestones (carrier tracking) ──────────────────────────────────────
-// The instance pulls events from DP World's tracking service; the clone has
-// no connection to it, so the button says so instead of failing silently.
-if (own(HM)) {
-  button(HM, 'action_update_milestones_for_shipment', async () => {
-    throw err(422, 'Carrier tracking is not connected on this server, so milestones cannot be fetched. Add them by hand under Milestones, or connect the tracking service.');
   });
 }
 
@@ -793,4 +866,7 @@ if (own(PR)) {
   });
 }
 
-module.exports = { houseRoll, masterRoll, quoteRoll, pdfTable };
+module.exports = {
+  houseRoll, masterRoll, quoteRoll, chargeRoll, pdfTable, download, row, rows, save, act, sameFields, rateOf, companyOf, err,
+  quoteHouseVals: (...a) => quoteHouseVals(...a), addDocLines, DOC_LINES, HM, MM, QM, QL, OPP, PKG, CHARGES, ROUTES,
+};

@@ -588,6 +588,25 @@ exports.duplicate = async (req, res, next) => {
     data.rejectionReason = null;
 
     const newQuotation = await Quotation.create(data);
+
+    // The copy keeps the quote's legs and charge lines (charges re-pointed
+    // to the copied legs), not just the header.
+    const { ChargeLine, QuoteLeg } = require('../models');
+    const legMap = {};
+    for (const leg of await QuoteLeg.findAll({ where: { quotationId: source.id } })) {
+      const l = leg.toJSON();
+      const oldId = l.id;
+      delete l.id; delete l.createdAt; delete l.updatedAt;
+      legMap[oldId] = (await QuoteLeg.create({ ...l, quotationId: newQuotation.id })).id;
+    }
+    const lines = await ChargeLine.findAll({ where: { parentType: 'quote', parentId: source.id, isActive: true }, order: [['sequence', 'ASC']] });
+    for (const line of lines) {
+      const c = line.toJSON();
+      delete c.id; delete c.createdAt; delete c.updatedAt; delete c.pairLineId;
+      await ChargeLine.create({ ...c, parentId: newQuotation.id, billedAmount: 0, billingStatus: 'no', invoiceId: null, multimodalLineId: c.multimodalLineId ? (legMap[c.multimodalLineId] || null) : null });
+    }
+    if (lines.length) await require('./chargeLineController').refreshParent('quote', newQuotation.id);
+
     const result = await Quotation.findByPk(newQuotation.id, { include: getIncludes() });
     return successResponse(res, result, 'Quotation duplicated', 201);
   } catch (error) {

@@ -30,6 +30,19 @@ const n = (v) => Math.round(Number(v || 0) * 100) / 100;
     const cl = (await call('GET', `/charge-lines?parentType=quote&parentId=${q.id}&limit=all`)).j.data.lines;
     if (cl.length) { quote = { ...q, lineCount: cl.length }; break; }
   }
+  if (!quote) {
+    // Earlier runs converted the open quotes: duplicate a single-mode quote
+    // that has charge lines (Duplicate keeps the lines).
+    for (const q of list.filter((x) => !x.isMultimodal)) {
+      const cl = (await call('GET', `/charge-lines?parentType=quote&parentId=${q.id}&limit=all`)).j.data.lines;
+      if (!cl.length) continue;
+      const d = (await call('POST', `/quotations/${q.id}/duplicate`, {})).j;
+      const dl = d && d.data ? (await call('GET', `/charge-lines?parentType=quote&parentId=${d.data.id}&limit=all`)).j.data.lines : [];
+      ok('Duplicate keeps the quote charge lines', dl.length === cl.length, `${dl.length} of ${cl.length}`);
+      if (dl.length) quote = { ...d.data, lineCount: dl.length };
+      break;
+    }
+  }
   ok('found an open single-mode quote with charge lines', !!quote, quote ? `${quote.quoteNumber} (${quote.lineCount} lines)` : '');
   if (!quote) return;
 

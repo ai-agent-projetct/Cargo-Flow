@@ -282,11 +282,15 @@ const layoutFor = async (t, resId) => {
   throw Object.assign(new Error(`${t.name} has no layout for this record: none of its freight products (mode / cargo type / company) match it`), { statusCode: 422 });
 };
 
-const templatesFor = (model) => print().templates
-  .filter((t) => t.model_name === model)
-  .map((t) => ({ id: t.id, name: t.name, output_type: t.output_type }));
+// The instance's layouts, then the documents it has none for (docgen.js).
+const templatesFor = (model) => [
+  ...print().templates.filter((t) => t.model_name === model).map((t) => ({ id: t.id, name: t.name, output_type: t.output_type })),
+  ...require('./docgen').extraFor(model).map((d) => ({ id: d.id, name: d.name, output_type: 'pdf' })),
+];
 
 const render = async (templateId, resId, ctx) => {
+  const extra = require('./docgen').byId(templateId);
+  if (extra) { const d = await require('./docgen').render(templateId, resId); return { id: extra.id, name: d.name, output_type: 'pdf', product: null, fromSpec: false, mrt: null, data: d.data }; }
   const t = print().templates.find((x) => x.id === Number(templateId));
   if (!t) throw Object.assign(new Error('Print template not found'), { statusCode: 404 });
   if (!R.isOwn(t.model_name)) throw Object.assign(new Error(`${t.name} prints from ${t.model_name}, which the clone does not hold`), { statusCode: 400 });
@@ -340,6 +344,7 @@ const ensureSources = (mrt, data) => {
 
 /** A filled template as PDF bytes. */
 const renderPdf = async (templateId, resId, ctx) => {
+  if (require('./docgen').byId(templateId)) return require('./docgen').render(templateId, resId);
   const doc = await render(templateId, resId, ctx);
   const S = sti();
   const report = new S.Report.StiReport();
@@ -359,6 +364,6 @@ const renderPdf = async (templateId, resId, ctx) => {
   return { name: doc.name, pdf: Buffer.from(bytes), errors: doc.data.__print_errors__ || null };
 };
 
-const modelOf = (templateId) => (print().templates.find((x) => x.id === Number(templateId)) || {}).model_name || null;
+const modelOf = (templateId) => (require('./docgen').byId(templateId) || {}).model || (print().templates.find((x) => x.id === Number(templateId)) || {}).model_name || null;
 
 module.exports = { templatesFor, render, renderPdf, buildSpec, snapshot, modelOf };

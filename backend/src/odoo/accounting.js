@@ -842,10 +842,15 @@ const chargesToMoves = async (cm, ids, moveType, ctx) => {
   for (const c of rows) {
     const partner = await docPartner(cm, c);
     if (!partner) throw err(422, `Set the ${moveType === 'out_invoice' ? 'customer' : 'vendor'} on charge "${c.charge_description || c.name}".`);
-    const cur = c.amount_currency_id || c.currency_id;
+    // A charge given an Invoice Currency is billed in it, converted at the
+    // charge's invoice rate; the others in their own currency.
+    const inv = c.invoice_currency_id && String(c.invoice_currency_id) !== String(c.amount_currency_id || c.currency_id) && num(c.invoice_conversion_rate) > 0;
+    const cur = inv ? c.invoice_currency_id : (c.amount_currency_id || c.currency_id);
     const key = `${partner}|${cur}`;
     if (!groups.has(key)) groups.set(key, { partner, cur, lines: [] });
-    groups.get(key).lines.push(chargeLine(cm, c));
+    const line = chargeLine(cm, c);
+    if (inv) Object.assign(line, { price_unit: Math.round(num(c.amount_rate) * num(c.invoice_conversion_rate) * 1e4) / 1e4, currency_exchange_rate: Math.round((num(c.amount_conversion_rate) / num(c.invoice_conversion_rate)) * 1e6) / 1e6 || 0 });
+    groups.get(key).lines.push(line);
   }
   const made = [];
   for (const g of groups.values()) {
@@ -1034,6 +1039,175 @@ if (R.isOwn('account.invoice.report') && R.isOwn('account.move.line')) {
       if (rows.length) await IR.bulkCreate(rows.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => cols[k]))), { transaction });
     });
   });
+}
+
+// ── Remaining accounting buttons ─────────────────────────────────────────────
+// Add Credit Note (posted vendor bill): the reversal wizard, as Reverse.
+button(MOVE, 'action_debit_reverse', async (ids) => ({
+  type: 'ir.actions.act_window', name: 'Add Credit Note', res_model: 'account.move.reversal', target: 'new', views: [[false, 'form']], context: { active_model: MOVE, active_ids: ids, active_id: ids[0] },
+}));
+// "The currency is not active: activate it" link on a draft invoice.
+button(MOVE, 'action_activate_currency', async (ids) => {
+  const cur = [...new Set((await M(MOVE).findAll({ where: { id: { [Op.in]: ids } }, raw: true })).map((m) => m.currency_id).filter(Boolean))];
+  if (cur.length) await M('res.currency').update({ active: true }, { where: { id: { [Op.in]: cur } } });
+  return true;
+});
+// Fetch Invoice: copy the chosen invoice's lines into this draft.
+button(MOVE, 'action_fetch_invoice', async (ids, kw, ctx) => {
+  const mv = await M(MOVE).findByPk(ids[0], { raw: true });
+  if (!mv || mv.state !== 'draft') throw err(422, 'Only a draft can fetch an invoice.');
+  if (!mv.invoice_id) throw err(422, 'Choose the invoice to fetch first.');
+  const src = productLines(await linesOf(mv.invoice_id));
+  if (!src.length) throw err(422, 'The chosen invoice has no lines.');
+  await orm().write(MOVE, [mv.id], { invoice_line_ids: src.map((l) => [0, 0, copyLine(l, false)]) }, ctx);
+  return true;
+});
+
+// Payments: what is still open on the payment's receivable/payable line.
+const openOf = async (pay) => { const cl = await counterpartLine(pay); return cl ? { cl, open: r2(Math.abs(num(cl.amount_residual_currency || cl.amount_residual))) } : { cl: null, open: 0 }; };
+registerCompute(PAY, 'amount_available_for_refund', async (r) => (r.state === 'posted' ? (await openOf(r)).open : 0));
+// Adjust to Invoice/Bill: settle the open amount against the partner's open
+// invoices (customer payment) or bills (vendor payment), oldest first.
+button(PAY, 'action_adjust_payment', async (ids) => {
+  let done = 0;
+  for (const id of ids) {
+    const pay = await M(PAY).findByPk(id, { raw: true });
+    const mv = await M(MOVE).findByPk(pay.move_id, { raw: true });
+    if (!mv || mv.state !== 'posted') throw err(422, 'Confirm the payment first.');
+    if (!(await openOf(pay)).open) throw err(422, 'Nothing is left to adjust on this payment.');
+    const types = pay.partner_type === 'supplier' ? ['in_invoice', 'in_refund'] : ['out_invoice', 'out_refund'];
+    const open = await M(MOVE).findAll({ where: { move_type: { [Op.in]: types }, state: 'posted', partner_id: mv.partner_id, payment_state: { [Op.in]: ['not_paid', 'partial'] } }, order: [['invoice_date_due', 'ASC'], ['invoice_date', 'ASC'], ['id', 'ASC']], raw: true });
+    if (!open.length) throw err(422, `This ${pay.partner_type === 'supplier' ? 'vendor' : 'customer'} has no open ${pay.partner_type === 'supplier' ? 'bill' : 'invoice'} to adjust against.`);
+    for (const inv of open) {
+      const { cl } = await openOf(pay);
+      if (!cl || zero(cl.amount_residual)) break;
+      const t = (await linesOf(inv.id)).find((l) => isTermLine(l) && !zero(l.amount_residual) && String(l.account_id) === String(cl.account_id));
+      if (!t || Math.sign(num(t.amount_residual)) === Math.sign(num(cl.amount_residual))) continue;
+      if (num(t.amount_residual) > 0) await reconcilePair(t, cl); else await reconcilePair(cl, t);
+      await syncCharges(inv.id);
+      done += 1;
+    }
+  }
+  return done ? { type: 'cf.notify', message: `Adjusted against ${done} document(s).` } : (() => { throw err(422, 'No open document matched the payment\'s account.'); })();
+});
+// Refund: pay the open amount back to the partner and settle it.
+button(PAY, 'action_refund_wizard', async (ids, kw, ctx) => {
+  const pay = await M(PAY).findByPk(ids[0], { raw: true });
+  const { open } = await openOf(pay);
+  if (!open) throw err(422, 'Nothing is available to refund on this payment.');
+  return { type: 'cf.input', title: 'Refund', method: 'cf_refund_payment', input: { kind: 'text', label: `Amount to refund (up to ${open.toFixed(2)})`, default: open.toFixed(2) } };
+});
+button(PAY, 'cf_refund_payment', async (ids, kw, ctx) => {
+  const pay = await M(PAY).findByPk(ids[0], { raw: true });
+  const mv = await M(MOVE).findByPk(pay.move_id, { raw: true });
+  const { open } = await openOf(pay);
+  const amt = r2(kw.value);
+  if (!(amt > 0) || amt > open + 0.005) throw err(422, `Enter an amount between 0 and ${open.toFixed(2)}.`);
+  const refId = await orm().create(PAY, {
+    payment_type: pay.payment_type === 'inbound' ? 'outbound' : 'inbound', partner_type: pay.partner_type, partner_id: mv.partner_id, amount: amt, currency_id: mv.currency_id, journal_id: mv.journal_id, date: today(), ref: `Refund of ${mv.name}`,
+  }, ctx);
+  const ref = await M(PAY).findByPk(refId, { raw: true });
+  await post([ref.move_id]);
+  const a = (await openOf(pay)).cl;
+  const b = await counterpartLine(await M(PAY).findByPk(refId, { raw: true }));
+  if (a && b) { if (num(a.amount_residual) > 0) await reconcilePair(a, b); else await reconcilePair(b, a); }
+  return { type: 'ir.actions.act_window', id: 'm:account.payment', name: 'Refund', res_model: PAY, res_id: refId, views: [[false, 'form']] };
+});
+
+// Bank statements: New -> Processing (post) -> Validated, and back.
+const STMT = 'account.bank.statement';
+if (M(STMT)) {
+  const setStmt = (from, to, msg) => async (ids) => {
+    for (const s of await M(STMT).findAll({ where: { id: { [Op.in]: ids } }, raw: true })) {
+      if (!from.includes(s.state)) throw err(422, msg);
+      if (to === 'posted' && M('account.bank.statement.line')) {
+        for (const l of await M('account.bank.statement.line').findAll({ where: { statement_id: String(s.id) }, raw: true })) if (l.move_id) await post([l.move_id]).catch(() => null);
+      }
+      await M(STMT).update({ state: to, ...(to === 'confirm' && M(STMT).rawAttributes.date_done ? { date_done: new Date() } : {}) }, { where: { id: s.id } });
+    }
+    return true;
+  };
+  button(STMT, 'button_post', setStmt(['open'], 'posted', 'Only a new statement can be posted.'));
+  button(STMT, 'button_validate_or_action', setStmt(['posted'], 'confirm', 'Post the statement first.'));
+  button(STMT, 'button_validate', setStmt(['posted'], 'confirm', 'Post the statement first.'));
+  button(STMT, 'button_reopen', setStmt(['posted'], 'open', 'Only a processing statement can be reset.'));
+  button(STMT, 'button_reprocess', setStmt(['confirm'], 'posted', 'Only a validated statement can be reset to processing.'));
+  button(STMT, 'button_journal_entries', async (ids) => {
+    const lines = M('account.bank.statement.line') ? await M('account.bank.statement.line').findAll({ where: { statement_id: { [Op.in]: ids.map(String) } }, raw: true }) : [];
+    const moves = lines.map((l) => l.move_id).filter(Boolean);
+    return { type: 'ir.actions.act_window', id: 'm:account.move.line', name: 'Journal Items', res_model: 'account.move.line', domain: [['move_id', 'in', moves.map(Number)]], views: [[false, 'list'], [false, 'form']] };
+  });
+}
+if (M('account.bank.statement.line')) {
+  button('account.bank.statement.line', 'button_undo_reconciliation', async (ids) => {
+    for (const l of await M('account.bank.statement.line').findAll({ where: { id: { [Op.in]: ids } }, raw: true })) {
+      if (l.move_id) await unreconcile((await linesOf(l.move_id)).map((x) => x.id));
+      if (M('account.bank.statement.line').rawAttributes.is_reconciled) await M('account.bank.statement.line').update({ is_reconciled: false }, { where: { id: l.id } });
+    }
+    return true;
+  });
+}
+
+// Assets: straight-line or declining board, then confirm.
+const ASSET = 'account.asset';
+if (M(ASSET)) {
+  const addMonths = (d, k) => { const x = new Date(`${String(d).slice(0, 10)}T00:00:00`); x.setMonth(x.getMonth() + k); return x.toLocaleDateString('en-CA'); };
+  const board = async (id, ctx) => {
+    const a = await M(ASSET).findByPk(id, { raw: true });
+    if (!a.journal_id || !a.account_depreciation_id || !a.account_depreciation_expense_id) throw err(422, 'Set the journal, the depreciation account and the expense account first.');
+    const n = num(a.recognition_interval);
+    if (n <= 0) throw err(422, 'The number of depreciations must be greater than 0.');
+    const step = a.interval_period === 'years' ? 12 : 1;
+    const base = r2(num(a.original_value) - num(a.non_depreciable_value));
+    if (base <= 0) throw err(422, 'Enter the original value.');
+    const old = await M(MOVE).findAll({ where: { depreciation_id: String(id), state: 'draft' }, raw: true }).catch(() => []);
+    if (old.length) await orm().unlink(MOVE, old.map((m) => m.id), ctx);
+    let left = base;
+    const start = a.first_recognition_date || a.prorata_date || a.acquisition_date || today();
+    for (let i = 0; i < n; i += 1) {
+      const amt = i === n - 1 ? left : r2(a.method === 'decline' ? Math.max(left * (num(a.declining_factor) || 0.3), base / n) : base / n);
+      left = r2(left - amt);
+      await orm().create(MOVE, {
+        move_type: 'entry', journal_id: a.journal_id, company_id: a.company_id, currency_id: a.currency_id, date: addMonths(start, i * step), ref: `${a.name} (${i + 1}/${n})`, depreciation_id: id,
+        line_ids: [[0, 0, { name: a.name, account_id: a.account_depreciation_expense_id, debit: amt, credit: 0 }], [0, 0, { name: a.name, account_id: a.account_depreciation_id, debit: 0, credit: amt }]],
+      }, ctx);
+      if (left <= 0) break;
+    }
+    return true;
+  };
+  button(ASSET, 'button_compute_depreciation_board', (ids, kw, ctx) => board(ids[0], ctx));
+  button(ASSET, 'button_confirm', async (ids, kw, ctx) => {
+    for (const id of ids) {
+      const a = await M(ASSET).findByPk(id, { raw: true });
+      if (!(await M(MOVE).count({ where: { depreciation_id: String(id) } }).catch(() => 0))) await board(id, ctx);
+      await M(ASSET).update({ state: 'running', book_value: num(a.original_value), residual_amount: r2(num(a.original_value) - num(a.non_depreciable_value)) }, { where: { id } });
+    }
+    return true;
+  });
+  button(ASSET, 'button_set_to_draft', async (ids) => { await M(ASSET).update({ state: 'draft' }, { where: { id: { [Op.in]: ids } } }); return true; });
+}
+
+// Lock date for journal entries: kept on the company, checked when posting.
+if (M('accounting.lock.dates')) {
+  button('accounting.lock.dates', 'action_save_lock_date', async (ids, kw, ctx) => {
+    const w = await M('accounting.lock.dates').findByPk(ids[0], { raw: true });
+    const co = (ctx && (ctx.allowed_company_ids || [])[0]) || (await M('res.company').findOne({ order: [['id', 'ASC']], raw: true }) || {}).id;
+    if (co && M('res.company').rawAttributes.period_lock_date) await M('res.company').update({ period_lock_date: w.journal_entry_lock_date || null }, { where: { id: co } });
+    return { type: 'cf.notify', message: w.journal_entry_lock_date ? `Journal entries are locked up to ${String(w.journal_entry_lock_date).slice(0, 10)}.` : 'The lock date was cleared.' };
+  });
+}
+hook('beforeWrite', async (m, ids, vals) => {
+  if (m !== MOVE || vals.state !== 'posted' || !M('res.company').rawAttributes.period_lock_date) return;
+  for (const mv of await M(MOVE).findAll({ where: { id: { [Op.in]: ids } }, raw: true })) {
+    const c = await company(mv.company_id);
+    const lock = c && (c.fiscalyear_lock_date || c.period_lock_date);
+    if (lock && String(mv.date).slice(0, 10) <= String(lock).slice(0, 10)) throw err(422, `You cannot add/modify entries prior to and inclusive of the lock date ${String(lock).slice(0, 10)}.`);
+  }
+});
+// Chart of accounts "Setup" on the onboarding list: open the account.
+button('account.account', 'action_read_account', async (ids) => ({ type: 'ir.actions.act_window', id: 'm:account.account', name: 'Account', res_model: 'account.account', res_id: ids[0], views: [[false, 'form']] }));
+if (M('account.reconcile.model')) {
+  button('account.reconcile.model', 'action_reconcile_stat', async (ids) => ({ type: 'ir.actions.act_window', id: 'm:account.move.line', name: 'Journal Items', res_model: 'account.move.line', domain: [['reconcile_model_id', 'in', ids]], views: [[false, 'list'], [false, 'form']] }));
 }
 
 module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany };

@@ -448,6 +448,8 @@ export const trackingAPI = {
   getByShipment: (shipmentId) => api.get(`/tracking/shipment/${shipmentId}`),
   addEvent: (shipmentId, data) => api.post(`/tracking/shipment/${shipmentId}`, data),
   getByTrackingNumber: (trackingNumber) => api.get(`/tracking/public/${trackingNumber}`),
+  // DP World clone jobs: booking, HBL or container number.
+  getDpw: (ref) => api.get(`/odoo-dpw/track/${encodeURIComponent(ref)}`),
 };
 
 // ─── Schedules ───────────────────────────────────────────────────────────────
