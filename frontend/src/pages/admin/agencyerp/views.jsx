@@ -285,6 +285,43 @@ export const withNames = async (fields, vals) => {
   return out;
 };
 
+/** Chatter: notes and the change log (who, when, field old -> new). */
+const Chatter = ({ model, id, stamp }) => {
+  const [msgs, setMsgs] = useState([]);
+  const [note, setNote] = useState('');
+  const [open, setOpen] = useState(false);
+  const load = useCallback(async () => {
+    try { setMsgs(await rpc('mail.message', 'search_read', [[['model', '=', model], ['res_id', '=', id]]], { limit: 200 })); } catch (e) { setMsgs([]); }
+  }, [model, id]);
+  useEffect(() => { load(); }, [load, stamp]);
+  const post = async () => {
+    try { await rpc(model, 'message_post', [[id]], { body: note }); setNote(''); setOpen(false); load(); } catch (e) { toast.error(errMsg(e)); }
+  };
+  return (
+    <div className="mt-4 bg-white border px-4 py-3">
+      <div className="flex items-center gap-2 mb-2">
+        <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={() => setOpen((x) => !x)}>Log note</button>
+      </div>
+      {open && (
+        <div className="mb-3">
+          <textarea className="w-full border rounded p-2 text-[13px]" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Log an internal note…" />
+          <button type="button" disabled={!note.trim()} className="mt-1 px-3 py-1 rounded bg-[#714B67] text-white text-[13px] disabled:opacity-50" onClick={post}>Log</button>
+        </div>
+      )}
+      {msgs.length === 0 && <div className="text-[12px] text-slate-400">No messages yet.</div>}
+      {msgs.map((m) => (
+        <div key={m.id} className="py-2 border-t first:border-t-0 text-[13px]">
+          <div className="text-[12px] text-slate-500"><span className="font-semibold text-slate-700">{m.author_name || 'System'}</span> · {m.date}</div>
+          {m.body && <div className="whitespace-pre-wrap">{m.body}</div>}
+          {(m.tracking_values || []).map((t, i) => (
+            <div key={i} className="text-[12px]"><span className="text-slate-500">{t.label}:</span> {t.old || '—'} <span className="text-slate-400">→</span> <span className="font-medium">{t.new || '—'}</span></div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 /** The full record view: control panel, header, sheet, chatter. */
 export const FormView = ({
   model, id, fv, actionContext = {}, onBack, onOpenAction, onCreated, title,
@@ -532,6 +569,7 @@ export const FormView = ({
             {record.create_date ? `Created ${record.create_date}` : ''}{record.write_date ? ` · Last updated ${record.write_date}` : ''}
           </div>
         )}
+        {id && /oe_chatter/.test(fv.arch || '') && <Chatter model={model} id={recordId(id)} stamp={record && record.write_date} />}
       </div>
       {lineDlg && <LineDialog model={lineDlg.model} values={lineDlg.values} readonly={mode !== 'edit'} onClose={() => setLineDlg(null)} onSave={saveRow} />}
       {ask && <AskDialog ask={ask} onCancel={() => setAsk(null)} onOk={answer} />}
@@ -554,7 +592,10 @@ const PrintMenu = ({ model, id }) => {
       const res = await api.get(`${apiBase()}/print/${t.id}`, { params: { res_id: id }, responseType: 'blob' });
       window.open(URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' })), '_blank');
     } catch (e) {
-      toast.error('Could not print this document');
+      // The reason (e.g. no layout for this mode / cargo type) comes back as a JSON blob.
+      let msg = null;
+      try { msg = JSON.parse(await e.response.data.text()).message; } catch (x) { /* not JSON */ }
+      toast.error(msg || 'Could not print this document');
     } finally { setBusy(null); setOpen(false); }
   };
   return (

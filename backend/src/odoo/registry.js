@@ -47,6 +47,12 @@ if (fs.existsSync(WIZARDS)) {
   }
   COMPANY = (w.company || [])[0] || null;
 }
+// New-record defaults of transactional models (quotes, shipments...), read
+// with default_get on the instance: state, company, user, Import Type...
+const DEFAULTS = path.join(__dirname, CONF.dir, `${CONF.prefix}-defaults.json`);
+if (MASTER_DATA && fs.existsSync(DEFAULTS)) {
+  for (const [m, d] of Object.entries(JSON.parse(fs.readFileSync(DEFAULTS, 'utf8')).defaults || {})) if (!MASTER_DATA.defaults[m]) MASTER_DATA.defaults[m] = d;
+}
 
 // Upstream models that are CargoFlo records.
 const EXTERNAL_ALL = {

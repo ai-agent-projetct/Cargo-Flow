@@ -1,12 +1,19 @@
-// Printed documents of the Agency clone: the instance's own Stimulsoft
-// templates (agency-print.json) filled with JSON built by its own print
-// specs (product.json.specification + properties).
+// Printed documents of the clones: the instance's own Stimulsoft templates
+// (<prefix>-print.json[.gz]) filled with the record's data.
 //
-// A spec property is either a field of the record (nested through another
-// spec for links) or a Python snippet; snippets run unchanged in
-// py/spec_runner.py against a snapshot of the record and its links.
+// Agency: JSON built by its own print specs (product.json.specification +
+// properties). A spec property is either a field of the record (nested
+// through another spec for links) or a Python snippet; snippets run unchanged
+// in py/spec_runner.py against a snapshot of the record and its links.
+//
+// DP World: the spec properties are not readable with the extracting
+// account, so the data follows the layout's own dictionary (its data
+// sources, columns and relations), each column filled from the same-named
+// field. Product-based templates pick the layout of the first freight
+// product whose match_domain the record satisfies, as upstream does.
 const path = require('path');
 const fs = require('fs');
+const zlib = require('zlib');
 const { spawn } = require('child_process');
 const R = require('./registry');
 
@@ -14,9 +21,16 @@ const orm = () => require('./orm');
 const PRINT_FILE = path.join(__dirname, R.CONF.dir, `${R.CONF.prefix}-print.json`);
 let PRINT = null;
 const print = () => {
-  if (!PRINT) PRINT = fs.existsSync(PRINT_FILE) ? JSON.parse(fs.readFileSync(PRINT_FILE, 'utf8')) : { templates: [], reports: [] };
+  if (!PRINT) {
+    if (fs.existsSync(PRINT_FILE)) PRINT = JSON.parse(fs.readFileSync(PRINT_FILE, 'utf8'));
+    else if (fs.existsSync(`${PRINT_FILE}.gz`)) PRINT = JSON.parse(zlib.gunzipSync(fs.readFileSync(`${PRINT_FILE}.gz`)).toString('utf8'));
+    else PRINT = { templates: [], reports: [] };
+    PRINT.products = PRINT.products || [];
+  }
   return PRINT;
 };
+// Layout text: plain (mrt) or base64 as extracted (mrt_file).
+const mrtOf = (x) => (x && (x.mrt || (x.mrt_file ? Buffer.from(x.mrt_file, 'base64').toString('utf8') : ''))) || '';
 const recs = (m) => (R.MASTER_DATA && R.MASTER_DATA.records && R.MASTER_DATA.records[m]) || [];
 const SPECS = () => recs('product.json.specification');
 const PROPS = () => recs('product.json.specification.property');
@@ -42,6 +56,10 @@ const refOf = async (model, id) => {
   return { ...data, _model: model, id: isNaN(Number(r.ref_id)) ? r.ref_id : Number(r.ref_id), name: data.name || r.name, display_name: r.name };
 };
 const companyOf = async () => {
+  if (R.isOwn('res.company')) {
+    const [cid] = await orm().search('res.company', [], { limit: 1, order: 'id asc' });
+    return cid ? snapshot('res.company', cid, 1) : null;
+  }
   const c = await R.OgRef.findOne({ where: { model: 'res.company' }, raw: true });
   if (!c) return null;
   const d = typeof c.data === 'string' ? JSON.parse(c.data) : (c.data || {});
@@ -53,7 +71,7 @@ const companyOf = async () => {
 const snapshot = async (model, id, depth = 2, seen = new Set()) => {
   if (!id) return null;
   if (model === 'res.partner') return partnerOf(id);
-  if (model === 'res.company') return companyOf();
+  if (model === 'res.company' && !R.isOwn(model)) return companyOf();
   if (!R.isOwn(model)) return R.isRef(model) ? refOf(model, id) : { _model: model, id, name: String(id), display_name: String(id) };
   const key = `${model}:${id}`;
   const [row] = await orm().read(model, [Number(id)]);
@@ -152,6 +170,118 @@ const buildSpec = async (specId, model, id, ctx, depth = 0, snapCache = new Map(
   return out;
 };
 
+// ── Layout dictionary -> JSON (no readable spec properties) ──────────────────
+// Sources are named by path (root, root_client_address_id, ...); a relation
+// names the parent column that holds the child. Each column takes the
+// same-named field of the record; links recurse into their own source.
+// Texts also name sources and columns the saved dictionary lacks
+// ({root_vessel_id.name}, {root.document_label}): upstream builds the
+// dictionary from the data, so those are added from the expressions, each
+// hung under its longest existing parent source.
+const sourceTree = (mrtText) => {
+  const D = JSON.parse(mrtText).Dictionary || {};
+  const tree = { root: { cols: [], kids: {} } };
+  for (const s of Object.values(D.DataSources || {})) {
+    tree[s.Name] = { cols: Object.values(s.Columns || {}).map((c) => c.Name).filter((c) => c !== 'relationId'), kids: {} };
+  }
+  for (const r of Object.values(D.Relations || {})) {
+    const p = tree[r.ParentSource];
+    const key = r.ParentColumns && r.ParentColumns[0];
+    if (p && key && tree[r.ChildSource]) p.kids[key] = r.ChildSource;
+  }
+  const used = new Map();
+  for (const [, src, col] of mrtText.matchAll(/\b(root(?:_\w+?)?)\.([A-Za-z_]\w*)/g)) {
+    if (!used.has(src)) used.set(src, new Set());
+    used.get(src).add(col);
+  }
+  for (const src of [...used.keys()].sort((a, b) => a.length - b.length)) {
+    if (!tree[src]) {
+      const parent = Object.keys(tree).filter((p) => src.startsWith(`${p}_`)).sort((a, b) => b.length - a.length)[0] || 'root';
+      tree[src] = { cols: [], kids: {} };
+      tree[parent].kids[src.slice(parent.length + 1)] = src;
+    }
+    for (const c of used.get(src)) if (!tree[src].cols.includes(c) && c !== 'relationId') tree[src].cols.push(c);
+  }
+  return tree;
+};
+const fieldsOrNone = (m) => { try { return R.fieldsOf(m) || {}; } catch (e) { return {}; } };
+const dmy = (v, time) => {
+  const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}${time && m[4] ? ` ${m[4]}` : ''}` : (v || '');
+};
+// Keys the upstream Python computes (company_address, consignee...) fall back
+// to the obvious field. ponytail: name heuristics, not the hidden snippets.
+const keyIn = (snap, key) => [key, `${key}_id`, key.replace(/_name$/, '_id'), key.replace(/_name$/, ''), key.replace(/_address$/, '_id'), key.replace(/_address$/, '_address_id'), /^company/.test(key) ? 'company_id' : null]
+  .find((k) => k && snap[k] !== undefined);
+const shown = (f, v) => {
+  if (v === null || v === undefined || v === false) return f && f.type === 'boolean' ? false : '';
+  if (Array.isArray(v)) return v.length === 2 && typeof v[1] === 'string' && !(f && /2many/.test(f.type)) ? v[1] : v.map((x) => (x && typeof x === 'object' ? (x.display_name || x.name || '') : x)).filter(Boolean).join(', ');
+  if (typeof v === 'object') return v.display_name || v.name || '';
+  if (f && f.type === 'selection') return ((f.selection || []).find(([k]) => k === v) || [v, v])[1];
+  if (f && (f.type === 'date' || f.type === 'datetime')) return dmy(v, f.type === 'datetime');
+  return v;
+};
+const fillNode = async (tree, name, model, id, fallback, depth, cache) => {
+  const node = tree[name];
+  if (!node || depth > 6) return {};
+  const key = `${model}:${id}`;
+  if (id && !cache.has(key)) cache.set(key, await snapshot(model, id, 0).catch(() => null));
+  const snap = (id && cache.get(key)) || fallback || {};
+  const fields = model ? fieldsOrNone(model) : {};
+  const out = {};
+  for (const col of node.cols) {
+    if (node.kids[col]) continue;
+    const k = keyIn(snap, col);
+    out[col] = shown(fields[k], k ? snap[k] : null);
+  }
+  for (const [col, child] of Object.entries(node.kids)) {
+    const k = keyIn(snap, col);
+    const v = k ? snap[k] : null;
+    const rel = (fields[k] && fields[k].relation) || null;
+    const one = (x) => {
+      if (x && typeof x === 'object' && !Array.isArray(x)) return fillNode(tree, child, x._model || rel, x.id, x, depth + 1, cache);
+      if (Array.isArray(x) && x.length === 2 && typeof x[1] === 'string') return fillNode(tree, child, rel, x[0], { name: x[1], display_name: x[1] }, depth + 1, cache);
+      return x ? fillNode(tree, child, rel, x, null, depth + 1, cache) : {};
+    };
+    // Empty links still carry every column (blank), so each source exists.
+    const blank = () => fillNode(tree, child, null, null, {}, depth + 1, cache);
+    if (fields[k] && /2many/.test(fields[k].type)) out[col] = v && v.length ? await Promise.all(v.slice(0, 300).map(one)) : [await blank()];
+    else out[col] = v ? await one(v) : await blank();
+  }
+  return out;
+};
+const fillFromLayout = async (mrtText, model, id, ctx) => {
+  const out = await fillNode(sourceTree(mrtText), 'root', model, Number(id), null, 0, new Map());
+  // Print stamps upstream's snippets add on every document.
+  const now = new Date().toISOString().replace('T', ' ');
+  const stamp = { printed_by: ctx.userName || '', printed_date: dmy(now), printed_datetime: dmy(now, true) };
+  for (const [k, v] of Object.entries(stamp)) if (k in out) out[k] = v;
+  return out;
+};
+
+// Product-based templates: the layout of the first freight product (by
+// sequence) whose match_domain the record satisfies; else the template's own.
+const pyDomain = (s) => {
+  try { return JSON.parse(String(s || '[]').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null').replace(/'/g, '"')); } catch (e) { return null; }
+};
+const layoutFor = async (t, resId) => {
+  if (t.freight_product_based_format) {
+    const variants = print().products.filter((p) => idOf(p.report_id) === t.id && (p.mrt || p.mrt_file))
+      .sort((a, b) => (a.sequence || 0) - (b.sequence || 0) || a.id - b.id);
+    for (const v of variants) {
+      const prod = recs('freight.product').find((x) => x.id === idOf(v.product_id));
+      const dom = prod && pyDomain(prod.match_domain);
+      if (!dom) continue;
+      try {
+        if ((await orm().search(t.model_name, [['id', '=', Number(resId)], ...dom], { limit: 1 })).length) return { mrt: mrtOf(v), product: prod.name };
+      } catch (e) { /* a domain the clone cannot evaluate: try the next product */ }
+    }
+  }
+  const own = mrtOf(t);
+  if (own) return { mrt: own, product: null };
+  throw Object.assign(new Error(`${t.name} has no layout for this record: none of its freight products (mode / cargo type / company) match it`), { statusCode: 422 });
+};
+
 const templatesFor = (model) => print().templates
   .filter((t) => t.model_name === model)
   .map((t) => ({ id: t.id, name: t.name, output_type: t.output_type }));
@@ -160,8 +290,12 @@ const render = async (templateId, resId, ctx) => {
   const t = print().templates.find((x) => x.id === Number(templateId));
   if (!t) throw Object.assign(new Error('Print template not found'), { statusCode: 404 });
   if (!R.isOwn(t.model_name)) throw Object.assign(new Error(`${t.name} prints from ${t.model_name}, which the clone does not hold`), { statusCode: 400 });
-  const data = await buildSpec(idOf(t.json_spec_id), t.model_name, resId, ctx);
-  return { id: t.id, name: t.name, output_type: t.output_type, mrt: Buffer.from(t.mrt_file || '', 'base64').toString('utf8'), data };
+  if (!resId || !(await orm().search(t.model_name, [['id', '=', Number(resId)]], { limit: 1 })).length) throw Object.assign(new Error(`${t.model_name} ${resId} not found`), { statusCode: 404 });
+  const specId = idOf(t.json_spec_id);
+  const hasProps = specId && PROPS().some((p) => idOf(p.specification_id) === specId);
+  const lay = await layoutFor(t, resId);
+  const data = hasProps ? await buildSpec(specId, t.model_name, resId, ctx) : await fillFromLayout(lay.mrt, t.model_name, resId, ctx || {});
+  return { id: t.id, name: t.name, output_type: t.output_type, product: lay.product, fromSpec: !!hasProps, mrt: lay.mrt, data };
 };
 
 // ── Render with the Stimulsoft engine (the same engine upstream uses) ────────
@@ -218,6 +352,8 @@ const renderPdf = async (templateId, resId, ctx) => {
   const { __print_errors__: _skip, ...data } = doc.data;
   ds.readJson(JSON.stringify(ensureSources(mrt, data)));
   report.regData(name, name, ds);
+  // Sources the texts use but the saved dictionary lacks come from the data.
+  if (!doc.fromSpec) report.dictionary.synchronize();
   await new Promise((resolve) => report.renderAsync(resolve));
   const bytes = await new Promise((resolve) => report.exportDocumentAsync((d) => resolve(d), S.Report.StiExportFormat.Pdf));
   return { name: doc.name, pdf: Buffer.from(bytes), errors: doc.data.__print_errors__ || null };

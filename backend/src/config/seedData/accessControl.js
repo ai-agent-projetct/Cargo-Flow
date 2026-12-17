@@ -91,6 +91,8 @@ const ACL = {
     ['Sales & CRM / Sales Administrator', '1000'],
     ['Sales & CRM / Salesman', '1000'],
     ['User types / Portal', '1000'],
+    ['Invoicing / Billing Administrator', '1000'],
+    ['Invoicing / Billing', '1000'],
     ['Administration / Settings', '1111'],
     ['Shipment / Administrator', '1111'],
     ['Shipment / Super Admin', '1111'],
@@ -105,6 +107,8 @@ const ACL = {
     ['Shipment / Administrator', '1111'],
     ['Shipment / User: All Documents', '1100'],
     ['Sales & CRM / Sales Manager', '1000'],
+    ['Invoicing / Billing Administrator', '1000'],
+    ['Invoicing / Billing', '1000'],
   ],
   quotation: [
     ['Sales & CRM / Sales Administrator', '1111'],

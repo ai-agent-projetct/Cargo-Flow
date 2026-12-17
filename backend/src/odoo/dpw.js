@@ -1,11 +1,10 @@
 // Workflow buttons of the DP World clone that need no upstream wizard:
-// Change Status, PDC cheque marks, MAWB stock lock, vendor invoice request
-// approval, and refreshing a charge's exchange rate.
+// Change Status, PDC cheque marks, MAWB stock lock and vendor invoice
+// request approval.
 // ponytail: Change Status picks the new state directly; the instance's own
 // status wizard (reason, remarks) replaces it once its wizards are extracted.
-const { Op } = require('sequelize');
 const R = require('./registry');
-const { button } = require('./methods');
+const { button, hook } = require('./methods');
 
 const orm = () => require('./orm');
 const M = (m) => R.MODELS[m];
@@ -52,26 +51,21 @@ if (own('vendor.invoice.request')) {
   });
 }
 
-// Charges: take today's rate of the charge currency into company currency.
-for (const m of ['house.shipment.charge.revenue', 'house.shipment.charge.cost', 'service.job.charge.revenue', 'service.job.charge.cost', 'master.shipment.charge.cost']) {
-  if (!own(m)) continue;
-  button(m, 'action_update_exchange_rate', async (ids) => {
-    const company = await M('res.company').findOne({ order: [['id', 'ASC']], raw: true });
-    for (const c of await M(m).findAll({ where: { id: { [Op.in]: ids } }, raw: true })) {
-      const cur = String(c.amount_currency_id || c.currency_id || '');
-      let conv = 1;
-      if (company && cur && cur !== String(company.currency_id)) {
-        const rate = M('res.currency.rate') && await M('res.currency.rate').findOne({ where: { currency_id: cur, name: { [Op.lte]: orm().today() } }, order: [['name', 'DESC']], raw: true });
-        if (!rate || !(Number(rate.rate) > 0)) {
-          const row = M('res.currency') ? await M('res.currency').findByPk(cur, { raw: true }) : null;
-          throw err(422, `No exchange rate for ${row ? row.name : 'the charge currency'}. Add one under Accounting > Configuration > Currencies.`);
-        }
-        conv = 1 / Number(rate.rate);
-      }
-      const qty = Number(c.quantity) || 0;
-      const total = qty * (Number(c.amount_rate) || 0);
-      await M(m).update({ amount_conversion_rate: conv, total_currency_amount: total, total_amount: Math.round(total * conv * 100) / 100 }, { where: { id: c.id } });
-    }
-    return true;
-  });
-}
+// Picking a location fills its country (origin_un_location_id ->
+// origin_country_id...): the port pickers' domains filter on it.
+hook('onchange', async (m, values) => {
+  const all = R.fieldsOf(m) || {};
+  const out = {};
+  for (const [k, f] of Object.entries(all)) {
+    if (f.type !== 'many2one' || f.relation !== 'freight.un.location' || !values[k]) continue;
+    const c = k.replace(/_(un_)?location_id$/, '_country_id');
+    if (c === k || !all[c] || all[c].relation !== 'res.country' || all[c].related) continue;
+    const loc = await M('freight.un.location').findByPk(Array.isArray(values[k]) ? values[k][0] : values[k], { attributes: ['country_id'], raw: true });
+    if (loc && loc.country_id) out[c] = Number(loc.country_id);
+  }
+  return out;
+});
+
+// Numbering, roll-ups, quote and consolidation flow, save checks, reports
+// (Update Exchange Rate on charges, company-scoped, lives there too).
+require('./dpw-ops');

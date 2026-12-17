@@ -77,7 +77,10 @@ const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit =
   if (m === 'res.partner.category') return (await partner().categorySearch(name)).slice(0, limit || undefined);
   if (R.isOwn(m)) {
     const f = R.fieldsOf(m);
-    const cols = ['name', 'code', 'short_name', 'display_name'].filter((c) => f[c] && f[c].store !== false);
+    // Only real columns: upstream marks display_name stored on some models
+    // (transport.mode, cargo.type...) but it is computed, not in the table.
+    const attrs = R.MODELS[m].rawAttributes;
+    const cols = ['name', 'code', 'short_name', 'display_name'].filter((c) => f[c] && f[c].store !== false && attrs[c]);
     let where = await whereFor(m, domain);
     if (name) where = { [Op.and]: [where, { [Op.or]: [...cols.map((c) => ({ [c]: like })), { x_display: like }] }] };
     const rows = await R.MODELS[m].findAll({ where, limit: limit || undefined, order: [['id', 'ASC']], raw: true });
@@ -101,7 +104,15 @@ const inverseIds = async (f, childIds) => {
   return [...new Set(rows.map((r) => r[f.relation_field]).filter(Boolean))];
 };
 
-const whereFor = async (m, domain) => toWhere(domain || [], {
+// Forms evaluate view domains with many2one values as [id, name]; Odoo's
+// client passes the bare id ([('transport_mode_id', '=', transport_mode_id)]).
+const m2oIds = (m, domain) => (domain || []).map((t) => {
+  if (!Array.isArray(t) || t.length !== 3 || !Array.isArray(t[2]) || t[2].length !== 2 || typeof t[2][1] !== 'string') return t;
+  const f = R.fieldsOf(m)[t[0]];
+  return f && f.type === 'many2one' ? [t[0], t[1], t[2][0]] : t;
+});
+
+const whereFor = async (m, domain) => toWhere(m2oIds(m, domain), {
   model: m,
   fieldsOf: R.fieldsOf,
   nameSearchIds,
@@ -127,16 +138,32 @@ const orderFor = (m, order) => {
   return parts.length ? parts.map(([c, d]) => [c, /desc/i.test(d || '') ? 'DESC' : 'ASC']) : [['id', 'DESC']];
 };
 
+// Report models Odoo backs with a SQL view (Invoice Analysis...): their rows
+// are rebuilt from the source tables before a query. One rebuild at a time.
+const SOURCES = {};
+const BUILDING = {};
+const registerSource = (m, fn) => { SOURCES[m] = fn; };
+const refresh = (m) => {
+  if (!SOURCES[m]) return null;
+  BUILDING[m] = BUILDING[m] || SOURCES[m]().finally(() => { delete BUILDING[m]; });
+  return BUILDING[m];
+};
+
 const search = async (m, domain = [], { offset = 0, limit = null, order = null } = {}) => {
   if (m === 'res.partner') return partner().search(domain, { offset, limit });
   if (!R.isOwn(m)) throw httpError(400, `${m} is not searchable here`);
+  await refresh(m);
   const rows = await R.MODELS[m].findAll({
     where: await whereFor(m, domain), attributes: ['id'], order: orderFor(m, order),
     offset: offset || 0, ...(limit ? { limit } : {}), raw: true,
   });
   return rows.map((r) => r.id);
 };
-const searchCount = async (m, domain = []) => (m === 'res.partner' ? partner().searchCount(domain) : R.MODELS[m].count({ where: await whereFor(m, domain) }));
+const searchCount = async (m, domain = []) => {
+  if (m === 'res.partner') return partner().searchCount(domain);
+  await refresh(m);
+  return R.MODELS[m].count({ where: await whereFor(m, domain) });
+};
 
 // A one2many's records, within the field's own domain, as Odoo reads them:
 // invoice_line_ids leaves out tax and receivable lines; package_ids and
@@ -252,8 +279,11 @@ const toColumn = (f, v) => {
   if (v === false || v === undefined || v === null) return f.type === 'boolean' ? false : null;
   if (f.type === 'many2one') return Array.isArray(v) ? String(v[0]) : String(v);
   if (f.type === 'datetime' && typeof v === 'string') return new Date(v.includes('T') ? v : `${v.replace(' ', 'T')}Z`);
+  // Odoo stores a float with digits rounded to its scale (conversion rates: 3 decimals).
+  if (f.type === 'float' && Array.isArray(f.digits) && f.digits[1] != null) return roundTo(v, f.digits[1]);
   return v;
 };
+const roundTo = (v, scale) => { const k = 10 ** scale; return Math.round((Number(v) || 0) * k) / k; };
 
 /** Split vals into column values and x2many commands. */
 const prepare = (m, vals) => {
@@ -367,6 +397,8 @@ const defaultGet = async (m, fields, ctx = {}) => {
       // Upstream user/company ids mean "the current one" here.
       if (f.type === 'many2one' && f.relation === 'res.users') out[k] = ctx.uid || false;
       else if (f.type === 'many2one' && f.relation === 'res.partner') continue;
+      // An upstream default date is "today" on the day it was read.
+      else if (f.type === 'date' && v) out[k] = today();
       else out[k] = v;
     } else if (f.type === 'date' && f.required) out[k] = today();
   }
@@ -382,6 +414,7 @@ const readGroup = async (m, domain, groupby) => {
   const f = R.fieldsOf(m)[field];
   if (!f || f.store === false) return [];
   const Model = R.MODELS[m];
+  await refresh(m);
   const rows = await Model.findAll({
     where: await whereFor(m, domain), attributes: [field, [Model.sequelize.fn('COUNT', '*'), '__count']], group: [field], raw: true,
   });
@@ -398,5 +431,5 @@ const readGroup = async (m, domain, groupby) => {
 
 module.exports = {
   search, searchCount, read, searchRead, nameGet, nameSearch, create, write, unlink, defaultGet, readGroup,
-  registerCompute, registerDisplay, displayOf, httpError, whereFor, today,
+  registerCompute, registerDisplay, displayOf, httpError, whereFor, today, registerSource,
 };

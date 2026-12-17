@@ -31,6 +31,8 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
     const fx = await require('./lib/dpw-fixture')(call);
     const { acc, saleTax, buyTax } = fx;
     const [partner] = await call('res.partner', 'name_search', [''], { limit: 1 });
+    // Kept QA data has taxed moves too: the tax check measures this run's change.
+    const salesTax0 = Number((await report('tax_report')).result.rows[0].cells[2]) || 0;
     ok('masters present (chart, taxes, a partner)', acc.receivable && acc.expense && acc.liability && Number(saleTax) > 0 && Number(buyTax) > 0 && partner, JSON.stringify({ company: fx.cid, acc, saleTax, buyTax }));
 
     // Customer invoice: 2 x 100 + 15% = 230.
@@ -115,7 +117,7 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
     const pled = (await report('partner_ledger')).result;
     ok('Partner Ledger lists the partner', pled.rows.some((x) => x.cells[0] === partner[1]));
     const tax = (await report('tax_report')).result;
-    ok('Tax Report sales tax 30 (refund nets 7.50)', near(tax.rows[0].cells[2], 30), `sales tax ${tax.rows[0].cells[2]}, purchases ${tax.rows[1].cells[2]}`);
+    ok('Tax Report sales tax +30 (refund nets 7.50)', near(tax.rows[0].cells[2] - salesTax0, 30), `sales tax ${salesTax0} -> ${tax.rows[0].cells[2]}, purchases ${tax.rows[1].cells[2]}`);
     for (const k of ['aged_receivable', 'customer_statement', 'vendor_statement', 'outstanding_customer', 'outstanding_vendor', 'depreciation_schedule', 'quote_dashboard', 'shipment_dashboard', 'carrier_booking_dashboard', 'sales_dashboard', 'sales_by_customer', 'sales_by_carrier', 'custom_duty']) {
       const j = await report(k);
       ok(`report ${k}`, j.success && j.result && (j.result.rows || j.result.tables), j.message);

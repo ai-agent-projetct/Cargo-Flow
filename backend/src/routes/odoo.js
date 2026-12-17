@@ -13,6 +13,20 @@ router.use(auth, attachPermissions);
 // Which CargoFlo ACL model guards each upstream model.
 const ACL_OF = (m) => {
   if (m === 'res.partner') return 'organization';
+  // DP World freight documents use CargoFlo's freight rights (house / master
+  // shipment, quote, charge lines, CRM), not the Agency configuration right.
+  if (R.INSTANCE === 'dpw') {
+    if (/^(house|master)\.shipment\.charge|^service\.job\.charge/.test(m)) return 'charge.line';
+    if (/^freight\.house\.|^freight\.service\.job|^shipment\.profit\.report/.test(m)) return 'house.shipment';
+    if (/^freight\.master\.shipment/.test(m)) return 'master.shipment';
+    if (/^shipment\.quote|^freight\.quote\.|^quote\./.test(m)) return 'quotation';
+    if (/^crm\.prospect\.opportunity/.test(m)) return 'crm.prospect.opportunity';
+    if (/^crm\.prospect\.lead/.test(m)) return 'crm.prospect.lead';
+    if (m === 'crm.prospect') return 'crm.prospect';
+    if (/^rate\.request/.test(m)) return 'rate.request';
+    if (/^pro\.forma\.invoice/.test(m)) return 'pro.forma.invoice';
+    if (m === 'pdc.payment') return 'pdc.payment';
+  }
   if (/^nvocc\.pre\.booking/.test(m) || m === 'wizard.cro.customer.summary.report') return 'nvocc.pre.booking';
   if (/^nvocc\.manifest/.test(m)) return 'nvocc.manifest';
   if (/^(nvocc\.|wizard\.(operation|freight|principal)|detention|security\.deposit|received\.|refunded\.)/.test(m)) return 'nvocc.service.job';
@@ -27,17 +41,38 @@ const ACL_OF = (m) => {
 const READS = new Set(['fields_get', 'fields_view_get', 'load_views', 'search_read', 'read', 'name_search', 'name_get', 'search_count', 'search', 'read_group', 'default_get', 'onchange', 'web_search_read']);
 const WRITES = { create: 'create', write: 'write', unlink: 'delete', copy: 'create' };
 
+// DP World masters (ports, carriers, charge codes...) are readable by anyone
+// who works a freight document, so their pickers fill.
+const DPW_WORK = ['house.shipment', 'master.shipment', 'quotation', 'charge.line', 'invoice', 'crm.prospect.opportunity'];
 const allowed = async (req, model, action) => {
   const ctx = req.permissions || await permissions.forUser(req.user);
-  return permissions.can(ctx, ACL_OF(model), action);
+  const acl = ACL_OF(model);
+  if (await permissions.can(ctx, acl, action)) return true;
+  if (R.INSTANCE !== 'dpw' || acl !== 'nvocc.config' || action !== 'read') return false;
+  for (const k of DPW_WORK) if (await permissions.can(ctx, k, 'read')) return true;
+  return false;
 };
 
 const ctxOf = (req, extra = {}) => ({ uid: req.user && req.user.id, userName: req.user && (req.user.name || req.user.email), ...extra });
 
+// A one2many the form shows without an inline list uses the line model's own
+// list view, as the Odoo web client loads it.
+const withSubviews = (v) => {
+  if (!v || !v.fields) return v;
+  let fields = null;
+  for (const [k, f] of Object.entries(v.fields)) {
+    if (!f || f.type !== 'one2many' || (f.views && f.views.tree) || !R.isOwn(f.relation)) continue;
+    const t = (R.viewsOf(f.relation) || {}).tree;
+    if (!t) continue;
+    fields = fields || { ...v.fields };
+    fields[k] = { ...f, views: { ...(f.views || {}), tree: { arch: t.arch, fields: t.fields } } };
+  }
+  return fields ? { ...v, fields } : v;
+};
 const views = (m, types) => {
   const v = R.viewsOf(m);
   const out = {};
-  for (const t of types) if (v[t]) out[t] = { arch: v[t].arch, fields: v[t].fields, view_id: v[t].view_id, name: v[t].name };
+  for (const t of types) if (v[t]) out[t] = withSubviews({ arch: v[t].arch, fields: v[t].fields, view_id: v[t].view_id, name: v[t].name });
   return out;
 };
 
@@ -81,15 +116,25 @@ const DISPATCH = {
   write: (m, args, kw, ctx) => orm.write(m, idList(args[0]), args[1] || kw.vals || {}, ctx),
   unlink: (m, args, kw, ctx) => orm.unlink(m, idList(args[0]), ctx),
   onchange: (m, args, kw, ctx) => require('../odoo/methods').onchange(m, args[0] || {}, args[1], ctx),
+  message_post: (m, args, kw, ctx) => require('../odoo/chatter').post(m, idList(args[0]), { body: kw.body ?? args[1] }, ctx),
 };
 
 router.post('/call', async (req, res, next) => {
   const { model, method, args = [], kwargs = {} } = req.body || {};
   try {
     if (!model || !method) return res.status(400).json({ success: false, message: 'model and method are required' });
+    // Chatter messages: readable by whoever can read the document.
+    if (model === 'mail.message') {
+      const chatter = require('../odoo/chatter');
+      const doc = chatter.modelOfDomain(kwargs.domain || args[0]);
+      if (!chatter.api[method]) return res.status(400).json({ success: false, message: `mail.message.${method} is not available` });
+      if (method !== 'read' && (!doc || !R.isOwn(doc))) return res.status(400).json({ success: false, message: 'Filter messages by model and res_id' });
+      if (doc && !(await allowed(req, doc, 'read'))) return res.status(403).json({ success: false, message: `You are not allowed to read ${doc}` });
+      return res.json({ success: true, result: await chatter.api[method](args, kwargs) });
+    }
     // res.partner is served from CargoFlo's organizations (odoo/partner.js).
     if (!R.isOwn(model) && model !== 'res.partner' && !['name_search', 'name_get'].includes(method)) {
-      return res.status(404).json({ success: false, message: `Model ${model} is not part of the Agency clone` });
+      return res.status(404).json({ success: false, message: `Model ${model} is not part of the ${R.INSTANCE === 'dpw' ? 'DP World' : 'Agency'} clone` });
     }
     const action = READS.has(method) ? 'read' : (WRITES[method] || 'write');
     if (!['name_search', 'name_get'].includes(method) && !(await allowed(req, model, action))) {

@@ -87,7 +87,8 @@ const ok = (label, cond, detail = '') => {
     revenue_line_ids: [[0, 0, { product_id: product && product[0], charge_description: 'OCEAN FREIGHT', quantity: 2, amount_rate: 100, amount_currency_id: usd && usd[0], amount_conversion_rate: 3.6725, partner_id: custId && custId.id }]],
   }]);
   let [jr] = await kw('nvocc.service.job', 'read', [[job.id], ['estimated_revenue', 'revenue_line_ids', 'teu_total']]);
-  ok('charge totals roll up to the job', Math.abs(jr.estimated_revenue - 734.5) < 0.01, `est ${jr.estimated_revenue} TEU ${jr.teu_total}`);
+  // amount_conversion_rate is digits (16,3): Odoo stores 3.6725 as 3.673 -> 2 x 100 x 3.673.
+  ok('charge totals roll up to the job', Math.abs(jr.estimated_revenue - 734.6) < 0.01, `est ${jr.estimated_revenue} TEU ${jr.teu_total}`);
   let r2 = await call('POST', '/accounting/moves?menu=invoices', { partner: custId && (custId.companyName || custId.name), partnerId: custId && custId.id, currency: 'AED', invoiceDate: new Date().toISOString().slice(0, 10) });
   const inv = r2.j.data;
   r2 = await call('POST', `/accounting/moves/${inv.id}/pull-charges`, { kind: 'service_job', refs: [job.name] });

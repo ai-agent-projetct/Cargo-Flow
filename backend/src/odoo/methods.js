@@ -109,7 +109,7 @@ const defaults = async (m, ctx) => {
 };
 
 // ── onchange: recompute related fields from the changed links ────────────────
-const onchange = async (m, values) => {
+const onchange = async (m, values, field) => {
   const all = R.fieldsOf(m);
   const out = {};
   for (const [k, f] of Object.entries(all)) {
@@ -123,7 +123,7 @@ const onchange = async (m, values) => {
     const [row] = await orm().read(rf.relation, [Number(id)], [rest[0]]);
     if (row) out[k] = row[rest[0]];
   }
-  for (const fn of HOOKS.onchange) Object.assign(out, (await fn(m, values)) || {});
+  for (const fn of HOOKS.onchange) Object.assign(out, (await fn(m, values, field)) || {});
   return { value: out };
 };
 
@@ -160,3 +160,5 @@ if (R.isOwn('account.move')) {
   require('./finreports');
 }
 require('./reports');
+// Change log and notes of documents with a chatter (last: logs after roll-ups).
+require('./chatter');

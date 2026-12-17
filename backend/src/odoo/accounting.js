@@ -993,4 +993,47 @@ if (R.isOwn(PF)) {
   }
 }
 
-module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges };
+// ── Invoice Analysis (account.invoice.report) ────────────────────────────────
+// Odoo's SQL view: one row per invoice product line (id = the line's id),
+// subtotal in company currency signed as revenue, quantity negative on bills
+// and credit notes.
+// ponytail: rebuilt in full before each query and without partner country;
+// make it incremental if invoice volume makes Invoice Analysis slow.
+if (R.isOwn('account.invoice.report') && R.isOwn('account.move.line')) {
+  orm().registerSource('account.invoice.report', async () => {
+    const IR = M('account.invoice.report');
+    const moves = await M('account.move').findAll({ where: { move_type: { [Op.in]: ['out_invoice', 'out_refund', 'in_invoice', 'in_refund'] } }, raw: true });
+    const byId = new Map(moves.map((mv) => [String(mv.id), mv]));
+    const lines = moves.length ? await M('account.move.line').findAll({ where: { move_id: { [Op.in]: [...byId.keys()] }, account_id: { [Op.ne]: null }, display_type: null, [Op.or]: [{ exclude_from_invoice_tab: false }, { exclude_from_invoice_tab: null }] }, raw: true }) : [];
+    const tmpl = new Map();
+    const categ = async (pid) => {
+      if (!S(pid) || !R.isOwn('product.product')) return null;
+      if (!tmpl.has(pid)) {
+        const p = await M('product.product').findByPk(S(pid), { raw: true });
+        const t = p && R.isOwn('product.template') ? await M('product.template').findByPk(S(p.product_tmpl_id), { raw: true }) : null;
+        tmpl.set(pid, t ? S(t.categ_id) : null);
+      }
+      return tmpl.get(pid);
+    };
+    const rows = [];
+    for (const l of lines) {
+      const mv = byId.get(String(l.move_id));
+      const sign = ['in_invoice', 'out_refund'].includes(mv.move_type) ? -1 : 1;
+      rows.push({
+        id: l.id, move_id: S(l.move_id), journal_id: S(l.journal_id || mv.journal_id), company_id: S(l.company_id || mv.company_id), company_currency_id: S(l.company_currency_id),
+        partner_id: S(mv.partner_id), commercial_partner_id: S(mv.commercial_partner_id || mv.partner_id), invoice_user_id: S(mv.invoice_user_id), move_type: mv.move_type,
+        state: mv.state, payment_state: mv.payment_state, fiscal_position_id: S(mv.fiscal_position_id), invoice_date: mv.invoice_date, invoice_date_due: mv.invoice_date_due,
+        quantity: num(l.quantity) * sign, product_id: S(l.product_id), product_uom_id: S(l.product_uom_id), product_categ_id: await categ(l.product_id),
+        account_id: S(l.account_id), analytic_account_id: S(l.analytic_account_id),
+        price_subtotal: r2(-num(l.balance)), price_average: num(l.quantity) ? r2(-num(l.balance) / num(l.quantity)) : 0,
+      });
+    }
+    const cols = IR.rawAttributes;
+    await IR.sequelize.transaction(async (transaction) => {
+      await IR.destroy({ where: {}, transaction });
+      if (rows.length) await IR.bulkCreate(rows.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => cols[k]))), { transaction });
+    });
+  });
+}
+
+module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany };
