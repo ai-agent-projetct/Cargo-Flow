@@ -206,6 +206,9 @@ if (R.isOwn('account.move')) {
   // Report and dashboard screens of the instance's client-action menus.
   require('./finreports');
 }
+// Onboarding, vendor bill upload, bulk update, imports, mail (after
+// accounting: it extends some of its buttons).
+if (R.INSTANCE === 'dpw') { require('./dpw-gaps'); require('./dpw-flow'); }
 require('./reports');
 // Change log and notes of documents with a chatter (last: logs after roll-ups).
 require('./chatter');

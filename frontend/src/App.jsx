@@ -10,7 +10,7 @@ import { AppProvider } from './context/AppContext';
 
 // Common
 import Layout from './common/Layout';
-import ProtectedRoute from './common/ProtectedRoute';
+import ProtectedRoute, { StartPage } from './common/ProtectedRoute';
 
 // Auth
 import Login from './pages/auth/Login';
@@ -18,6 +18,8 @@ import Login from './pages/auth/Login';
 // Vendor portal — opened from an emailed link, so it sits outside the
 // authenticated routes and authenticates on the request's own token.
 import VendorRatePortal from './pages/VendorRatePortal';
+import { OnboardingPage, VendorBillPage, VendorRatePage } from './pages/PublicForms';
+import PortalDocuments from './pages/user/PortalDocuments';
 
 // Sales & CRM: Prospect -> Lead -> Opportunity -> Quote
 import CrmLayout from './pages/admin/crm/CrmLayout';
@@ -163,6 +165,10 @@ function App() {
             {/* A vendor quoting buy rates has no ERP login; the token in the
                 URL is the credential and grants access to one request only. */}
             <Route path="/vendor/rate-request/:token" element={<VendorRatePortal />} />
+            <Route path="/vendor/bill/:token" element={<VendorBillPage />} />
+            <Route path="/vendor/rate/:token" element={<VendorRatePage />} />
+            <Route path="/start" element={<ProtectedRoute><StartPage /></ProtectedRoute>} />
+            <Route path="/onboarding/:token" element={<OnboardingPage />} />
 
             {/* ─── Admin Routes ──────────────────────────────────────────── */}
             <Route
@@ -438,6 +444,7 @@ function App() {
             >
               <Route index element={<Navigate to="/user/dashboard" replace />} />
               <Route path="dashboard" element={<UserDashboard />} />
+              <Route path="portal" element={<PortalDocuments />} />
 
               {/* Quotations */}
               <Route path="quotations" element={<UserQuotations />} />

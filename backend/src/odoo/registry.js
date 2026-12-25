@@ -25,7 +25,7 @@ const INSTANCE = process.env.ODOO_INSTANCE || 'agency';
 // the instance's accounting behaviour (accounting.js).
 const INSTANCES = {
   agency: { dir: '../agency/upstream', prefix: 'agency', table: 'og', skip: /^(mail\.|calendar\.|crm\.|payment\.|account\.edi|ir\.|utm\.|bus\.|res\.partner\.bank$|account\.asset$)/, external: ['res.partner', 'res.users', 'account.move', 'account.payment'] },
-  dpw: { dir: '../odoo-instances/dpw', prefix: 'dpw', table: 'dw', skip: /^(mail\.|ir\.|utm\.|bus\.|account\.edi|payment\.|calendar\.(attendee|alarm|recurrence))/, external: ['res.partner', 'res.users'] },
+  dpw: { dir: '../odoo-instances/dpw', prefix: 'dpw', table: 'dw', skip: /^(mail\.(?!template$)|ir\.(?!mail_server$)|utm\.|bus\.|account\.edi|payment\.(?!acquirer$)|calendar\.(attendee|alarm|recurrence))/, external: ['res.partner', 'res.users'] },
 };
 const CONF = INSTANCES[INSTANCE] || INSTANCES.agency;
 const UPSTREAM = path.join(__dirname, CONF.dir, `${CONF.prefix}-upstream.json`);
@@ -68,6 +68,16 @@ const EXTERNAL = Object.fromEntries(CONF.external.map((m) => [m, EXTERNAL_ALL[m]
 // wizard extract supplies them.
 if (!EXTERNAL['account.move']) {
   for (const [m, e] of Object.entries(require('./std-wizards'))) if (!U.models[m]) U.models[m] = e;
+}
+
+// Screens the extract could not hold (mail servers, bank setup, BL upload...).
+if (INSTANCE === 'dpw') for (const [m, e] of Object.entries(require('./gap-models'))) if (!U.models[m]) U.models[m] = e;
+// Links the extract does not name: the import job a re-export came from, and
+// where the pricing approval of an opportunity stands.
+if (INSTANCE === 'dpw') {
+  const add = (m, k, f) => { if (U.models[m]) U.models[m].fields[k] = { name: k, store: true, readonly: true, required: false, searchable: true, sortable: true, ...f }; };
+  add('freight.house.shipment', 're_export_source_id', { type: 'many2one', relation: 'freight.house.shipment', string: 'Re-exported From' });
+  add('crm.prospect.opportunity', 'pricing_state', { type: 'selection', string: 'Pricing Approval', selection: [['pending', 'Waiting for Approval'], ['approved', 'Approved'], ['rejected', 'Rejected']] });
 }
 
 // Platform plumbing the clone does not reproduce.

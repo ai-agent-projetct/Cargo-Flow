@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
+import { usePermissions } from '../context/PermissionContext';
 
 const userNavigation = [
   { label: 'Dashboard', href: '/user/dashboard', icon: LayoutDashboard },
@@ -83,7 +84,19 @@ const Sidebar = () => {
   const { sidebarCollapsed, toggleSidebar } = useApp();
   const location = useLocation();
 
-  const nav = isAdmin() ? adminNavigation : userNavigation;
+  const { groups = [], portal, loading, can } = usePermissions();
+
+  // Portal logins see their documents, job roles the ERP, other staff both the
+  // ERP and the pages they had.
+  const staffNavigation = [
+    { label: 'Event Logistics ERP', href: '/admin/cargoflo-erp', icon: Ship },
+    ...(can('app.settings', 'write') ? [{ label: 'Users', href: '/admin/users', icon: UserCog }, { label: 'Access Rights', href: '/admin/access-rights', icon: Shield }] : []),
+  ];
+  const roleOnly = groups.some((g) => String(g.fullName || g).startsWith('Role / '));
+  const nav = isAdmin() ? adminNavigation
+    : loading ? []
+      : portal ? [{ label: 'My Documents', href: '/user/portal', icon: FileText }]
+        : groups.length ? [...staffNavigation, ...(roleOnly ? [] : userNavigation)] : userNavigation;
 
   return (
     <aside

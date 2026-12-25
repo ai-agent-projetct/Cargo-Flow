@@ -1098,6 +1098,7 @@ function writeReport() {
 RESULTS.missing = [
   'Carrier data from CargoesFlow (CargoFlo\'s tracking platform): Submit / Sync to CargoesFlow need CargoFlo\'s CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job\'s route legs (and master to houses), and Track opens the job\'s CargoesFlow link when one is set.',
   'Sending e-mail (documents, Opportunity Detail Report) needs the SMTP settings (SMTP_HOST / SMTP_USER / SMTP_PASS); until they are set those buttons say so.',
+  'E-mail (onboarding forms, vendor bill links, pro forma invoices, job cost sheets) needs a working Outgoing Mail Server record or SMTP settings; without one the buttons say so. Import Schedules reads a spreadsheet: the INTTRA schedule feed needs an INTTRA account.',
   'Print layouts render with the Stimulsoft engine in trial mode (watermark) until a Stimulsoft license key (STIMULSOFT_LICENSE_KEY) is set.',
   'Not on the instance either, so not cloned: warehousing operations and fleet management (only the Warehouse/Depot and truck masters exist there), EDI e-invoicing, online card payments, Azure Key Vault, incoming mail fetching.',
   'Buttons the instance itself hides (invisible): Rate Request, Send for Pricing Approval, Rate Request Summary, Generate ReExport Shipment.',

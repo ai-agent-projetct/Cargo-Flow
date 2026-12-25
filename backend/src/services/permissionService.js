@@ -51,7 +51,10 @@ const loadForUser = async (userId) => {
 // Holding this group is what makes someone an administrator, exactly as in
 // CargoFlo — not a role column. That keeps one source of truth: a user with the
 // admin role but without this group is still bound by the matrix.
-const SUPERUSER_GROUP = 'Administration / Settings';
+const SUPERUSER_GROUPS = ['Administration / Settings', 'Role / Super Admin'];
+// A user whose every group is one of these belongs outside the company: they
+// get the portal screens, never the ERP records.
+const PORTAL_GROUPS = ['Role / Vendor Portal User', 'Role / Customer Portal User', 'User types / Portal', 'User types / Public'];
 
 const forUser = async (user) => {
   if (!user?.id) return { groups: [], ownDocumentsOnly: false, perms: {}, superuser: false };
@@ -61,7 +64,9 @@ const forUser = async (user) => {
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
   const value = await loadForUser(user.id);
-  value.superuser = value.groups.some((g) => g.fullName === SUPERUSER_GROUP);
+  value.superuser = value.groups.some((g) => SUPERUSER_GROUPS.includes(g.fullName));
+  value.portal = value.groups.length > 0 && value.groups.every((g) => PORTAL_GROUPS.includes(g.fullName));
+  value.role = value.groups.some((g) => g.category === 'Role');
   cache.set(key, { at: Date.now(), value });
   return value;
 };
@@ -81,4 +86,4 @@ const labelFor = async (model) => {
   return row?.label || model;
 };
 
-module.exports = { forUser, can, denialMessage, labelFor, invalidate };
+module.exports = { SUPERUSER_GROUPS, forUser, can, denialMessage, labelFor, invalidate };

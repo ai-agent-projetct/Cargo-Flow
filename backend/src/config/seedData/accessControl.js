@@ -337,4 +337,86 @@ const ACL = {
   ]])),
 };
 
-module.exports = { GROUPS, MODELS, ACL };
+// ── Job roles ────────────────────────────────────────────────────────────────
+// One group per job, assigned to a user as a whole. The groups above stay as
+// they are; a user may hold a role and any of them (rights add up).
+const RO = '1000';
+const RW = '1100';
+const RWC = '1110';
+const ALL = '1111';
+const DOCS = ['house.shipment', 'master.shipment', 'quotation', 'charge.line', 'customs.document', 'rate.request', 'organization', 'invoice', 'account.payment', 'pro.forma.invoice', 'pdc.payment',
+  'crm.prospect', 'crm.prospect.lead', 'crm.prospect.opportunity', 'crm.stage', 'crm.team', 'crm.sale.target', 'shipment.quote.template', 'charges.tariff', 'freight.booking', 'purchase.order',
+  'product', 'rms.tariff', 'calendar.event', 'nvocc.config', 'nvocc.pre.booking', 'nvocc.service.job', 'nvocc.manifest', 'nvocc.container'];
+const each = (models, perms) => Object.fromEntries(models.map((m) => [m, perms]));
+const SALES = {
+  ...each(['crm.prospect', 'crm.prospect.lead', 'crm.prospect.opportunity', 'quotation', 'organization', 'calendar.event'], RWC),
+  ...each(['rate.request', 'charge.line', 'house.shipment', 'crm.stage', 'crm.team', 'crm.sale.target', 'shipment.quote.template', 'charges.tariff', 'product'], RO),
+};
+const PRICING = {
+  ...each(['rate.request', 'quotation', 'charge.line', 'charges.tariff', 'rms.tariff'], RWC),
+  'crm.prospect.opportunity': RW,
+  ...each(['crm.prospect', 'organization', 'house.shipment', 'shipment.quote.template', 'product'], RO),
+};
+const OPS = {
+  ...each(['house.shipment', 'charge.line', 'customs.document', 'freight.booking', 'calendar.event'], RWC),
+  'master.shipment': RW,
+  ...each(['quotation', 'crm.prospect.opportunity', 'organization', 'rate.request', 'product'], RO),
+};
+const FINANCE = {
+  ...each(['invoice', 'account.payment', 'pro.forma.invoice', 'pdc.payment'], RWC),
+  ...each(['charge.line', 'product'], RW),
+  ...each(['house.shipment', 'master.shipment', 'quotation', 'organization', 'purchase.order'], RO),
+};
+const ROLES = {
+  'Super Admin': {}, // holds every right, see permissionService
+  'Company Admin': {
+    ...each(DOCS, RO),
+    ...each(['app.settings', 'organization'], RWC),
+    ...each(['nvocc.config', 'crm.stage', 'crm.team', 'shipment.quote.template', 'charges.tariff', 'product'], ALL),
+  },
+  'Sales Executive': SALES,
+  'Sales Manager': {
+    ...SALES,
+    ...each(['crm.prospect', 'crm.prospect.lead', 'crm.prospect.opportunity', 'quotation', 'crm.sale.target'], ALL),
+    ...each(['crm.team', 'crm.stage', 'shipment.quote.template'], RWC),
+    ...each(['invoice', 'pro.forma.invoice', 'master.shipment'], RO),
+    'quotation.approval': RW,
+  },
+  'Pricing Executive': PRICING,
+  'Pricing Manager': { ...PRICING, ...each(['rate.request', 'charge.line', 'charges.tariff', 'rms.tariff'], ALL), 'pricing.approval': RW, 'quotation.approval': RW },
+  'Operations Executive': OPS,
+  'Operations Manager': {
+    ...OPS,
+    ...each(['house.shipment', 'master.shipment', 'charge.line', 'customs.document', 'freight.booking'], ALL),
+    ...each(['invoice', 'pro.forma.invoice'], RO),
+    'job.closure': RW,
+  },
+  'Documentation Executive': { ...each(['house.shipment', 'master.shipment'], RW), ...each(['customs.document', 'quotation', 'organization'], RO) },
+  'Customs Executive': { 'customs.document': ALL, ...each(['house.shipment', 'master.shipment', 'organization'], RO) },
+  'Finance Executive': FINANCE,
+  'Finance Manager': { ...FINANCE, ...each(['invoice', 'account.payment', 'pro.forma.invoice', 'pdc.payment'], ALL), 'charge.line': RWC, 'finance.approval': RW },
+  Management: each(DOCS, RO),
+  'Vendor Portal User': { 'portal.vendor': RW },
+  'Customer Portal User': { 'portal.customer': RW },
+  Auditor: { ...each(DOCS, RO), 'app.settings': RO, 'audit.log': RO },
+};
+MODELS.push(['customs.document', 'Customs Document'], ['quotation.approval', 'Quote Approval'], ['pricing.approval', 'Pricing Approval'], ['finance.approval', 'Financial Approval'],
+  ['job.closure', 'Job Closure'], ['audit.log', 'Audit Log'], ['portal.vendor', 'Vendor Portal'], ['portal.customer', 'Customer Portal']);
+
+// Rights that used to come with writing the document stay with the groups that
+// had them; among the roles only the ones named above hold them.
+const writersOf = (...models) => [...new Set(models.flatMap((m) => ACL[m].filter(([, p]) => p[1] === '1').map(([g]) => g)))].map((g) => [g, RW]);
+Object.assign(ACL, {
+  'quotation.approval': writersOf('quotation'),
+  'pricing.approval': [['Pricing / Manage Pricing', RW], ['Administration / Settings', RW]],
+  'finance.approval': writersOf('invoice', 'pro.forma.invoice'),
+  'job.closure': writersOf('house.shipment', 'master.shipment'),
+  'customs.document': [...ACL['house.shipment'].map((x) => [...x]), ['Customs / Customs: Admin', ALL], ['Customs / Customs Support User', RW], ['Customs / Customs: User', RWC]],
+  'audit.log': [['Administration / Settings', RO]],
+});
+for (const [role, rights] of Object.entries(ROLES)) {
+  GROUPS.push(['Role', role]);
+  for (const [m, perms] of Object.entries(rights)) (ACL[m] = ACL[m] || []).push([`Role / ${role}`, perms]);
+}
+
+module.exports = { GROUPS, MODELS, ACL, ROLES };

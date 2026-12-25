@@ -301,14 +301,14 @@ const post = async (m, ids, kw, ctx) => {
   for (const id of ids) {
     made.push((await log(m, id, ctx, { message_type: isMessage ? 'email' : 'comment', body: body.slice(0, 20000) })).id);
     await follow(m, id, ctx && ctx.uid, ctx && ctx.userName);
-    if (isMessage && process.env.SMTP_USER) {
+    if (isMessage && await require('./mailer').ready()) {
       const fs = await Follower.findAll({ where: { res_model: m, res_id: Number(id) }, raw: true });
       const others = fs.filter((f) => String(f.user_id) !== String(ctx && ctx.uid)).map((f) => f.user_id);
       const users = others.length ? await require('../models').User.findAll({ where: { id: { [Op.in]: others } }, attributes: ['email'], raw: true }).catch(() => []) : [];
       const to = users.map((u) => u.email).filter(Boolean);
       if (to.length) {
         const [[, docName] = []] = await require('./orm').nameGet(m, [id]).catch(() => [[]]);
-        await require('../utils/emailService').sendEmail({ to: to.join(','), subject: `${docName || m} - message from ${(ctx && ctx.userName) || 'CargoFlo'}`, html: `<p>${esc(body).replace(/\n/g, '<br/>')}</p>` });
+        await require('./mailer').send({ to: to.join(','), subject: `${docName || m} - message from ${(ctx && ctx.userName) || 'CargoFlo'}`, html: `<p>${esc(body).replace(/\n/g, '<br/>')}</p>` }).catch((e) => console.error('Follower e-mail:', e.message));
       }
     }
   }

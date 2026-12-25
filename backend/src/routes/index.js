@@ -136,7 +136,7 @@ const registerRoutes = (app, io) => {
   app.use('/api/odoo-dpw', (req, res) => {
     const http = require('http');
     const body = req.body && Object.keys(req.body).length ? JSON.stringify(req.body) : null;
-    const headers = { 'content-type': 'application/json' };
+    const headers = { 'content-type': 'application/json', 'x-forwarded-for': req.ip };
     if (req.headers.authorization) headers.authorization = req.headers.authorization;
     if (body) headers['content-length'] = Buffer.byteLength(body);
     const upstream = http.request({

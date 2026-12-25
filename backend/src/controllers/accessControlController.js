@@ -1,4 +1,4 @@
-const { PermissionGroup, ModelAccess, UserGroup, User } = require('../models');
+const { PermissionGroup, ModelAccess, UserGroup, User, Organization } = require('../models');
 const { successResponse, errorResponse } = require('../utils/helpers');
 const permissions = require('../services/permissionService');
 
@@ -10,6 +10,7 @@ exports.me = async (req, res, next) => {
     return successResponse(res, {
       superuser: ctx.superuser,
       ownDocumentsOnly: ctx.ownDocumentsOnly,
+      portal: ctx.portal,
       groups: ctx.groups,
       // Superusers get an open map; the client treats `superuser` as a wildcard.
       permissions: ctx.perms,
@@ -18,6 +19,17 @@ exports.me = async (req, res, next) => {
     next(error);
   }
 };
+
+// Only a super administrator hands out full access or touches those who have
+// it; a company administrator manages the users of their own company.
+const targetDenied = async (req, user) => {
+  const me = await permissions.forUser(req.user);
+  if (me.superuser) return null;
+  if ((await permissions.forUser(user)).superuser || user.role === 'admin') return 'Only a super administrator can change this user';
+  if (String(user.companyId || '') !== String(req.user.companyId || '')) return 'This user belongs to another company';
+  return null;
+};
+exports.targetDenied = targetDenied;
 
 exports.listGroups = async (req, res, next) => {
   try {
@@ -61,6 +73,8 @@ exports.matrix = async (req, res, next) => {
 
 exports.updateRule = async (req, res, next) => {
   try {
+    const me = await permissions.forUser(req.user);
+    if (!me.superuser && !me.groups.some((g) => g.fullName === 'Administration / Access Rights')) return errorResponse(res, 'Only a super administrator can change the access matrix', 403);
     const rule = await ModelAccess.findByPk(req.params.id);
     if (!rule) return errorResponse(res, 'Access rule not found', 404);
     const { read, write, create, delete: del } = req.body;
@@ -81,13 +95,17 @@ exports.updateRule = async (req, res, next) => {
 exports.userGroups = async (req, res, next) => {
   try {
     const user = await User.findByPk(req.params.userId, {
-      attributes: ['id', 'email', 'name', 'role'],
+      attributes: ['id', 'email', 'name', 'role', 'otherPermissions'],
     });
     if (!user) return errorResponse(res, 'User not found', 404);
     const links = await UserGroup.findAll({ where: { userId: user.id }, raw: true });
+    const { portalPartnerId } = user.otherPermissions || {};
+    const contact = portalPartnerId ? await Organization.findByPk(portalPartnerId, { attributes: ['id', 'name'], raw: true }) : null;
     return successResponse(res, {
-      user,
+      user: { id: user.id, email: user.email, name: user.name, role: user.role },
       groupIds: links.map((l) => l.groupId),
+      portalPartnerId: contact ? contact.id : null,
+      portalPartnerName: contact ? contact.name : null,
     }, 'User groups retrieved');
   } catch (error) {
     next(error);
@@ -101,13 +119,22 @@ exports.setUserGroups = async (req, res, next) => {
     const user = await User.findByPk(userId);
     if (!user) return errorResponse(res, 'User not found', 404);
 
+    const denied = await targetDenied(req, user);
+    if (denied) return errorResponse(res, denied, 403);
     const wanted = Array.isArray(req.body.groupIds) ? req.body.groupIds : [];
     // Guard against locking every administrator out of the system.
     if (user.role === 'admin' && wanted.length === 0) {
       return errorResponse(res, 'An administrator must keep at least one group', 400);
     }
 
-    const valid = await PermissionGroup.findAll({ where: { id: wanted }, attributes: ['id'], raw: true });
+    const valid = await PermissionGroup.findAll({ where: { id: wanted }, attributes: ['id', 'fullName'], raw: true });
+    if (valid.some((g) => permissions.SUPERUSER_GROUPS.includes(g.fullName)) && !(await permissions.forUser(req.user)).superuser) return errorResponse(res, 'Only a super administrator can give full access', 403);
+    // The contact a portal login stands for.
+    if (req.body.portalPartnerId !== undefined) {
+      const partner = req.body.portalPartnerId ? await Organization.findByPk(req.body.portalPartnerId, { attributes: ['id'], raw: true }) : null;
+      if (req.body.portalPartnerId && !partner) return errorResponse(res, 'Contact not found', 422);
+      await user.update({ otherPermissions: { ...(user.otherPermissions || {}), portalPartnerId: partner ? partner.id : null } });
+    }
     const validIds = valid.map((g) => g.id);
 
     await UserGroup.destroy({ where: { userId } });

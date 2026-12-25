@@ -12,6 +12,7 @@ const express = require('express');
 const { sequelize } = require('./src/config/database');
 
 const app = express();
+app.set('trust proxy', 'loopback'); // the main backend passes the caller's address
 app.use(express.json({ limit: '20mb' }));
 app.get('/health', (req, res) => res.json({ status: 'UP', instance: process.env.ODOO_INSTANCE }));
 app.use('/api/odoo', require('./src/routes/odoo'));

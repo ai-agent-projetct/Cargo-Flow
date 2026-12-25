@@ -30,6 +30,7 @@ Object.assign(MENU_REPORTS, {
   'Accounting/Reporting/Partner Reports/Outstanding Customer Statement': 'outstanding_customer',
   'Accounting/Reporting/Partner Reports/Outstanding Vendor Statement': 'outstanding_vendor',
   'Accounting/Reporting/Management/Depreciation Schedule': 'depreciation_schedule',
+  'Dashboard/Onboarding Dashboard': 'onboarding_dashboard',
   'Dashboard/Quote Dashboard': 'quote_dashboard',
   'Dashboard/Shipment Dashboard': 'shipment_dashboard',
   'Dashboard/Carrier Booking Dashboard': 'carrier_booking_dashboard',
@@ -303,43 +304,172 @@ const depreciation = async ({ to }) => {
 };
 
 // ── Dashboards ───────────────────────────────────────────────────────────────
+// `range` is null (all time) or [from, to]. A row's `open` is the list its View
+// button opens: { model, domain, name } or one record { model, res_id }.
+const int = (label) => ({ label, type: 'int' });
 const selLabel = (m, f, v) => ((R.fieldsOf(m)[f] || {}).selection || []).find(([k]) => k === v)?.[1] || v || 'Undefined';
-const countBy = async (m, field, where = {}) => {
+const rangeWhere = (field, range) => (field && range ? { [field]: { [Op.between]: [range[0], `${range[1]} 23:59:59`] } } : {});
+const rangeDomain = (field, range) => (field && range ? [[field, '>=', range[0]], [field, '<=', range[1]]] : []);
+const keyOf = (f, v) => (v === null || v === undefined || v === '' ? false : (f.type === 'many2one' && /^\d+$/.test(String(v)) ? Number(v) : v));
+const countBy = async (m, field, date, range) => {
   if (!M(m) || !R.fieldsOf(m)[field]) return [];
-  const rows = await M(m).findAll({ where, attributes: [field, [M(m).sequelize.fn('COUNT', '*'), 'n']], group: [field], raw: true });
+  const rows = await M(m).findAll({ where: rangeWhere(date, range), attributes: [field, [M(m).sequelize.fn('COUNT', '*'), 'n']], group: [field], raw: true });
   const f = R.fieldsOf(m)[field];
   const names = f.type === 'many2one' ? new Map((await orm().nameGet(f.relation, rows.map((r) => r[field]))).map(([id, n]) => [String(id), n])) : null;
-  return rows.map((r) => ({ cells: [names ? (names.get(String(r[field])) || 'Undefined') : selLabel(m, field, r[field]), Number(r.n)] })).sort((a, b) => b.cells[1] - a.cells[1]);
+  return rows.map((r) => {
+    const label = names ? (names.get(String(r[field])) || 'Undefined') : selLabel(m, field, r[field]);
+    return { cells: [label, Number(r.n)], open: { model: m, name: label, domain: [[field, '=', keyOf(f, r[field])], ...rangeDomain(date, range)] } };
+  }).sort((a, b) => b.cells[1] - a.cells[1]);
 };
-const byMonth = async (m, field) => {
+/** The five largest named groups (records without a value are left out). */
+const topFive = async (...a) => (await countBy(...a)).filter((r) => r.open.domain[0][2] !== false).slice(0, 5);
+const byMonth = async (m, field, range) => {
   if (!M(m) || !R.fieldsOf(m)[field]) return [];
   const S = M(m).sequelize;
-  const rows = await M(m).findAll({ attributes: [[S.fn('DATE_FORMAT', S.col(field), '%Y-%m'), 'mon'], [S.fn('COUNT', '*'), 'n']], where: { [field]: { [Op.ne]: null } }, group: ['mon'], order: [[S.literal('mon'), 'DESC']], limit: 12, raw: true });
+  const rows = await M(m).findAll({ attributes: [[S.fn('DATE_FORMAT', S.col(field), '%Y-%m'), 'mon'], [S.fn('COUNT', '*'), 'n']], where: { [field]: { [Op.ne]: null }, ...rangeWhere(field, range) }, group: ['mon'], order: [[S.literal('mon'), 'DESC']], limit: 12, raw: true });
   return rows.map((r) => ({ cells: [r.mon, Number(r.n)] }));
 };
-const sumsBy = async (m, field, cols) => {
+const sumsBy = async (m, field, cols, date, range) => {
   if (!M(m) || !R.fieldsOf(m)[field]) return [];
   const S = M(m).sequelize;
   const present = cols.filter((c) => R.fieldsOf(m)[c] && R.fieldsOf(m)[c].store !== false);
-  const rows = await M(m).findAll({ attributes: [field, [S.fn('COUNT', '*'), 'n'], ...present.map((c) => [S.fn('SUM', S.col(c)), c])], group: [field], raw: true });
+  const rows = await M(m).findAll({ where: rangeWhere(date, range), attributes: [field, [S.fn('COUNT', '*'), 'n'], ...present.map((c) => [S.fn('SUM', S.col(c)), c])], group: [field], raw: true });
   const f = R.fieldsOf(m)[field];
   const names = new Map((await orm().nameGet(f.relation, rows.map((r) => r[field]))).map(([id, n]) => [String(id), n]));
-  return rows.map((r) => ({ cells: [names.get(String(r[field])) || 'Undefined', Number(r.n), ...present.map((c) => r2(r[c]))] })).sort((a, b) => (b.cells[2] || 0) - (a.cells[2] || 0));
+  return rows.map((r) => {
+    const label = names.get(String(r[field])) || 'Undefined';
+    return { cells: [label, Number(r.n), ...present.map((c) => r2(r[c]))], open: { model: m, name: label, domain: [[field, '=', keyOf(f, r[field])], ...rangeDomain(date, range)] } };
+  }).sort((a, b) => (b.cells[2] || 0) - (a.cells[2] || 0));
 };
-const dashboard = async (title, m, { state = 'state', mode = 'mode_type', date, partner, extra = [] }) => ({
+const countTable = (title, label, rows) => ({ title, columns: [text(label), int('Count')], rows });
+const dashboard = async (title, m, { state = 'state', mode = 'mode_type', date, partner, range = null, kpis = [], extra = [] }) => ({
   title,
   dashboard: true,
-  kpis: [{ label: 'Total', value: M(m) ? await M(m).count() : 0 }],
+  period: !!date,
+  kpis: [{ label: 'Total', value: M(m) ? await M(m).count({ where: rangeWhere(date, range) }) : 0 }, ...kpis],
   tables: [
-    { title: 'By Status', columns: [text('Status'), { label: 'Count', type: 'int' }], rows: await countBy(m, state) },
-    { title: 'By Mode', columns: [text('Mode'), { label: 'Count', type: 'int' }], rows: await countBy(m, mode) },
-    ...(date ? [{ title: 'By Month', columns: [text('Month'), { label: 'Count', type: 'int' }], rows: await byMonth(m, date) }] : []),
-    ...(partner ? [{ title: `By ${(R.fieldsOf(m)[partner] || {}).string || 'Partner'}`, columns: [text('Name'), { label: 'Count', type: 'int' }], rows: (await countBy(m, partner)).slice(0, 15) }] : []),
+    countTable('By Status', 'Status', await countBy(m, state, date, range)),
+    countTable('By Mode', 'Mode', await countBy(m, mode, date, range)),
+    ...(date ? [countTable('By Month', 'Month', await byMonth(m, date, range))] : []),
+    ...(partner ? [countTable(`By ${(R.fieldsOf(m)[partner] || {}).string || 'Partner'}`, 'Name', await countBy(m, partner, date, range))] : []),
     ...extra,
   ],
 });
 const PROFIT = ['estimated_revenue', 'estimated_cost', 'estimated_margin', 'received_revenue', 'paid_cost'];
-const profitTable = async (m, field, title) => ({ title, columns: [text('Name'), { label: 'Shipments', type: 'int' }, ...PROFIT.filter((c) => R.fieldsOf(m)[c]).map((c) => money(R.fieldsOf(m)[c].string))], rows: await sumsBy(m, field, PROFIT) });
+const profitTable = async (m, field, title, range) => ({ title, columns: [text('Name'), int('Shipments'), ...PROFIT.filter((c) => R.fieldsOf(m)[c]).map((c) => money(R.fieldsOf(m)[c].string))], rows: await sumsBy(m, field, PROFIT, 'shipment_date', range) });
+const HM = 'freight.house.shipment';
+const MM = 'freight.master.shipment';
+const QM = 'shipment.quote';
+const pct = (part, whole) => (num(whole) ? r2((num(part) / num(whole)) * 100) : 0);
+
+// Origin -> destination of the quotes: the UN location, else the port.
+const tradeLanes = async (range) => {
+  const qs = await M(QM).findAll({ where: rangeWhere('date', range), attributes: ['id', 'origin_un_location_id', 'port_of_loading_id', 'destination_un_location_id', 'port_of_discharge_id'], raw: true });
+  const ends = (q) => [['origin_un_location_id', 'port_of_loading_id'], ['destination_un_location_id', 'port_of_discharge_id']].map((pair) => pair.find((k) => q[k]));
+  const lanes = new Map();
+  for (const q of qs) {
+    const [a, b] = ends(q);
+    if (!a || !b) continue;
+    const key = `${a}:${q[a]}>${b}:${q[b]}`;
+    if (!lanes.has(key)) lanes.set(key, { a: [a, q[a]], b: [b, q[b]], n: 0 });
+    lanes.get(key).n += 1;
+  }
+  const out = [];
+  for (const l of [...lanes.values()].sort((x, y) => y.n - x.n).slice(0, 5)) {
+    const names = [];
+    for (const [k, id] of [l.a, l.b]) { const [x] = await orm().nameGet(R.fieldsOf(QM)[k].relation, [Number(id)]); names.push(x ? x[1] : id); }
+    out.push({ cells: [names.join(' → '), l.n], open: { model: QM, name: names.join(' → '), domain: [[l.a[0], '=', Number(l.a[1])], [l.b[0], '=', Number(l.b[1])], ...rangeDomain('date', range)] } });
+  }
+  return out;
+};
+const shipmentKpis = async (range) => {
+  const S = M(HM).sequelize;
+  const sums = ['teu_total', 'estimated_revenue', 'estimated_cost', 'estimated_margin'];
+  const where = rangeWhere('shipment_date', range);
+  const t = await M(HM).findOne({ where, attributes: [...sums.map((c) => [S.fn('SUM', S.col(c)), c]), [S.fn('COUNT', S.fn('DISTINCT', S.col('shipping_line_id'))), 'carriers']], raw: true });
+  // Volumes in cubic metres, whatever unit each shipment is kept in.
+  const uoms = await M('uom.uom').findAll({ raw: true });
+  const m3 = uoms.find((u) => u.name === 'm³');
+  const factor = new Map(uoms.map((u) => [String(u.id), num(u.factor)]));
+  const vols = await M(HM).findAll({ where, attributes: ['volume_unit_uom_id', [S.fn('SUM', S.col('volume_unit')), 'v']], group: ['volume_unit_uom_id'], raw: true });
+  const volume = vols.reduce((s, x) => s + num(x.v) * (m3 && factor.get(String(x.volume_unit_uom_id)) ? num(m3.factor) / factor.get(String(x.volume_unit_uom_id)) : 1), 0);
+  return [
+    { label: 'TEU', value: r2(t.teu_total) }, { label: 'Carriers', value: num(t.carriers) }, { label: 'Volume (m³)', value: Math.round(volume * 1000) / 1000 },
+    { label: 'Revenue', value: r2(t.estimated_revenue), type: 'money' }, { label: 'Cost', value: r2(t.estimated_cost), type: 'money' }, { label: 'Margin', value: r2(t.estimated_margin), type: 'money' },
+    { label: 'Margin %', value: pct(t.estimated_margin, t.estimated_revenue), type: 'percent' },
+  ];
+};
+// Bookings per transporter named on their routes.
+const transporters = async (range) => {
+  const RT = 'freight.master.shipment.route';
+  const by = new Map();
+  for (const r of await M(RT).findAll({ where: { transporter_name: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: '' }] } }, attributes: ['transporter_name', 'shipment_id'], raw: true })) by.set(r.transporter_name, (by.get(r.transporter_name) || new Set()).add(Number(r.shipment_id)));
+  const inPeriod = range ? new Set((await M(MM).findAll({ where: rangeWhere('shipment_date', range), attributes: ['id'], raw: true })).map((x) => x.id)) : null;
+  return [...by].map(([name, ids]) => [name, [...ids].filter((i) => !inPeriod || inPeriod.has(i))]).filter(([, ids]) => ids.length)
+    .sort((a, b) => b[1].length - a[1].length).slice(0, 5).map(([name, ids]) => ({ cells: [name, ids.length], open: { model: MM, name, domain: [['id', 'in', ids]] } }));
+};
+// Sales targets against what their agents did, one tab per parameter.
+const targetTables = async (range) => {
+  const ST = 'crm.sale.target';
+  const actualOf = require('./dpw-reports').targetActual;
+  if (!M(ST) || !actualOf) return [];
+  const day = (v) => String(v).slice(0, 10);
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+  const targets = (await orm().read(ST, await orm().search(ST, []))).filter((t) => t.date_from && t.date_to && (!range || (day(t.date_from) <= range[1] && day(t.date_to) >= range[0])));
+  const out = [];
+  for (const [key, label] of [['weight', 'Weight'], ['volume', 'Volume'], ['gross_revenue', 'Gross Revenue'], ['gross_margin', 'Gross Margin'], ['teu', 'TEUs'], ['quotation', 'Quotation']]) {
+    const rows = [];
+    for (const t of targets.filter((x) => x.target_parameter === key)) {
+      const full = [day(t.date_from), day(t.date_to)];
+      const p = range ? [full[0] > range[0] ? full[0] : range[0], full[1] < range[1] ? full[1] : range[1]] : full;
+      // A period that covers part of a target takes that share of it, by days.
+      const target = r2(num(t.target_value) * (days(...p) / days(...full)));
+      const actual = r2(await actualOf(t, p));
+      rows.push({ cells: [t.user_id ? t.user_id[1] : 'All agents', `${p[0]} to ${p[1]}`, target, actual, pct(actual, target)], open: { model: ST, res_id: t.id, name: t.name } });
+    }
+    out.push({ title: label, tab: 'Target vs Actual', empty: 'No sales target covers this period. Add targets under Sales Strategy.', columns: [text('Agent'), text('Period'), money('Target'), money('Actual'), { label: 'Achieved', type: 'percent' }], rows });
+  }
+  return out;
+};
+// Contacts by onboarding step and party category.
+const onboardingDashboard = async (range) => {
+  const partner = require('./partner');
+  const contacts = await partner.onboardingList();
+  const cats = [['Customer', 'Customers'], ['Vendor', 'Vendors'], [null, 'Other Contacts']];
+  const steps = [['draft', 'Draft'], ['sent', 'Onboarding Sent'], ['received', 'Onboarding Received']];
+  const inRange = (c) => c.state === 'draft' || !range || (c.date >= range[0] && c.date <= range[1]);
+  const inCat = (c, cat) => (cat ? c.types.includes(cat) : !c.types.includes('Customer') && !c.types.includes('Vendor'));
+  const row = (cat, title, [state, label]) => { const ids = contacts.filter((c) => c.state === state && inCat(c, cat) && inRange(c)).map((c) => c.id); return { cells: [label, ids.length], open: { model: 'res.partner', name: `${title} - ${label}`, domain: [['id', 'in', ids]] } }; };
+  return {
+    title: 'Onboarding Dashboard',
+    dashboard: true,
+    period: true,
+    kpis: steps.map(([state, label]) => ({ label, value: contacts.filter((c) => c.state === state && inRange(c)).length })),
+    tables: cats.map(([cat, title]) => countTable(title, 'Status', steps.map((s) => row(cat, title, s)))),
+  };
+};
+// One master job: its houses, then the master's own charges that were not
+// passed on to them.
+const masterProfitability = async (id) => {
+  const m = await M(MM).findByPk(Number(id) || 0, { raw: true });
+  if (!m) throw Object.assign(new Error('Master shipment not found'), { statusCode: 404 });
+  const houses = await M(HM).findAll({ where: { parent_id: String(m.id) }, order: [['id', 'ASC']], raw: true });
+  const names = await partnerNames(houses.map((h) => h.client_id));
+  const line = (label, customer, v, open) => ({ cells: [label, customer, r2(v[0]), r2(v[1]), r2(v[0] - v[1]), pct(v[0] - v[1], v[0]), r2(v[2]), r2(v[3]), r2(v[2] - v[3])], ...(open ? { open } : {}) });
+  const vals = houses.map((h) => [num(h.estimated_revenue), num(h.estimated_cost), num(h.received_revenue), num(h.paid_cost)]);
+  const rows = houses.map((h, i) => line(h.booking_nomination_no || h.name || `#${h.id}`, names.get(String(h.client_id)) || '', vals[i], { model: HM, res_id: h.id }));
+  const own = async (side) => {
+    const cm = `master.shipment.charge.${side}`;
+    const passed = new Set((await M(`house.shipment.charge.${side}`).findAll({ attributes: [`master_shipment_${side}_charge_id`], where: { [`master_shipment_${side}_charge_id`]: { [Op.ne]: null } }, raw: true })).map((x) => String(x[`master_shipment_${side}_charge_id`])));
+    return (await M(cm).findAll({ where: { master_shipment_id: String(m.id) }, raw: true })).filter((c) => !passed.has(String(c.id)));
+  };
+  const [rev, cost] = [await own('revenue'), await own('cost')];
+  const sum = (cs, k) => cs.reduce((s, c) => s + num(c[k]), 0);
+  if (rev.length || cost.length) { const v = [sum(rev, 'total_amount'), sum(cost, 'total_amount'), num(m.received_revenue), num(m.paid_cost)]; vals.push(v); rows.push(line('Master charges', '', v, { model: MM, res_id: m.id })); }
+  const total = vals.reduce((s, v) => s.map((x, i) => x + v[i]), [0, 0, 0, 0]);
+  rows.push({ ...line('Total', '', total), bold: true, total: true });
+  return { title: `Profitability - ${m.name || `Master #${m.id}`}`, noPeriod: true, empty: 'No house shipment or charge on this master yet.', columns: [text('Shipment'), text('Customer'), money('Estimated Revenue'), money('Estimated Cost'), money('Estimated Margin'), { label: 'Margin %', type: 'percent' }, money('Received Revenue'), money('Paid Cost'), money('Actual Margin')], rows };
+};
 
 // Charges whose product the company marks as custom duty, per shipment.
 const customDuty = async ({ from, to }) => {
@@ -377,12 +507,33 @@ const KINDS = {
   outstanding_customer: { model: 'account.move', run: (o) => statement({ ...o, kind: 'receivable', outstanding: true }) },
   outstanding_vendor: { model: 'account.move', run: (o) => statement({ ...o, kind: 'payable', outstanding: true }) },
   depreciation_schedule: { model: 'account.move', run: depreciation },
-  quote_dashboard: { model: 'shipment.quote', run: () => dashboard('Quote Dashboard', 'shipment.quote', { date: 'date', partner: 'client_id' }) },
-  shipment_dashboard: { model: 'freight.house.shipment', run: async () => dashboard('Shipment Dashboard', 'freight.house.shipment', { date: 'shipment_date', partner: 'client_id', extra: [await profitTable('freight.house.shipment', 'client_id', 'Profit by Customer')] }) },
-  carrier_booking_dashboard: { model: 'freight.master.shipment', run: () => dashboard('Carrier Booking Dashboard', 'freight.master.shipment', { date: 'shipment_date', partner: 'shipping_line_id' }) },
-  sales_dashboard: { model: 'crm.prospect.opportunity', run: () => dashboard('Sales Dashboard', 'crm.prospect.opportunity', { state: 'opportunity_type', date: 'date', partner: 'customer_id' }) },
-  sales_by_customer: { model: 'freight.house.shipment', run: async () => ({ title: 'Sales Report by Customer', dashboard: true, kpis: [], tables: [await profitTable('freight.house.shipment', 'client_id', 'Customers')] }) },
-  sales_by_carrier: { model: 'freight.house.shipment', run: async () => ({ title: 'Sales Report by Shipping Lines', dashboard: true, kpis: [], tables: [await profitTable('freight.house.shipment', 'shipping_line_id', 'Shipping Lines')] }) },
+  onboarding_dashboard: { model: 'partner.onboarding', run: ({ range }) => onboardingDashboard(range) },
+  quote_dashboard: {
+    model: QM,
+    run: async ({ range }) => dashboard('Quote Dashboard', QM, {
+      date: 'date', partner: 'client_id', range, extra: [countTable('Quotations per User', 'User', await countBy(QM, 'user_id', 'date', range)), countTable('Top 5 Trade Lanes', 'Trade Lane', await tradeLanes(range))],
+    }),
+  },
+  shipment_dashboard: { model: HM, run: async ({ range }) => dashboard('Shipment Dashboard', HM, { date: 'shipment_date', partner: 'client_id', range, kpis: await shipmentKpis(range), extra: [await profitTable(HM, 'client_id', 'Profit by Customer', range)] }) },
+  carrier_booking_dashboard: {
+    model: MM,
+    run: async ({ range }) => dashboard('Carrier Booking Dashboard', MM, {
+      date: 'shipment_date', partner: 'shipping_line_id', range, extra: [
+        countTable('Top 5 Carriers', 'Carrier', await topFive(MM, 'shipping_line_id', 'shipment_date', range)), countTable('Bookings per User', 'User', await countBy(MM, 'user_id', 'shipment_date', range)),
+        countTable('Top 5 Vessels', 'Vessel', await topFive(MM, 'vessel_id', 'shipment_date', range)), countTable('Top 5 Transporters', 'Transporter', await transporters(range)),
+      ],
+    }),
+  },
+  sales_dashboard: {
+    model: 'crm.prospect.opportunity',
+    run: async ({ range }) => {
+      const d = await dashboard('Dashboard - Target vs Actual', 'crm.prospect.opportunity', { state: 'opportunity_type', date: 'date', partner: 'customer_id', range });
+      return { ...d, kpis: [{ ...d.kpis[0], label: 'Opportunities' }], tables: [...await targetTables(range), ...d.tables] };
+    },
+  },
+  master_profitability: { model: MM, run: ({ q }) => masterProfitability(q.res_id) },
+  sales_by_customer: { model: HM, run: async ({ range }) => ({ title: 'Sales Report by Customer', dashboard: true, period: true, kpis: [], tables: [await profitTable(HM, 'client_id', 'Customers', range)] }) },
+  sales_by_carrier: { model: HM, run: async ({ range }) => ({ title: 'Sales Report by Shipping Lines', dashboard: true, period: true, kpis: [], tables: [await profitTable(HM, 'shipping_line_id', 'Shipping Lines', range)] }) },
   custom_duty: { model: 'freight.house.shipment', run: customDuty },
 };
 
@@ -391,8 +542,11 @@ const run = async (kind, q = {}) => {
   if (!k) throw Object.assign(new Error('Unknown report'), { statusCode: 404 });
   const to = q.date_to || today();
   const from = q.date_from || (['balance_sheet', 'aged_receivable', 'aged_payable', 'outstanding_customer', 'outstanding_vendor', 'depreciation_schedule'].includes(kind) ? null : yearStart(to));
-  const out = await k.run({ from, to, posted: q.posted !== '0' });
-  return { kind, options: { date_from: from, date_to: to, posted: q.posted !== '0' }, ...out };
+  for (const d of [q.date_from, q.date_to]) if (d && !/^\d{4}-\d\d-\d\d$/.test(d)) throw Object.assign(new Error('Enter the dates as YYYY-MM-DD.'), { statusCode: 422 });
+  // Dashboards show all time until a period is chosen.
+  const range = q.date_from || q.date_to ? [q.date_from || '1900-01-01', q.date_to || '2999-12-31'] : null;
+  const out = await k.run({ from, to, posted: q.posted !== '0', range, q });
+  return { kind, options: out.dashboard ? { date_from: q.date_from || '', date_to: q.date_to || '' } : { date_from: from, date_to: to, posted: q.posted !== '0' }, ...out };
 };
 
 /** Flatten a report for a spreadsheet. */

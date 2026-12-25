@@ -264,8 +264,9 @@ export const FieldWidget = ({
         if (widget === 'email' && value) return <a className="text-primary-600 text-[13px]" href={`mailto:${value}`}>{value}</a>;
         if (widget === 'url' && value) return <a className="text-primary-600 text-[13px] inline-flex items-center gap-1" href={value} target="_blank" rel="noreferrer">{value}<ExternalLink size={10} /></a>;
         if (widget === 'phone' && value) return <a className="text-primary-600 text-[13px]" href={`tel:${value}`}>{value}</a>;
-        return <span className="text-[13px]">{value || ''}</span>;
+        return <span className="text-[13px]">{node && /^(true|1)$/i.test(node.getAttribute('password') || '') && value ? '********' : value || ''}</span>;
       }
+      if (node && /^(true|1)$/i.test(node.getAttribute('password') || '')) return <input type="password" autoComplete="new-password" className={inputCls} value={value || ''} onChange={(e) => onChange(e.target.value)} />;
       if (widget === 'color_picker') return <input type="color" value={value || '#000000'} onChange={(e) => onChange(e.target.value)} />;
       return <input className={inputCls} placeholder={placeholder} value={value || ''} onChange={(e) => onChange(e.target.value)} />;
     }

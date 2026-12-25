@@ -21,6 +21,8 @@ const AccessRights = () => {
   const [editing, setEditing] = useState(null); // { user, groupIds }
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
+  const [contactSearch, setContactSearch] = useState('');
+  const [contacts, setContacts] = useState([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,7 +43,10 @@ const AccessRights = () => {
 
   const openEditor = async (user) => {
     const res = await guard(() => accessAPI.userGroups(user.id));
-    if (res) setEditing({ user, groupIds: res.data.data.groupIds });
+    if (!res) return;
+    const { groupIds, portalPartnerId, portalPartnerName } = res.data.data;
+    setEditing({ user, groupIds, contact: portalPartnerId ? [portalPartnerId, portalPartnerName] : null });
+    setContactSearch(''); setContacts([]);
   };
 
   const toggleGroup = (id) => setEditing((e) => ({
@@ -49,10 +54,19 @@ const AccessRights = () => {
     groupIds: e.groupIds.includes(id) ? e.groupIds.filter((g) => g !== id) : [...e.groupIds, id],
   }));
 
+  const portalIds = Object.values(byCategory).flat().filter((g) => /Portal User$/.test(g.name)).map((g) => g.id);
+  const isPortal = !!editing && editing.groupIds.some((id) => portalIds.includes(id));
+  const findContacts = async (text) => {
+    setContactSearch(text);
+    if (text.trim().length < 2) { setContacts([]); return; }
+    try { setContacts((await accessAPI.contacts(text.trim())).data.result || []); } catch { setContacts([]); }
+  };
+
   const saveGroups = async () => {
+    if (isPortal && !editing.contact) { toast.error('Choose the contact this portal login belongs to.'); return; }
     setSaving(true);
     try {
-      const res = await accessAPI.setUserGroups(editing.user.id, editing.groupIds);
+      const res = await accessAPI.setUserGroups(editing.user.id, editing.groupIds, isPortal ? editing.contact[0] : undefined);
       toast.success(res.data.message);
       setEditing(null);
       await load();
@@ -217,6 +231,27 @@ const AccessRights = () => {
                 <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 rounded">
                   This user is a platform administrator and bypasses the access matrix entirely.
                   Groups below are still recorded, but nothing is denied to them.
+                </div>
+              )}
+              {isPortal && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1" htmlFor="portal-contact">Portal contact</label>
+                  {editing.contact && (
+                    <p className="text-sm text-gray-800 mb-1">{editing.contact[1]}
+                      <button type="button" className="ml-2 text-blue-700 text-xs" onClick={() => setEditing((e) => ({ ...e, contact: null }))}>Change</button>
+                    </p>
+                  )}
+                  {!editing.contact && (
+                    <>
+                      <input id="portal-contact" value={contactSearch} onChange={(e) => findContacts(e.target.value)} placeholder="Search customers and vendors..."
+                        className="w-full px-3 py-1.5 border border-gray-300 rounded text-sm" />
+                      {contacts.map((c) => (
+                        <button key={c[0]} type="button" className="block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50"
+                          onClick={() => setEditing((e) => ({ ...e, contact: c }))}>{c[1]}</button>
+                      ))}
+                    </>
+                  )}
+                  <p className="text-xs text-gray-500 mt-1">The login sees only this contact's documents.</p>
                 </div>
               )}
               {Object.entries(byCategory).map(([category, groups]) => (

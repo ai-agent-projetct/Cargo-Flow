@@ -25,7 +25,7 @@ const Login = () => {
     const result = await login(data);
     setLoading(false);
     if (result.success) {
-      const dest = from || (result.user?.role === 'admin' || result.user?.is_staff ? '/admin/dashboard' : '/user/dashboard');
+      const dest = from || (result.user?.role === 'admin' || result.user?.is_staff ? '/admin/dashboard' : '/start');
       navigate(dest, { replace: true });
     }
   };

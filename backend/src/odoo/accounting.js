@@ -1222,4 +1222,4 @@ if (M('account.reconcile.model')) {
   button('account.reconcile.model', 'action_reconcile_stat', async (ids) => ({ type: 'ir.actions.act_window', id: 'm:account.move.line', name: 'Journal Items', res_model: 'account.move.line', domain: [['reconcile_model_id', 'in', ids]], views: [[false, 'list'], [false, 'form']] }));
 }
 
-module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany, postedOf };
+module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany, postedOf, chargeLine, openMoves };

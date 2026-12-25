@@ -282,16 +282,16 @@ if (own('opportunity.detail.report')) {
   button('opportunity.detail.report', 'cf_send_report', async (ids, kw) => {
     const to = String(kw.value || '').split(/[,;\s]+/).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
     if (!to.length) throw err(422, 'Enter at least one valid e-mail address.');
-    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) throw err(422, 'E-mail is not set up on this server (SMTP_HOST / SMTP_USER / SMTP_PASS in the backend .env).');
+    if (!(await require('./mailer').ready())) throw err(422, require('./mailer').NOT_SET);
     const [p, rows] = await build(ids);
     const x = out('xlsx', 'Opportunity Detail Report', `${p[0]} to ${p[1]}`, cols, rows, ['quotes']);
-    const res = await require('../utils/emailService').sendEmail({ to: to.join(','), subject: `Opportunity Detail Report ${p[0]} to ${p[1]}`, text: `Attached: ${rows.length} opportunities.`, attachments: [{ filename: x.download.filename, content: Buffer.from(x.download.content, 'base64') }] });
-    if (!res.success) throw err(502, `The e-mail could not be sent: ${res.error}`);
+    await require('./mailer').send({ to: to.join(','), subject: `Opportunity Detail Report ${p[0]} to ${p[1]}`, text: `Attached: ${rows.length} opportunities.`, attachments: [{ filename: x.download.filename, content: Buffer.from(x.download.content, 'base64') }] });
     return { type: 'cf.notify', message: `Sent to ${to.join(', ')}.` };
   });
 }
 
 // ── Sales targets ────────────────────────────────────────────────────────────
+let targetActual = null;
 if (own('crm.sale.target') && own('crm.sale.target.line')) {
   const ST = 'crm.sale.target';
   const STL = 'crm.sale.target.line';
@@ -312,23 +312,19 @@ if (own('crm.sale.target') && own('crm.sale.target.line')) {
   });
   // Actual per month from the salesperson's jobs (weight, volume, revenue,
   // margin, TEU) or quotes (count), in the target filters.
-  button(ST, 'action_recompute_actual_values', async (ids) => {
-    const t = (await orm().read(ST, [ids[0]]))[0];
-    const lines = await sr(STL, [['sale_target_id', '=', t.id]], ['date_from', 'date_to', 'target_parameter', 'user_id']);
-    if (!lines.length) throw err(422, 'Generate the monthly target lines first.');
+  targetActual = async (t, p) => {
     const filt = [...(idOf(t.transport_mode_id) ? [['transport_mode_id', '=', idOf(t.transport_mode_id)]] : []), ...(idOf(t.shipment_type_id) ? [['shipment_type_id', '=', idOf(t.shipment_type_id)]] : []), ...(idOf(t.cargo_type_id) ? [['cargo_type_id', '=', idOf(t.cargo_type_id)]] : [])];
     const user = idOf(t.user_id);
-    for (const l of lines) {
-      const p = [day(l.date_from), day(l.date_to)];
-      let v = 0;
-      if (t.target_parameter === 'quotation') v = (await orm().search(QM, [...inRange('date', p), ...filt, ...(user ? [['user_id', '=', user]] : [])])).length;
-      else {
-        const js = await sr(HM, [...inRange('shipment_date', p), ['state', '!=', 'cancelled'], ...filt, ...(user ? ['|', ['sales_agent_id', '=', user], ['user_id', '=', user]] : [])], ['gross_weight_unit', 'volume_unit', 'estimated_revenue', 'estimated_margin', 'teu_total']);
-        const k = { weight: 'gross_weight_unit', volume: 'volume_unit', gross_revenue: 'estimated_revenue', gross_margin: 'estimated_margin', teu: 'teu_total' }[t.target_parameter];
-        v = r2(js.reduce((s, j) => s + n(j[k]), 0));
-      }
-      await M(STL).update({ actual_value: v }, { where: { id: l.id } });
-    }
+    if (t.target_parameter === 'quotation') return (await orm().search(QM, [...inRange('date', p), ...filt, ...(user ? [['user_id', '=', user]] : [])])).length;
+    const js = await sr(HM, [...inRange('shipment_date', p), ['state', '!=', 'cancelled'], ...filt, ...(user ? ['|', ['sales_agent_id', '=', user], ['user_id', '=', user]] : [])], ['gross_weight_unit', 'volume_unit', 'estimated_revenue', 'estimated_margin', 'teu_total']);
+    const k = { weight: 'gross_weight_unit', volume: 'volume_unit', gross_revenue: 'estimated_revenue', gross_margin: 'estimated_margin', teu: 'teu_total' }[t.target_parameter];
+    return r2(js.reduce((s, j) => s + n(j[k]), 0));
+  };
+  button(ST, 'action_recompute_actual_values', async (ids) => {
+    const t = (await orm().read(ST, [ids[0]]))[0];
+    const lines = await sr(STL, [['sale_target_id', '=', t.id]], ['date_from', 'date_to']);
+    if (!lines.length) throw err(422, 'Generate the monthly target lines first.');
+    for (const l of lines) await M(STL).update({ actual_value: await targetActual(t, [day(l.date_from), day(l.date_to)]) }, { where: { id: l.id } });
     return { type: 'cf.notify', message: 'Actual values recomputed.' };
   });
   button(ST, 'action_download', async (ids) => {
@@ -444,4 +440,4 @@ for (const wm of ['etl.report.downloader.wizard', 'etl.account.downloader.wizard
   });
 }
 
-module.exports = { ETL, period };
+module.exports = { ETL, period, targetActual };

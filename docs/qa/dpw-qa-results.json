@@ -47,11 +47,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→INNSA",
-    "Enquiry logged as opportunity 355",
-    "Quote saved: SGP-2026-00307 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 442",
+    "Quote saved: SGP-2026-00392 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 481 created",
+    "Convert To Shipment: house 610 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -61,8 +61,8 @@
     "4 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00624 USD 3750; INV/2026/00625 AED 1867.5",
-    "Customer paid invoice INV/2026/00624 in full (in_payment)"
+    "Invoices posted: INV/2026/00769 USD 3750; INV/2026/00770 AED 1867.5",
+    "Customer paid invoice INV/2026/00769 in full (in_payment)"
    ],
    "checks": [
     {
@@ -101,7 +101,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00307",
+     "actual": "SGP-2026-00392",
      "pass": true,
      "defect": null
     },
@@ -149,7 +149,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 481",
+     "actual": "house 610",
      "pass": true,
      "defect": null
     },
@@ -173,7 +173,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00307-00350",
+     "actual": "SEA-SGP-2026-00392-00437",
      "pass": true,
      "defect": null
     },
@@ -339,7 +339,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00624 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00769 (USD) untaxed / VAT / total",
      "expected": "3750 / 0 / 3750",
      "actual": "3750 / 0 / 3750",
      "pass": true,
@@ -347,7 +347,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00625 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00770 (AED) untaxed / VAT / total",
      "expected": "1850 / 17.5 / 1867.5",
      "actual": "1850 / 17.5 / 1867.5",
      "pass": true,
@@ -421,7 +421,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",374,746504.56,557924.99,188579.57,486033.21,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",444,944897.59,708596.84,236300.75,615313.29,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_i",
      "pass": true,
      "defect": null
     },
@@ -487,11 +487,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA DEHAM→AEJEA / ROA AEJEA→AEDXB",
-    "Enquiry logged as opportunity 356",
-    "Quote saved: SGP-2026-00308 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 443",
+    "Quote saved: SGP-2026-00393 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 482 created",
+    "Convert To Shipment: house 611 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -501,8 +501,8 @@
     "4 revenue and 4 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → DSGVS → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00626 USD 2100; INV/2026/00627 AED 2002.5",
-    "Customer paid invoice INV/2026/00626 in full (in_payment)"
+    "Invoices posted: INV/2026/00771 USD 2100; INV/2026/00772 AED 2002.5",
+    "Customer paid invoice INV/2026/00771 in full (in_payment)"
    ],
    "checks": [
     {
@@ -517,7 +517,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00308",
+     "actual": "SGP-2026-00393",
      "pass": true,
      "defect": null
     },
@@ -565,7 +565,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 482",
+     "actual": "house 611",
      "pass": true,
      "defect": null
     },
@@ -573,7 +573,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00308-00351",
+     "actual": "SEA-SGP-2026-00393-00438",
      "pass": true,
      "defect": null
     },
@@ -739,7 +739,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00626 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00771 (USD) untaxed / VAT / total",
      "expected": "2100 / 0 / 2100",
      "actual": "2100 / 0 / 2100",
      "pass": true,
@@ -747,7 +747,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00627 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00772 (AED) untaxed / VAT / total",
      "expected": "1950 / 52.5 / 2002.5",
      "actual": "1950 / 52.5 / 2002.5",
      "pass": true,
@@ -821,7 +821,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",375,749134.96,560000.35,189134.61,489783.21,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",445,947527.99,710672.2,236855.79,619063.29,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -893,11 +893,11 @@
    ],
    "steps": [
     "House 1: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→SGSIN",
-    "House 1: Enquiry logged as opportunity 357",
-    "House 1: Quote saved: SGP-2026-00309 — 1 legs, 3 charge lines",
+    "House 1: Enquiry logged as opportunity 444",
+    "House 1: Quote saved: SGP-2026-00394 — 1 legs, 3 charge lines",
     "House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 1: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 1: Convert To Shipment: house 483 created",
+    "House 1: Convert To Shipment: house 612 created",
     "House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 1: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 1: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -905,24 +905,24 @@
     "House 1: 2 revenue and 1 cost charges came from the quote on conversion",
     "House 1: Milestones recorded leg by leg: BKNGCONFM → CRGARVCFS → DPRORG → ARVDEST → CRGDLV",
     "House 1: Workaround: status set with Change Status to completed",
-    "House 1: Invoices posted: INV/2026/00628 USD 885",
-    "House 1: Customer paid invoice INV/2026/00628 in full (in_payment)",
+    "House 1: Invoices posted: INV/2026/00773 USD 885",
+    "House 1: Customer paid invoice INV/2026/00773 in full (in_payment)",
     "House 2: Customer E2E-QA-Desert Retail FZE; SEA AEJEA→SGSIN",
-    "House 2: Enquiry logged as opportunity 358",
-    "House 2: Quote saved: SGP-2026-00310 — 1 legs, 3 charge lines",
+    "House 2: Enquiry logged as opportunity 445",
+    "House 2: Quote saved: SGP-2026-00395 — 1 legs, 3 charge lines",
     "House 2: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 2: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 2: Convert To Shipment: house 484 created",
+    "House 2: Convert To Shipment: house 613 created",
     "House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
-    "Houses 483, 484 attached by setting the master on each house",
+    "Houses 612, 613 attached by setting the master on each house",
     "House 2: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 2: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
     "House 2: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 2: 2 revenue and 1 cost charges came from the quote on conversion",
     "House 2: Milestones recorded leg by leg: BKNGCONFM → CRGARVCFS → DPRORG → ARVDEST → CRGDLV",
     "House 2: Workaround: status set with Change Status to completed",
-    "House 2: Invoices posted: INV/2026/00629 USD 385.95",
-    "House 2: Customer paid invoice INV/2026/00629 in full (in_payment)",
+    "House 2: Invoices posted: INV/2026/00774 USD 385.95",
+    "House 2: Customer paid invoice INV/2026/00774 in full (in_payment)",
     "\"Adjust to House\" on the master cost: houses' cost 144, 55.28 -> 144, 1655.28"
    ],
    "checks": [
@@ -938,7 +938,7 @@
      "area": "Quotation",
      "label": "House 1: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00309",
+     "actual": "SGP-2026-00394",
      "pass": true,
      "defect": null
     },
@@ -994,7 +994,7 @@
      "area": "Booking",
      "label": "House 1: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 483",
+     "actual": "house 612",
      "pass": true,
      "defect": null
     },
@@ -1002,7 +1002,7 @@
      "area": "Job file",
      "label": "House 1: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00309-00352",
+     "actual": "SEA-SGP-2026-00394-00439",
      "pass": true,
      "defect": null
     },
@@ -1144,7 +1144,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 1: Invoice INV/2026/00628 (USD) untaxed / VAT / total",
+     "label": "House 1: Invoice INV/2026/00773 (USD) untaxed / VAT / total",
      "expected": "885 / 0 / 885",
      "actual": "885 / 0 / 885",
      "pass": true,
@@ -1218,7 +1218,7 @@
      "area": "Reports",
      "label": "House 1: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",376,750019.96,560144.35,189875.61,491883.21,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",446,948412.99,710816.2,237596.79,621163.29,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -1282,7 +1282,7 @@
      "area": "Quotation",
      "label": "House 2: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00310",
+     "actual": "SGP-2026-00395",
      "pass": true,
      "defect": null
     },
@@ -1338,7 +1338,7 @@
      "area": "Booking",
      "label": "House 2: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 484",
+     "actual": "house 613",
      "pass": true,
      "defect": null
     },
@@ -1346,7 +1346,7 @@
      "area": "Job file",
      "label": "House 2: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00310-00353",
+     "actual": "SEA-SGP-2026-00395-00440",
      "pass": true,
      "defect": null
     },
@@ -1394,7 +1394,7 @@
      "area": "Master",
      "label": "\"Create Master Shipment\" from the house",
      "expected": "master created and house attached",
-     "actual": "master 41",
+     "actual": "master 55",
      "pass": true,
      "defect": null
     },
@@ -1512,7 +1512,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 2: Invoice INV/2026/00629 (USD) untaxed / VAT / total",
+     "label": "House 2: Invoice INV/2026/00774 (USD) untaxed / VAT / total",
      "expected": "385.95 / 0 / 385.95",
      "actual": "385.95 / 0 / 385.95",
      "pass": true,
@@ -1586,7 +1586,7 @@
      "area": "Reports",
      "label": "House 2: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Desert Retail FZE\",27,5948.1,16409.78,-10461.68,5562.15,0]",
+     "actual": "[\"E2E-QA-Desert Retail FZE\",33,7464.99,21824.42,-14359.43,7079.04,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Desert Retail FZE\",\"domain\":[[\"client_id\",\"",
      "pass": true,
      "defect": null
     },
@@ -1650,7 +1650,7 @@
      "area": "Master",
      "label": "Vendor bill from the master cost",
      "expected": "bill posted",
-     "actual": "bill 2048",
+     "actual": "bill 2517",
      "pass": true,
      "defect": null
     },
@@ -1676,14 +1676,14 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AESHJ→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 359",
-    "Quote saved: SGP-2026-00311 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 446",
+    "Quote saved: SGP-2026-00396 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 485 created",
+    "Convert To Shipment: house 614 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
-    "Houses 485 attached by setting the master on each house",
-    "MAWB 176-69044566 assigned to the master",
+    "Houses 614 attached by setting the master on each house",
+    "MAWB 176-38077093 assigned to the master",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
     "Print Packing list: \"Packing List\" printed, 3 KB PDF",
@@ -1692,8 +1692,8 @@
     "4 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00630 USD 1475; INV/2026/00631 AED 712.5",
-    "Customer paid invoice INV/2026/00630 in full (in_payment)"
+    "Invoices posted: INV/2026/00775 USD 1475; INV/2026/00776 AED 712.5",
+    "Customer paid invoice INV/2026/00775 in full (in_payment)"
    ],
    "checks": [
     {
@@ -1708,7 +1708,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00311",
+     "actual": "SGP-2026-00396",
      "pass": true,
      "defect": null
     },
@@ -1764,7 +1764,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 485",
+     "actual": "house 614",
      "pass": true,
      "defect": null
     },
@@ -1772,7 +1772,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00311-00354",
+     "actual": "AIR-SGP-2026-00396-00441",
      "pass": true,
      "defect": null
     },
@@ -1828,7 +1828,7 @@
      "area": "Master",
      "label": "\"Create Master Shipment\" from the house",
      "expected": "master created and house attached",
-     "actual": "master 42",
+     "actual": "master 56",
      "pass": true,
      "defect": null
     },
@@ -1852,7 +1852,7 @@
      "area": "MAWB",
      "label": "MAWB taken from stock and marked used on the master",
      "expected": "MAWB number assigned, stock line used",
-     "actual": "Fetch MAWB Stocks: ok; picked 176-69044566: status used -> used, linked master 42",
+     "actual": "Fetch MAWB Stocks: ok; picked 176-38077093: status used -> used, linked master 56",
      "pass": true,
      "defect": null
     },
@@ -1986,7 +1986,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00630 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00775 (USD) untaxed / VAT / total",
      "expected": "1475 / 0 / 1475",
      "actual": "1475 / 0 / 1475",
      "pass": true,
@@ -1994,7 +1994,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00631 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00776 (AED) untaxed / VAT / total",
      "expected": "700 / 12.5 / 712.5",
      "actual": "700 / 12.5 / 712.5",
      "pass": true,
@@ -2068,7 +2068,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",377,751685.36,561354.75,190330.61,492768.21,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",447,950078.39,712026.6,238051.79,622048.29,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -2134,11 +2134,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; AIR FRCDG→AEDXB / ROA AEDXB→AEJEA",
-    "Enquiry logged as opportunity 360",
-    "Quote saved: SGP-2026-00312 — 2 legs, 3 charge lines",
+    "Enquiry logged as opportunity 447",
+    "Quote saved: SGP-2026-00397 — 2 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 486 created",
+    "Convert To Shipment: house 615 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
@@ -2148,8 +2148,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00632 USD 1710; INV/2026/00633 AED 665",
-    "Customer paid invoice INV/2026/00632 in full (in_payment)"
+    "Invoices posted: INV/2026/00777 USD 1710; INV/2026/00778 AED 665",
+    "Customer paid invoice INV/2026/00777 in full (in_payment)"
    ],
    "checks": [
     {
@@ -2164,7 +2164,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00312",
+     "actual": "SGP-2026-00397",
      "pass": true,
      "defect": null
     },
@@ -2220,7 +2220,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 486",
+     "actual": "house 615",
      "pass": true,
      "defect": null
     },
@@ -2228,7 +2228,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00312-00355",
+     "actual": "AIR-SGP-2026-00397-00442",
      "pass": true,
      "defect": null
     },
@@ -2410,7 +2410,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00632 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00777 (USD) untaxed / VAT / total",
      "expected": "1710 / 0 / 1710",
      "actual": "1710 / 0 / 1710",
      "pass": true,
@@ -2418,7 +2418,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00633 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00778 (AED) untaxed / VAT / total",
      "expected": "650 / 15 / 665",
      "actual": "650 / 15 / 665",
      "pass": true,
@@ -2492,7 +2492,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",378,753572.16,562813.55,190758.61,494243.21,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",448,951965.19,713485.4,238479.79,623523.29,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -2558,11 +2558,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→AEAUH",
-    "Enquiry logged as opportunity 361",
-    "Quote saved: SGP-2026-00313 — 1 legs, 1 charge lines",
+    "Enquiry logged as opportunity 448",
+    "Quote saved: SGP-2026-00398 — 1 legs, 1 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 487 created",
+    "Convert To Shipment: house 616 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
     "Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
@@ -2570,8 +2570,8 @@
     "1 revenue and 1 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00634 AED 1890",
-    "Customer paid invoice INV/2026/00634 in full (in_payment)"
+    "Invoices posted: INV/2026/00779 AED 1890",
+    "Customer paid invoice INV/2026/00779 in full (in_payment)"
    ],
    "checks": [
     {
@@ -2586,7 +2586,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00313",
+     "actual": "SGP-2026-00398",
      "pass": true,
      "defect": null
     },
@@ -2634,7 +2634,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 487",
+     "actual": "house 616",
      "pass": true,
      "defect": null
     },
@@ -2642,7 +2642,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00313-00356",
+     "actual": "ROA-SGP-2026-00398-00443",
      "pass": true,
      "defect": null
     },
@@ -2776,7 +2776,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00634 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00779 (AED) untaxed / VAT / total",
      "expected": "1800 / 90 / 1890",
      "actual": "1800 / 90 / 1890",
      "pass": true,
@@ -2850,7 +2850,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",379,754061.76,563180.75,190881.01,495953.21,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",449,952454.79,713852.6,238602.19,625233.29,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -2920,11 +2920,11 @@
    ],
    "steps": [
     "House 1: Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEAUH",
-    "House 1: Enquiry logged as opportunity 362",
-    "House 1: Quote saved: SGP-2026-00314 — 1 legs, 1 charge lines",
+    "House 1: Enquiry logged as opportunity 449",
+    "House 1: Quote saved: SGP-2026-00399 — 1 legs, 1 charge lines",
     "House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 1: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 1: Convert To Shipment: house 488 created",
+    "House 1: Convert To Shipment: house 617 created",
     "House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 1: Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
     "House 1: Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
@@ -2932,24 +2932,24 @@
     "House 1: 1 revenue and 0 cost charges came from the quote on conversion",
     "House 1: Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "House 1: Workaround: status set with Change Status to completed",
-    "House 1: Invoices posted: INV/2026/00635 AED 924",
-    "House 1: Customer paid invoice INV/2026/00635 in full (in_payment)",
+    "House 1: Invoices posted: INV/2026/00780 AED 924",
+    "House 1: Customer paid invoice INV/2026/00780 in full (in_payment)",
     "House 2: Customer E2E-QA-Desert Retail FZE; ROA AESHJ→AEAUH",
-    "House 2: Enquiry logged as opportunity 363",
-    "House 2: Quote saved: SGP-2026-00315 — 1 legs, 1 charge lines",
+    "House 2: Enquiry logged as opportunity 450",
+    "House 2: Quote saved: SGP-2026-00400 — 1 legs, 1 charge lines",
     "House 2: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 2: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 2: Convert To Shipment: house 489 created",
+    "House 2: Convert To Shipment: house 618 created",
     "House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
-    "Houses 488, 489 attached by setting the master on each house",
+    "Houses 617, 618 attached by setting the master on each house",
     "House 2: Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
     "House 2: Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
     "House 2: Print Packing list: \"Packing List\" printed, 3 KB PDF",
     "House 2: 1 revenue and 0 cost charges came from the quote on conversion",
     "House 2: Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "House 2: Workaround: status set with Change Status to completed",
-    "House 2: Invoices posted: INV/2026/00636 AED 462",
-    "House 2: Customer paid invoice INV/2026/00636 in full (in_payment)",
+    "House 2: Invoices posted: INV/2026/00781 AED 462",
+    "House 2: Customer paid invoice INV/2026/00781 in full (in_payment)",
     "\"Adjust to House\" on the master cost: houses' cost 0, 0 -> 149.6, 149.6"
    ],
    "checks": [
@@ -2965,7 +2965,7 @@
      "area": "Quotation",
      "label": "House 1: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00314",
+     "actual": "SGP-2026-00399",
      "pass": true,
      "defect": null
     },
@@ -3013,7 +3013,7 @@
      "area": "Booking",
      "label": "House 1: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 488",
+     "actual": "house 617",
      "pass": true,
      "defect": null
     },
@@ -3021,7 +3021,7 @@
      "area": "Job file",
      "label": "House 1: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00314-00357",
+     "actual": "ROA-SGP-2026-00399-00444",
      "pass": true,
      "defect": null
     },
@@ -3155,7 +3155,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 1: Invoice INV/2026/00635 (AED) untaxed / VAT / total",
+     "label": "House 1: Invoice INV/2026/00780 (AED) untaxed / VAT / total",
      "expected": "880 / 44 / 924",
      "actual": "880 / 44 / 924",
      "pass": true,
@@ -3197,7 +3197,7 @@
      "area": "Reports",
      "label": "House 1: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",380,754301.12,563180.75,191120.37,496442.81,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",450,952694.15,713852.6,238841.55,625722.89,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -3261,7 +3261,7 @@
      "area": "Quotation",
      "label": "House 2: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00315",
+     "actual": "SGP-2026-00400",
      "pass": true,
      "defect": null
     },
@@ -3309,7 +3309,7 @@
      "area": "Booking",
      "label": "House 2: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 489",
+     "actual": "house 618",
      "pass": true,
      "defect": null
     },
@@ -3317,7 +3317,7 @@
      "area": "Job file",
      "label": "House 2: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00315-00358",
+     "actual": "ROA-SGP-2026-00400-00445",
      "pass": true,
      "defect": null
     },
@@ -3357,7 +3357,7 @@
      "area": "Master",
      "label": "\"Create Master Shipment\" from the house",
      "expected": "master created and house attached",
-     "actual": "master 43",
+     "actual": "master 57",
      "pass": true,
      "defect": null
     },
@@ -3475,7 +3475,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 2: Invoice INV/2026/00636 (AED) untaxed / VAT / total",
+     "label": "House 2: Invoice INV/2026/00781 (AED) untaxed / VAT / total",
      "expected": "440 / 22 / 462",
      "actual": "440 / 22 / 462",
      "pass": true,
@@ -3517,7 +3517,7 @@
      "area": "Reports",
      "label": "House 2: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Desert Retail FZE\",28,6067.78,18009.78,-11942,5948.1,0]",
+     "actual": "[\"E2E-QA-Desert Retail FZE\",34,7584.67,23424.42,-15839.75,7464.99,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Desert Retail FZE\",\"domain\":[[\"client_id\",\"",
      "pass": true,
      "defect": null
     },
@@ -3581,7 +3581,7 @@
      "area": "Master",
      "label": "Vendor bill from the master cost",
      "expected": "bill posted",
-     "actual": "bill 2068",
+     "actual": "bill 2537",
      "pass": true,
      "defect": null
     },
@@ -3607,11 +3607,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→SARUH",
-    "Enquiry logged as opportunity 364",
-    "Quote saved: SGP-2026-00316 — 1 legs, 3 charge lines",
+    "Enquiry logged as opportunity 451",
+    "Quote saved: SGP-2026-00401 — 1 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 490 created",
+    "Convert To Shipment: house 619 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
     "Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
@@ -3620,8 +3620,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → CUSREL → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00637 AED 5567.5; INV/2026/00638 USD 320",
-    "Customer paid invoice INV/2026/00637 in full (in_payment)"
+    "Invoices posted: INV/2026/00782 AED 5567.5; INV/2026/00783 USD 320",
+    "Customer paid invoice INV/2026/00782 in full (in_payment)"
    ],
    "checks": [
     {
@@ -3636,7 +3636,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00316",
+     "actual": "SGP-2026-00401",
      "pass": true,
      "defect": null
     },
@@ -3684,7 +3684,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 490",
+     "actual": "house 619",
      "pass": true,
      "defect": null
     },
@@ -3692,7 +3692,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00316-00359",
+     "actual": "ROA-SGP-2026-00401-00446",
      "pass": true,
      "defect": null
     },
@@ -3842,7 +3842,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00637 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00782 (AED) untaxed / VAT / total",
      "expected": "5550 / 17.5 / 5567.5",
      "actual": "5550 / 17.5 / 5567.5",
      "pass": true,
@@ -3850,7 +3850,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00638 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00783 (USD) untaxed / VAT / total",
      "expected": "320 / 0 / 320",
      "actual": "320 / 0 / 320",
      "pass": true,
@@ -3924,7 +3924,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",381,756130.72,564749.95,191380.77,496682.17,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",451,954523.75,715421.8,239101.95,625962.25,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -3990,11 +3990,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEAUH→AEJEA / SEA AEJEA→NLRTM",
-    "Enquiry logged as opportunity 365",
-    "Quote saved: SGP-2026-00317 — 2 legs, 2 charge lines",
+    "Enquiry logged as opportunity 452",
+    "Quote saved: SGP-2026-00402 — 2 legs, 2 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 491 created",
+    "Convert To Shipment: house 620 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -4004,8 +4004,8 @@
     "2 revenue and 2 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00639 AED 1200; INV/2026/00640 USD 2600",
-    "Customer paid invoice INV/2026/00639 in full (in_payment)"
+    "Invoices posted: INV/2026/00784 AED 1200; INV/2026/00785 USD 2600",
+    "Customer paid invoice INV/2026/00784 in full (in_payment)"
    ],
    "checks": [
     {
@@ -4020,7 +4020,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00317",
+     "actual": "SGP-2026-00402",
      "pass": true,
      "defect": null
     },
@@ -4068,7 +4068,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 491",
+     "actual": "house 620",
      "pass": true,
      "defect": null
     },
@@ -4076,7 +4076,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00317-00360",
+     "actual": "SEA-SGP-2026-00402-00447",
      "pass": true,
      "defect": null
     },
@@ -4242,7 +4242,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00639 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00784 (AED) untaxed / VAT / total",
      "expected": "1200 / 0 / 1200",
      "actual": "1200 / 0 / 1200",
      "pass": true,
@@ -4250,7 +4250,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00640 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00785 (USD) untaxed / VAT / total",
      "expected": "2600 / 0 / 2600",
      "actual": "2600 / 0 / 2600",
      "pass": true,
@@ -4324,7 +4324,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",382,759057.12,566994.75,192062.37,498191.77,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",452,957450.15,717666.6,239783.55,627471.85,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -4390,11 +4390,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA CNSHA→AEJEA / ROA AEJEA→AEAUH",
-    "Enquiry logged as opportunity 366",
-    "Quote saved: SGP-2026-00318 — 2 legs, 3 charge lines",
+    "Enquiry logged as opportunity 453",
+    "Quote saved: SGP-2026-00403 — 2 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 492 created",
+    "Convert To Shipment: house 621 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -4404,8 +4404,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00641 USD 3000; INV/2026/00642 AED 1972.5",
-    "Customer paid invoice INV/2026/00641 in full (in_payment)"
+    "Invoices posted: INV/2026/00786 USD 3000; INV/2026/00787 AED 1972.5",
+    "Customer paid invoice INV/2026/00786 in full (in_payment)"
    ],
    "checks": [
     {
@@ -4420,7 +4420,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00318",
+     "actual": "SGP-2026-00403",
      "pass": true,
      "defect": null
     },
@@ -4468,7 +4468,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 492",
+     "actual": "house 621",
      "pass": true,
      "defect": null
     },
@@ -4476,7 +4476,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00318-00361",
+     "actual": "SEA-SGP-2026-00403-00448",
      "pass": true,
      "defect": null
     },
@@ -4642,7 +4642,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00641 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00786 (USD) untaxed / VAT / total",
      "expected": "3000 / 0 / 3000",
      "actual": "3000 / 0 / 3000",
      "pass": true,
@@ -4650,7 +4650,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00642 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00787 (AED) untaxed / VAT / total",
      "expected": "1950 / 22.5 / 1972.5",
      "actual": "1950 / 22.5 / 1972.5",
      "pass": true,
@@ -4724,7 +4724,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",383,762587.52,569661.95,192925.57,498518.17,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",453,960980.55,720333.8,240646.75,627798.25,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -4790,11 +4790,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Pharma Distribution LLC; ROA AEAUH→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 367",
-    "Quote saved: SGP-2026-00319 — 2 legs, 2 charge lines",
+    "Enquiry logged as opportunity 454",
+    "Quote saved: SGP-2026-00404 — 2 legs, 2 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 493 created",
+    "Convert To Shipment: house 622 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
@@ -4804,8 +4804,8 @@
     "2 revenue and 2 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00643 AED 500; INV/2026/00644 USD 840",
-    "Customer paid invoice INV/2026/00643 in full (in_payment)"
+    "Invoices posted: INV/2026/00788 AED 500; INV/2026/00789 USD 840",
+    "Customer paid invoice INV/2026/00788 in full (in_payment)"
    ],
    "checks": [
     {
@@ -4820,7 +4820,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00319",
+     "actual": "SGP-2026-00404",
      "pass": true,
      "defect": null
     },
@@ -4876,7 +4876,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 493",
+     "actual": "house 622",
      "pass": true,
      "defect": null
     },
@@ -4884,7 +4884,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00319-00362",
+     "actual": "AIR-SGP-2026-00404-00449",
      "pass": true,
      "defect": null
     },
@@ -5066,7 +5066,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00643 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00788 (AED) untaxed / VAT / total",
      "expected": "500 / 0 / 500",
      "actual": "500 / 0 / 500",
      "pass": true,
@@ -5074,7 +5074,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00644 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00789 (USD) untaxed / VAT / total",
      "expected": "840 / 0 / 840",
      "actual": "840 / 0 / 840",
      "pass": true,
@@ -5148,7 +5148,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Pharma Distribution LLC\",27,17322.15,12630.5,4691.65,7106.15,0]",
+     "actual": "[\"E2E-QA-Pharma Distribution LLC\",33,21780.15,15880.1,5900.05,9044.15,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Pharma Distribution LLC\",\"domain\":[[\"cl",
      "pass": true,
      "defect": null
     },
@@ -5214,11 +5214,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; AIR FRCDG→AEDXB / ROA AEDXB→OMMCT",
-    "Enquiry logged as opportunity 368",
-    "Quote saved: SGP-2026-00320 — 2 legs, 3 charge lines",
+    "Enquiry logged as opportunity 455",
+    "Quote saved: SGP-2026-00405 — 2 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 494 created",
+    "Convert To Shipment: house 623 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
@@ -5228,8 +5228,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → DPRTK → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00645 USD 3240; INV/2026/00646 AED 2530",
-    "Customer paid invoice INV/2026/00645 in full (in_payment)"
+    "Invoices posted: INV/2026/00790 USD 3240; INV/2026/00791 AED 2530",
+    "Customer paid invoice INV/2026/00790 in full (in_payment)"
    ],
    "checks": [
     {
@@ -5244,7 +5244,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00320",
+     "actual": "SGP-2026-00405",
      "pass": true,
      "defect": null
     },
@@ -5300,7 +5300,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 494",
+     "actual": "house 623",
      "pass": true,
      "defect": null
     },
@@ -5308,7 +5308,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00320-00363",
+     "actual": "AIR-SGP-2026-00405-00450",
      "pass": true,
      "defect": null
     },
@@ -5490,7 +5490,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00645 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00790 (USD) untaxed / VAT / total",
      "expected": "3240 / 0 / 3240",
      "actual": "3240 / 0 / 3240",
      "pass": true,
@@ -5498,7 +5498,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00646 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00791 (AED) untaxed / VAT / total",
      "expected": "2500 / 30 / 2530",
      "actual": "2500 / 30 / 2530",
      "pass": true,
@@ -5572,7 +5572,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",384,766507.52,572734.35,193773.17,501518.17,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",454,964900.55,723406.2,241494.35,630798.25,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -5638,11 +5638,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA CNSHA→AEJEA / ROA AEJEA→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 369",
-    "Quote saved: SGP-2026-00321 — 3 legs, 3 charge lines",
+    "Enquiry logged as opportunity 456",
+    "Quote saved: SGP-2026-00406 — 3 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 495 created",
+    "Convert To Shipment: house 624 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -5652,8 +5652,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00647 USD 1264; INV/2026/00648 AED 400",
-    "Customer paid invoice INV/2026/00647 in full (in_payment)"
+    "Invoices posted: INV/2026/00792 USD 1264; INV/2026/00793 AED 400",
+    "Customer paid invoice INV/2026/00792 in full (in_payment)"
    ],
    "checks": [
     {
@@ -5668,7 +5668,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00321",
+     "actual": "SGP-2026-00406",
      "pass": true,
      "defect": null
     },
@@ -5724,7 +5724,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 495",
+     "actual": "house 624",
      "pass": true,
      "defect": null
     },
@@ -5732,7 +5732,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00321-00364",
+     "actual": "SEA-SGP-2026-00406-00451",
      "pass": true,
      "defect": null
     },
@@ -5914,7 +5914,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00647 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00792 (USD) untaxed / VAT / total",
      "expected": "1264 / 0 / 1264",
      "actual": "1264 / 0 / 1264",
      "pass": true,
@@ -5922,7 +5922,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00648 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00793 (AED) untaxed / VAT / total",
      "expected": "400 / 0 / 400",
      "actual": "400 / 0 / 400",
      "pass": true,
@@ -5996,7 +5996,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",385,767880.32,573738.35,194141.97,504758.17,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",455,966273.35,724410.2,241863.15,634038.25,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -6062,11 +6062,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→NLRTM / ROA NLRTM→DEHAM",
-    "Enquiry logged as opportunity 370",
-    "Quote saved: SGP-2026-00322 — 3 legs, 3 charge lines",
+    "Enquiry logged as opportunity 457",
+    "Quote saved: SGP-2026-00407 — 3 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 496 created",
+    "Convert To Shipment: house 625 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -6076,8 +6076,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CUSREL → DPRTK → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00649 AED 1300; INV/2026/00650 USD 2400; INV/2026/00651 EUR 950",
-    "Customer paid invoice INV/2026/00649 in full (in_payment)"
+    "Invoices posted: INV/2026/00794 AED 1300; INV/2026/00795 USD 2400; INV/2026/00796 EUR 950",
+    "Customer paid invoice INV/2026/00794 in full (in_payment)"
    ],
    "checks": [
     {
@@ -6092,7 +6092,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00322",
+     "actual": "SGP-2026-00407",
      "pass": true,
      "defect": null
     },
@@ -6140,7 +6140,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 496",
+     "actual": "house 625",
      "pass": true,
      "defect": null
     },
@@ -6148,7 +6148,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00322-00365",
+     "actual": "SEA-SGP-2026-00407-00452",
      "pass": true,
      "defect": null
     },
@@ -6314,7 +6314,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00649 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00794 (AED) untaxed / VAT / total",
      "expected": "1300 / 0 / 1300",
      "actual": "1300 / 0 / 1300",
      "pass": true,
@@ -6322,7 +6322,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00650 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00795 (USD) untaxed / VAT / total",
      "expected": "2400 / 0 / 2400",
      "actual": "2400 / 0 / 2400",
      "pass": true,
@@ -6330,7 +6330,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00651 (EUR) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00796 (EUR) untaxed / VAT / total",
      "expected": "950 / 0 / 950",
      "actual": "950 / 0 / 950",
      "pass": true,
@@ -6404,7 +6404,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",386,771655.17,576620.75,195034.42,506022.17,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",456,970048.2,727292.6,242755.6,635302.25,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id\",",
      "pass": true,
      "defect": null
     },
@@ -6470,11 +6470,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA SARUH→SADMM / SEA SADMM→AEJEA / ROA AEJEA→AEDXB / AIR AEDXB→GBLHR",
-    "Enquiry logged as opportunity 371",
-    "Quote saved: SGP-2026-00323 — 4 legs, 4 charge lines",
+    "Enquiry logged as opportunity 458",
+    "Quote saved: SGP-2026-00408 — 4 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 497 created",
+    "Convert To Shipment: house 626 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 4 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -6484,8 +6484,8 @@
     "4 revenue and 4 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00652 AED 3050; INV/2026/00653 USD 6820.8",
-    "Customer paid invoice INV/2026/00652 in full (in_payment)"
+    "Invoices posted: INV/2026/00797 AED 3050; INV/2026/00798 USD 6820.8",
+    "Customer paid invoice INV/2026/00797 in full (in_payment)"
    ],
    "checks": [
     {
@@ -6500,7 +6500,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00323",
+     "actual": "SGP-2026-00408",
      "pass": true,
      "defect": null
     },
@@ -6556,7 +6556,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 497",
+     "actual": "house 626",
      "pass": true,
      "defect": null
     },
@@ -6564,7 +6564,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00323-00366",
+     "actual": "SEA-SGP-2026-00408-00453",
      "pass": true,
      "defect": null
     },
@@ -6746,7 +6746,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00652 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00797 (AED) untaxed / VAT / total",
      "expected": "3050 / 0 / 3050",
      "actual": "3050 / 0 / 3050",
      "pass": true,
@@ -6754,7 +6754,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00653 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00798 (USD) untaxed / VAT / total",
      "expected": "6820.8 / 0 / 6820.8",
      "actual": "6820.8 / 0 / 6820.8",
      "pass": true,
@@ -6828,7 +6828,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",387,779305.57,582447.63,196857.94,506375.77,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",457,977698.6,733119.48,244579.12,635655.85,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -6894,11 +6894,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AESHJ→AEDXB / AIR AEDXB→SGSIN / SEA SGSIN→NLRTM / ROA NLRTM→DEHAM",
-    "Enquiry logged as opportunity 372",
-    "Quote saved: SGP-2026-00324 — 4 legs, 4 charge lines",
+    "Enquiry logged as opportunity 459",
+    "Quote saved: SGP-2026-00409 — 4 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 498 created",
+    "Convert To Shipment: house 627 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 4 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -6908,8 +6908,8 @@
     "4 revenue and 4 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00654 AED 400; INV/2026/00655 USD 3650; INV/2026/00656 EUR 480",
-    "Customer paid invoice INV/2026/00654 in full (in_payment)"
+    "Invoices posted: INV/2026/00799 AED 400; INV/2026/00800 USD 3650; INV/2026/00801 EUR 480",
+    "Customer paid invoice INV/2026/00799 in full (in_payment)"
    ],
    "checks": [
     {
@@ -6924,7 +6924,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00324",
+     "actual": "SGP-2026-00409",
      "pass": true,
      "defect": null
     },
@@ -6980,7 +6980,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 498",
+     "actual": "house 627",
      "pass": true,
      "defect": null
     },
@@ -6988,7 +6988,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00324-00367",
+     "actual": "SEA-SGP-2026-00409-00454",
      "pass": true,
      "defect": null
     },
@@ -7170,7 +7170,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00654 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00799 (AED) untaxed / VAT / total",
      "expected": "400 / 0 / 400",
      "actual": "400 / 0 / 400",
      "pass": true,
@@ -7178,7 +7178,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00655 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00800 (USD) untaxed / VAT / total",
      "expected": "3650 / 0 / 3650",
      "actual": "3650 / 0 / 3650",
      "pass": true,
@@ -7186,7 +7186,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00656 (EUR) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00801 (EUR) untaxed / VAT / total",
      "expected": "480 / 0 / 480",
      "actual": "480 / 0 / 480",
      "pass": true,
@@ -7260,7 +7260,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",388,783580.37,585710.79,197869.58,507205.37,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",458,981973.4,736382.64,245590.76,636485.45,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -7326,11 +7326,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→SGSIN / SEA SGSIN→CNSHA",
-    "Enquiry logged as opportunity 373",
-    "Quote saved: SGP-2026-00325 — 3 legs, 3 charge lines",
+    "Enquiry logged as opportunity 460",
+    "Quote saved: SGP-2026-00410 — 3 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 499 created",
+    "Convert To Shipment: house 628 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -7340,8 +7340,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00657 AED 1300; INV/2026/00658 USD 2200",
-    "Customer paid invoice INV/2026/00657 in full (in_payment)"
+    "Invoices posted: INV/2026/00802 AED 1300; INV/2026/00803 USD 2200",
+    "Customer paid invoice INV/2026/00802 in full (in_payment)"
    ],
    "checks": [
     {
@@ -7356,7 +7356,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00325",
+     "actual": "SGP-2026-00410",
      "pass": true,
      "defect": null
     },
@@ -7404,7 +7404,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 499",
+     "actual": "house 628",
      "pass": true,
      "defect": null
     },
@@ -7412,7 +7412,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00325-00368",
+     "actual": "SEA-SGP-2026-00410-00455",
      "pass": true,
      "defect": null
     },
@@ -7578,7 +7578,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00657 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00802 (AED) untaxed / VAT / total",
      "expected": "1300 / 0 / 1300",
      "actual": "1300 / 0 / 1300",
      "pass": true,
@@ -7586,7 +7586,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00658 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00803 (USD) untaxed / VAT / total",
      "expected": "2200 / 0 / 2200",
      "actual": "2200 / 0 / 2200",
      "pass": true,
@@ -7660,7 +7660,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",389,786133.97,587639.19,198494.78,507314.17,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",459,984527,738311.04,246215.96,636594.25,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id\",",
      "pass": true,
      "defect": null
     },
@@ -7744,11 +7744,11 @@
    ],
    "steps": [
     "[Sea] Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "[Sea] Enquiry logged as opportunity 374",
-    "[Sea] Quote saved: SGP-2026-00326 — 1 legs, 2 charge lines",
+    "[Sea] Enquiry logged as opportunity 461",
+    "[Sea] Quote saved: SGP-2026-00411 — 1 legs, 2 charge lines",
     "[Sea] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "[Sea] Customer acceptance recorded with Change Status -> accept (accept)",
-    "[Sea] Convert To Shipment: house 500 created",
+    "[Sea] Convert To Shipment: house 629 created",
     "[Sea] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "[Sea] Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "[Sea] Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -7756,14 +7756,14 @@
     "[Sea] 2 revenue and 2 cost charges came from the quote on conversion",
     "[Sea] Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "[Sea] Workaround: status set with Change Status to completed",
-    "[Sea] Invoices posted: INV/2026/00659 USD 1950",
-    "[Sea] Customer paid invoice INV/2026/00659 in full (in_payment)",
+    "[Sea] Invoices posted: INV/2026/00804 USD 1950",
+    "[Sea] Customer paid invoice INV/2026/00804 in full (in_payment)",
     "[Air] Customer E2E-QA-Pharma Distribution LLC; AIR AEDXB→GBLHR",
-    "[Air] Enquiry logged as opportunity 375",
-    "[Air] Quote saved: SGP-2026-00327 — 1 legs, 2 charge lines",
+    "[Air] Enquiry logged as opportunity 462",
+    "[Air] Quote saved: SGP-2026-00412 — 1 legs, 2 charge lines",
     "[Air] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "[Air] Customer acceptance recorded with Change Status -> accept (accept)",
-    "[Air] Convert To Shipment: house 501 created",
+    "[Air] Convert To Shipment: house 630 created",
     "[Air] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "[Air] Change Status: booked → confirmed → hawb_generated (now hawb_generated)",
     "[Air] Print House Air Waybill (HAWB): \"HAWB\" printed, 1450 KB PDF",
@@ -7771,14 +7771,14 @@
     "[Air] 2 revenue and 2 cost charges came from the quote on conversion",
     "[Air] Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "[Air] Workaround: status set with Change Status to completed",
-    "[Air] Invoices posted: INV/2026/00660 USD 510",
-    "[Air] Customer paid invoice INV/2026/00660 in full (in_payment)",
+    "[Air] Invoices posted: INV/2026/00805 USD 510",
+    "[Air] Customer paid invoice INV/2026/00805 in full (in_payment)",
     "[Road] Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→AEAUH",
-    "[Road] Enquiry logged as opportunity 376",
-    "[Road] Quote saved: SGP-2026-00328 — 1 legs, 2 charge lines",
+    "[Road] Enquiry logged as opportunity 463",
+    "[Road] Quote saved: SGP-2026-00413 — 1 legs, 2 charge lines",
     "[Road] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "[Road] Customer acceptance recorded with Change Status -> accept (accept)",
-    "[Road] Convert To Shipment: house 502 created",
+    "[Road] Convert To Shipment: house 631 created",
     "[Road] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "[Road] Change Status: booked → confirmed → hlr_generated (now hlr_generated)",
     "[Road] Print CMR / House Lorry Receipt: \"CMR / Lorry Receipt\" printed, 4 KB PDF",
@@ -7786,8 +7786,8 @@
     "[Road] 2 revenue and 1 cost charges came from the quote on conversion",
     "[Road] Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV",
     "[Road] Workaround: status set with Change Status to completed",
-    "[Road] Invoices posted: INV/2026/00661 AED 3045",
-    "[Road] Customer paid invoice INV/2026/00661 in full (in_payment)"
+    "[Road] Invoices posted: INV/2026/00806 AED 3045",
+    "[Road] Customer paid invoice INV/2026/00806 in full (in_payment)"
    ],
    "checks": [
     {
@@ -7802,7 +7802,7 @@
      "area": "Quotation",
      "label": "[Sea] Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00326",
+     "actual": "SGP-2026-00411",
      "pass": true,
      "defect": null
     },
@@ -7850,7 +7850,7 @@
      "area": "Booking",
      "label": "[Sea] Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 500",
+     "actual": "house 629",
      "pass": true,
      "defect": null
     },
@@ -7858,7 +7858,7 @@
      "area": "Job file",
      "label": "[Sea] Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00326-00369",
+     "actual": "SEA-SGP-2026-00411-00456",
      "pass": true,
      "defect": null
     },
@@ -7992,7 +7992,7 @@
     },
     {
      "area": "Invoice",
-     "label": "[Sea] Invoice INV/2026/00659 (USD) untaxed / VAT / total",
+     "label": "[Sea] Invoice INV/2026/00804 (USD) untaxed / VAT / total",
      "expected": "1950 / 0 / 1950",
      "actual": "1950 / 0 / 1950",
      "pass": true,
@@ -8066,7 +8066,7 @@
      "area": "Reports",
      "label": "[Sea] Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",390,788083.97,589039.19,199044.78,507667.77,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",460,986477,739711.04,246765.96,636947.85,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id\",",
      "pass": true,
      "defect": null
     },
@@ -8138,7 +8138,7 @@
      "area": "Quotation",
      "label": "[Air] Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00327",
+     "actual": "SGP-2026-00412",
      "pass": true,
      "defect": null
     },
@@ -8194,7 +8194,7 @@
      "area": "Booking",
      "label": "[Air] Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 501",
+     "actual": "house 630",
      "pass": true,
      "defect": null
     },
@@ -8202,7 +8202,7 @@
      "area": "Job file",
      "label": "[Air] Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "AIR-SGP-2026-00327-00370",
+     "actual": "AIR-SGP-2026-00412-00457",
      "pass": true,
      "defect": null
     },
@@ -8352,7 +8352,7 @@
     },
     {
      "area": "Invoice",
-     "label": "[Air] Invoice INV/2026/00660 (USD) untaxed / VAT / total",
+     "label": "[Air] Invoice INV/2026/00805 (USD) untaxed / VAT / total",
      "expected": "510 / 0 / 510",
      "actual": "510 / 0 / 510",
      "pass": true,
@@ -8426,7 +8426,7 @@
      "area": "Reports",
      "label": "[Air] Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Pharma Distribution LLC\",28,17832.15,12998.5,4833.65,7242.15,0]",
+     "actual": "[\"E2E-QA-Pharma Distribution LLC\",34,22290.15,16248.1,6042.05,9180.15,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Pharma Distribution LLC\",\"domain\":[[\"cl",
      "pass": true,
      "defect": null
     },
@@ -8490,7 +8490,7 @@
      "area": "Quotation",
      "label": "[Road] Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00328",
+     "actual": "SGP-2026-00413",
      "pass": true,
      "defect": null
     },
@@ -8538,7 +8538,7 @@
      "area": "Booking",
      "label": "[Road] Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 502",
+     "actual": "house 631",
      "pass": true,
      "defect": null
     },
@@ -8546,7 +8546,7 @@
      "area": "Job file",
      "label": "[Road] Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "ROA-SGP-2026-00328-00371",
+     "actual": "ROA-SGP-2026-00413-00458",
      "pass": true,
      "defect": null
     },
@@ -8680,7 +8680,7 @@
     },
     {
      "area": "Invoice",
-     "label": "[Road] Invoice INV/2026/00661 (AED) untaxed / VAT / total",
+     "label": "[Road] Invoice INV/2026/00806 (AED) untaxed / VAT / total",
      "expected": "2900 / 145 / 3045",
      "actual": "2900 / 145 / 3045",
      "pass": true,
@@ -8754,7 +8754,7 @@
      "area": "Reports",
      "label": "[Road] Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",391,788872.77,589528.79,199343.98,509617.77,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",461,987265.8,740200.64,247065.16,638897.85,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -8820,11 +8820,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA NLRTM→AEJEA",
-    "Enquiry logged as opportunity 377",
-    "Quote saved: SGP-2026-00329 — 1 legs, 3 charge lines",
+    "Enquiry logged as opportunity 464",
+    "Quote saved: SGP-2026-00414 — 1 legs, 3 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 503 created",
+    "Convert To Shipment: house 632 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -8833,8 +8833,8 @@
     "3 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00662 USD 3455; INV/2026/00663 AED 472.5",
-    "Customer paid invoice INV/2026/00662 in full (in_payment)"
+    "Invoices posted: INV/2026/00807 USD 3455; INV/2026/00808 AED 472.5",
+    "Customer paid invoice INV/2026/00807 in full (in_payment)"
    ],
    "checks": [
     {
@@ -8849,7 +8849,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00329",
+     "actual": "SGP-2026-00414",
      "pass": true,
      "defect": null
     },
@@ -8897,7 +8897,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 503",
+     "actual": "house 632",
      "pass": true,
      "defect": null
     },
@@ -8905,7 +8905,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00329-00372",
+     "actual": "SEA-SGP-2026-00414-00459",
      "pass": true,
      "defect": null
     },
@@ -9063,7 +9063,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00662 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00807 (USD) untaxed / VAT / total",
      "expected": "3455 / 0 / 3455",
      "actual": "3455 / 0 / 3455",
      "pass": true,
@@ -9071,7 +9071,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00663 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00808 (AED) untaxed / VAT / total",
      "expected": "450 / 22.5 / 472.5",
      "actual": "450 / 22.5 / 472.5",
      "pass": true,
@@ -9145,7 +9145,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",392,792450.17,592276.79,200173.38,510406.57,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",462,990843.2,742948.64,247894.56,639686.65,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -9227,11 +9227,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→DEHAM",
-    "Enquiry logged as opportunity 378",
-    "Quote saved: SGP-2026-00330 — 1 legs, 2 charge lines",
+    "Enquiry logged as opportunity 465",
+    "Quote saved: SGP-2026-00415 — 1 legs, 2 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 504 created",
+    "Convert To Shipment: house 633 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -9240,8 +9240,8 @@
     "2 revenue and 2 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00664 USD 5700",
-    "Customer paid invoice INV/2026/00664 in full (in_payment)"
+    "Invoices posted: INV/2026/00809 USD 5700",
+    "Customer paid invoice INV/2026/00809 in full (in_payment)"
    ],
    "checks": [
     {
@@ -9256,7 +9256,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00330",
+     "actual": "SGP-2026-00415",
      "pass": true,
      "defect": null
     },
@@ -9304,7 +9304,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 504",
+     "actual": "house 633",
      "pass": true,
      "defect": null
     },
@@ -9312,7 +9312,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00330-00373",
+     "actual": "SEA-SGP-2026-00415-00460",
      "pass": true,
      "defect": null
     },
@@ -9454,7 +9454,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00664 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00809 (USD) untaxed / VAT / total",
      "expected": "5700 / 0 / 5700",
      "actual": "5700 / 0 / 5700",
      "pass": true,
@@ -9528,7 +9528,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",393,798150.17,596626.79,201523.38,513861.57,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",463,996543.2,747298.64,249244.56,643141.65,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_id",
      "pass": true,
      "defect": null
     },
@@ -9615,11 +9615,11 @@
    ],
    "steps": [
     "House 1: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "House 1: Enquiry logged as opportunity 379",
-    "House 1: Quote saved: SGP-2026-00331 — 1 legs, 1 charge lines",
+    "House 1: Enquiry logged as opportunity 466",
+    "House 1: Quote saved: SGP-2026-00416 — 1 legs, 1 charge lines",
     "House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "House 1: Customer acceptance recorded with Change Status -> accept (accept)",
-    "House 1: Convert To Shipment: house 505 created",
+    "House 1: Convert To Shipment: house 634 created",
     "House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 1: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 1: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -9628,10 +9628,10 @@
     "House 1: 1 revenue and 1 cost charges entered (cost per leg vendor: E2E-QA-Ocean Line LLC)",
     "House 1: Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "House 1: Workaround: status set with Change Status to completed",
-    "House 1: Invoices posted: INV/2026/00665 USD 3600",
-    "House 1: Customer paid invoice INV/2026/00665 in full (in_payment)",
+    "House 1: Invoices posted: INV/2026/00810 USD 3600",
+    "House 1: Customer paid invoice INV/2026/00810 in full (in_payment)",
     "House 2: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "House 2: Convert To Shipment: house 506 created",
+    "House 2: Convert To Shipment: house 635 created",
     "House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "House 2: Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "House 2: Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -9640,8 +9640,8 @@
     "House 2: 1 revenue and 1 cost charges entered (cost per leg vendor: E2E-QA-Ocean Line LLC)",
     "House 2: Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV",
     "House 2: Workaround: status set with Change Status to completed",
-    "House 2: Invoices posted: INV/2026/00666 USD 3600",
-    "House 2: Customer paid invoice INV/2026/00666 in full (in_payment)"
+    "House 2: Invoices posted: INV/2026/00811 USD 3600",
+    "House 2: Customer paid invoice INV/2026/00811 in full (in_payment)"
    ],
    "checks": [
     {
@@ -9656,7 +9656,7 @@
      "area": "Quotation",
      "label": "House 1: Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00331",
+     "actual": "SGP-2026-00416",
      "pass": true,
      "defect": null
     },
@@ -9704,7 +9704,7 @@
      "area": "Booking",
      "label": "House 1: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 505",
+     "actual": "house 634",
      "pass": true,
      "defect": null
     },
@@ -9712,7 +9712,7 @@
      "area": "Job file",
      "label": "House 1: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00331-00374",
+     "actual": "SEA-SGP-2026-00416-00461",
      "pass": true,
      "defect": null
     },
@@ -9838,7 +9838,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 1: Invoice INV/2026/00665 (USD) untaxed / VAT / total",
+     "label": "House 1: Invoice INV/2026/00810 (USD) untaxed / VAT / total",
      "expected": "3600 / 0 / 3600",
      "actual": "3600 / 0 / 3600",
      "pass": true,
@@ -9912,7 +9912,7 @@
      "area": "Reports",
      "label": "House 1: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",394,801750.17,599326.79,202423.38,519561.57,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",464,1000143.2,749998.64,250144.56,648841.65,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_i",
      "pass": true,
      "defect": null
     },
@@ -9968,7 +9968,7 @@
      "area": "Booking",
      "label": "House 2: Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 506",
+     "actual": "house 635",
      "pass": true,
      "defect": null
     },
@@ -9976,7 +9976,7 @@
      "area": "Job file",
      "label": "House 2: Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00331-00375",
+     "actual": "SEA-SGP-2026-00416-00462",
      "pass": true,
      "defect": null
     },
@@ -10102,7 +10102,7 @@
     },
     {
      "area": "Invoice",
-     "label": "House 2: Invoice INV/2026/00666 (USD) untaxed / VAT / total",
+     "label": "House 2: Invoice INV/2026/00811 (USD) untaxed / VAT / total",
      "expected": "3600 / 0 / 3600",
      "actual": "3600 / 0 / 3600",
      "pass": true,
@@ -10176,7 +10176,7 @@
      "area": "Reports",
      "label": "House 2: Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",395,805350.17,602026.79,203323.38,523161.57,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",465,1003743.2,752698.64,251044.56,652441.65,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_i",
      "pass": true,
      "defect": null
     },
@@ -10258,11 +10258,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA DEHAM→AEJEA / ROA AEJEA→AEDXB",
-    "Enquiry logged as opportunity 380",
-    "Quote saved: SGP-2026-00332 — 2 legs, 4 charge lines",
+    "Enquiry logged as opportunity 467",
+    "Quote saved: SGP-2026-00417 — 2 legs, 4 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 507 created",
+    "Convert To Shipment: house 636 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -10272,8 +10272,8 @@
     "4 revenue and 3 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV",
     "Workaround: status set with Change Status to completed",
-    "Invoices posted: INV/2026/00667 EUR 2200; INV/2026/00668 USD 300; INV/2026/00669 AED 1372.5",
-    "Customer paid invoice INV/2026/00667 in full (in_payment)"
+    "Invoices posted: INV/2026/00812 EUR 2200; INV/2026/00813 USD 300; INV/2026/00814 AED 1372.5",
+    "Customer paid invoice INV/2026/00812 in full (in_payment)"
    ],
    "checks": [
     {
@@ -10288,7 +10288,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00332",
+     "actual": "SGP-2026-00417",
      "pass": true,
      "defect": null
     },
@@ -10336,7 +10336,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 507",
+     "actual": "house 636",
      "pass": true,
      "defect": null
     },
@@ -10344,7 +10344,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00332-00376",
+     "actual": "SEA-SGP-2026-00417-00463",
      "pass": true,
      "defect": null
     },
@@ -10510,7 +10510,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00667 (EUR) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00812 (EUR) untaxed / VAT / total",
      "expected": "2200 / 0 / 2200",
      "actual": "2200 / 0 / 2200",
      "pass": true,
@@ -10518,7 +10518,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00668 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00813 (USD) untaxed / VAT / total",
      "expected": "300 / 0 / 300",
      "actual": "300 / 0 / 300",
      "pass": true,
@@ -10526,7 +10526,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00669 (AED) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00814 (AED) untaxed / VAT / total",
      "expected": "1350 / 22.5 / 1372.5",
      "actual": "1350 / 22.5 / 1372.5",
      "pass": true,
@@ -10600,7 +10600,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",396,808382.37,604045.34,204337.03,526761.57,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",466,1006775.4,754717.19,252058.21,656041.65,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_i",
      "pass": true,
      "defect": null
     },
@@ -10666,11 +10666,11 @@
    ],
    "steps": [
     "Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA",
-    "Enquiry logged as opportunity 381",
-    "Quote saved: SGP-2026-00333 — 1 legs, 1 charge lines",
+    "Enquiry logged as opportunity 468",
+    "Quote saved: SGP-2026-00418 — 1 legs, 1 charge lines",
     "Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok",
     "Customer acceptance recorded with Change Status -> accept (accept)",
-    "Convert To Shipment: house 508 created",
+    "Convert To Shipment: house 637 created",
     "Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote",
     "Change Status: booked → confirmed → hbl_generated (now hbl_generated)",
     "Print House Bill of Lading: \"Bill Of Lading\" printed, 1452 KB PDF",
@@ -10678,8 +10678,8 @@
     "1 revenue and 1 cost charges came from the quote on conversion",
     "Milestones recorded leg by leg: BKNGCONFM → DPRORG",
     "Workaround: status set with Change Status to in_transit",
-    "Invoices posted: INV/2026/00670 USD 1400",
-    "Customer paid invoice INV/2026/00670 in full (in_payment)",
+    "Invoices posted: INV/2026/00815 USD 1400",
+    "Customer paid invoice INV/2026/00815 in full (in_payment)",
     "Amended mid-transit: vessel voyage 636W -> 638W (roll-over), ETA +4 days",
     "Cancel requested while in transit, with a posted invoice"
    ],
@@ -10696,7 +10696,7 @@
      "area": "Quotation",
      "label": "Quote number assigned",
      "expected": "e.g. QT/2026/00001",
-     "actual": "SGP-2026-00333",
+     "actual": "SGP-2026-00418",
      "pass": true,
      "defect": null
     },
@@ -10744,7 +10744,7 @@
      "area": "Booking",
      "label": "Convert To Shipment creates the booking from the quote",
      "expected": "house shipment linked to quote",
-     "actual": "house 508",
+     "actual": "house 637",
      "pass": true,
      "defect": null
     },
@@ -10752,7 +10752,7 @@
      "area": "Job file",
      "label": "Job / booking number assigned",
      "expected": "e.g. HBL-SEA-EXP/2026/00001",
-     "actual": "SEA-SGP-2026-00333-00377",
+     "actual": "SEA-SGP-2026-00418-00464",
      "pass": true,
      "defect": null
     },
@@ -10870,7 +10870,7 @@
     },
     {
      "area": "Invoice",
-     "label": "Invoice INV/2026/00670 (USD) untaxed / VAT / total",
+     "label": "Invoice INV/2026/00815 (USD) untaxed / VAT / total",
      "expected": "1400 / 0 / 1400",
      "actual": "1400 / 0 / 1400",
      "pass": true,
@@ -10944,7 +10944,7 @@
      "area": "Reports",
      "label": "Shipment Dashboard shows the customer's revenue and margin",
      "expected": "revenue > 0",
-     "actual": "[\"E2E-QA-Gulf Trading LLC\",397,809782.37,605095.34,204687.03,529126.57,0]",
+     "actual": "[\"E2E-QA-Gulf Trading LLC\",467,1008175.4,755767.19,252408.21,658406.65,0,{\"model\":\"freight.house.shipment\",\"name\":\"E2E-QA-Gulf Trading LLC\",\"domain\":[[\"client_i",
      "pass": true,
      "defect": null
     },
@@ -11016,7 +11016,7 @@
      "area": "Cancel",
      "label": "Cancelling an in-transit, invoiced job is blocked or needs credit note",
      "expected": "rejected with a message",
-     "actual": "This job has posted customer invoices (INV/2026/00670). Issue a credit note before cancelling it.",
+     "actual": "This job has posted customer invoices (INV/2026/00815). Issue a credit note before cancelling it.",
      "pass": true,
      "defect": null
     },
@@ -11120,8 +11120,8 @@
     {
      "area": "Validation",
      "label": "A refused house leaves nothing behind",
-     "expected": "454 houses",
-     "actual": "454 houses",
+     "expected": "536 houses",
+     "actual": "536 houses",
      "pass": true,
      "defect": null
     }
@@ -11131,12 +11131,13 @@
  "missing": [
   "Carrier data from CargoesFlow (CargoFlo's tracking platform): Submit / Sync to CargoesFlow need CargoFlo's CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job's route legs (and master to houses), and Track opens the job's CargoesFlow link when one is set.",
   "Sending e-mail (documents, Opportunity Detail Report) needs the SMTP settings (SMTP_HOST / SMTP_USER / SMTP_PASS); until they are set those buttons say so.",
+  "E-mail (onboarding forms, vendor bill links, pro forma invoices, job cost sheets) needs a working Outgoing Mail Server record or SMTP settings; without one the buttons say so. Import Schedules reads a spreadsheet: the INTTRA schedule feed needs an INTTRA account.",
   "Print layouts render with the Stimulsoft engine in trial mode (watermark) until a Stimulsoft license key (STIMULSOFT_LICENSE_KEY) is set.",
   "Not on the instance either, so not cloned: warehousing operations and fleet management (only the Warehouse/Depot and truck masters exist there), EDI e-invoicing, online card payments, Azure Key Vault, incoming mail fetching.",
   "Buttons the instance itself hides (invisible): Rate Request, Send for Pricing Approval, Rate Request Summary, Generate ReExport Shipment.",
   "Python \"Auto Action Code\" on ETL templates runs on the instance's server; the clone imports the data without it."
  ],
- "ranAt": "2026-12-25 19:02",
+ "ranAt": "2026-12-25 20:36",
  "company": "16",
  "rates": "1 AED = 0.272 USD, 1 EUR = 1.075 USD (company 16 rates)",
  "defects": {}

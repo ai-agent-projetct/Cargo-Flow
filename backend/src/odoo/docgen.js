@@ -16,6 +16,8 @@ const DOCS = [
   { id: 9001, name: 'CMR / Lorry Receipt', model: HM, draw: 'cmr' },
   { id: 9002, name: 'Packing List', model: HM, draw: 'packing' },
   { id: 9003, name: 'FCR / Multimodal Transport Document', model: HM, draw: 'fcr' },
+  { id: 9004, name: 'Job Cost Sheet (PDF)', model: HM, draw: 'jobCost' },
+  { id: 9005, name: 'Job Cost Sheet (PDF)', model: 'freight.master.shipment', draw: 'jobCost' },
 ];
 const extraFor = (model) => (R.isOwn(model) ? DOCS.filter((d) => d.model === model) : []);
 const byId = (id) => DOCS.find((d) => d.id === Number(id)) || null;
@@ -223,11 +225,78 @@ const fcr = (d) => {
   return [pg];
 };
 
-const DRAW = { cmr, packing, fcr };
+// ── Job cost sheet: estimated and actual revenue and cost, charge by charge ──
+const costData = async (m, id) => {
+  const master = m !== HM;
+  const h = await readOne(m, id, ['name', 'booking_nomination_no', 'hbl_number', 'mbl_no', 'carrier_booking_reference_number', 'shipment_date', 'client_id', 'company_id', 'shipping_line_id', 'vessel_id', 'voyage_number',
+    'origin_un_location_id', 'destination_un_location_id', 'transport_mode_id', 'gross_weight_unit', 'volume_unit', 'teu_total', 'received_revenue', 'paid_cost']);
+  if (!h.id) throw Object.assign(new Error('Shipment not found'), { statusCode: 404 });
+  const side = async (cm, link) => {
+    const ids = await orm().search(cm, link);
+    const cs = await orm().read(cm, ids, ['charge_description', 'product_id', 'partner_id', 'quantity', 'amount_rate', 'amount_currency_id', 'amount_conversion_rate', 'total_amount'].filter((k) => R.fieldsOf(cm)[k]));
+    return cs.map((c) => [c.charge_description || label(c.product_id), label(c.partner_id), n(c.quantity), n(c.amount_rate), label(c.amount_currency_id), n(c.amount_conversion_rate) || 1, n(c.total_amount)]);
+  };
+  // A master sheet lists the master's charges and those of its houses; charges
+  // passed on to the houses count once, on the houses.
+  const both = async (s) => {
+    const cm = `house.shipment.charge.${s}`;
+    if (!master) return side(cm, [['house_shipment_id', '=', h.id]]);
+    const houses = await orm().search(HM, [['parent_id', '=', h.id]]);
+    const link = `master_shipment_${s}_charge_id`;
+    const passed = houses.length ? (await orm().searchRead(cm, [['house_shipment_id', 'in', houses], [link, '!=', false]], [link])).map((x) => idOf(x[link])) : [];
+    return [...await side(`master.shipment.charge.${s}`, [['master_shipment_id', '=', h.id], ['id', 'not in', passed]]), ...(houses.length ? await side(cm, [['house_shipment_id', 'in', houses]]) : [])];
+  };
+  const company = h.company_id ? await readOne('res.company', idOf(h.company_id), ['name', 'currency_id']) : {};
+  let actual = [n(h.received_revenue), n(h.paid_cost)];
+  if (master) for (const x of await orm().searchRead(HM, [['parent_id', '=', h.id]], ['received_revenue', 'paid_cost'])) actual = [actual[0] + n(x.received_revenue), actual[1] + n(x.paid_cost)];
+  return { h, master, revenue: await both('revenue'), cost: await both('cost'), actual, companyName: company.name || '', currency: label(company.currency_id), ref: h.booking_nomination_no || h.name || `#${h.id}` };
+};
+const jobCost = (d) => {
+  const { h } = d;
+  const pages = [];
+  let pg = new Page();
+  let y = 0;
+  const title = d.master ? 'Job Cost Sheet - Master' : 'Job Cost Sheet';
+  const top = () => { pg.text(30, 24, title.toUpperCase(), 14, true).text(W - 30 - `Job ${d.ref}`.length * 5.5, 26, `Job ${d.ref}`, 10, true).text(30, 42, d.companyName, 9); y = 60; };
+  const right = (x, yy, s, bold) => pg.text(x - String(s).length * 3.9, yy, s, 7, bold);
+  const room = (need) => { if (y + need > 795) { footer(pg, d, title); pages.push(pg); pg = new Page(); top(); } };
+  const amount = (v) => n(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  top();
+  const cell = (W - 60) / 3;
+  [[d.master ? 'Carrier' : 'Customer', label(d.master ? h.shipping_line_id : h.client_id)], ['Origin', label(h.origin_un_location_id)], ['Destination', label(h.destination_un_location_id)],
+    [d.master ? 'MBL / booking' : 'HBL', d.master ? h.carrier_booking_reference_number || h.mbl_no : h.hbl_number], ['Vessel / voyage', [label(h.vessel_id), h.voyage_number].filter(Boolean).join(' / ')], ['Date / mode', [day(h.shipment_date), label(h.transport_mode_id)].filter(Boolean).join('  ')]]
+    .forEach(([c, v], i) => pg.field(30 + (i % 3) * cell, y + Math.floor(i / 3) * 30, cell, 30, c, v || '-'));
+  y += 72;
+  const totals = [];
+  const cols = [[30, 'Charge'], [205, 'Party'], [345, 'Qty'], [400, 'Rate'], [432, 'Cur'], [490, 'Ex. rate'], [565, `Amount ${d.currency}`]];
+  for (const [name, lines] of [['REVENUE', d.revenue], ['COST', d.cost]]) {
+    const head = () => { pg.box(30, y, W - 60, 13); cols.forEach(([x, c], i) => (i > 1 && i !== 4 ? right(x - 2, y + 3, c, true) : pg.text(x + 2, y + 3, c, 7, true))); y += 13; };
+    room(50);
+    pg.text(30, y, name, 9, true); y += 13; head();
+    for (const [charge, partyName, q, rate, cur, ex, total] of lines) {
+      if (y > 780) { room(40); head(); }
+      pg.text(32, y + 3, String(charge || '').slice(0, 44), 7).text(207, y + 3, String(partyName || '').slice(0, 26), 7).text(434, y + 3, cur, 7);
+      right(343, y + 3, String(q)); right(398, y + 3, amount(rate)); right(488, y + 3, String(Math.round(ex * 1e6) / 1e6)); right(563, y + 3, amount(total));
+      pg.line(30, y + 12, W - 30, y + 12); y += 12;
+    }
+    const t = lines.reduce((s, l) => s + l[6], 0); totals.push(t);
+    pg.text(32, y + 3, `Total ${name.toLowerCase()}`, 7, true); right(563, y + 3, amount(t), true); y += 24;
+  }
+  room(70);
+  const margin = (r, c) => [amount(r), amount(c), amount(r - c), r ? `${(((r - c) / r) * 100).toFixed(2)} %` : '-'];
+  pg.box(30, y, W - 60, 42);
+  ['', 'Revenue', 'Cost', 'Margin', 'Margin %'].forEach((c, i) => (i ? right(160 + i * 95, y + 3, c, true) : null));
+  [['Estimated', margin(...totals)], ['Actual (invoiced / billed)', margin(...d.actual)]].forEach(([l, v], k) => { pg.text(32, y + 16 + k * 12, l, 7, true); v.forEach((x, i) => right(255 + i * 95, y + 16 + k * 12, x)); });
+  footer(pg, d, title);
+  pages.push(pg);
+  return pages;
+};
+
+const DRAW = { cmr, packing, fcr, jobCost };
 const render = async (templateId, resId) => {
   const doc = byId(templateId);
   if (!doc) throw Object.assign(new Error('Print template not found'), { statusCode: 404 });
-  const d = await jobData(resId);
+  const d = doc.draw === 'jobCost' ? await costData(doc.model, resId) : await jobData(resId);
   return { name: `${doc.name} ${d.ref}`, pdf: pdf(DRAW[doc.draw](d)), errors: null, data: d };
 };
 

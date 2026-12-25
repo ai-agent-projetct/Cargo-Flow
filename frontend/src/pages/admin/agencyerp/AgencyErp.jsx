@@ -3,14 +3,14 @@ import {
   Routes, Route, useNavigate, useParams, useLocation, Link,
 } from 'react-router-dom';
 import {
-  BarChart2, Boxes, CalendarDays, ChevronDown, FileText, Landmark, LayoutGrid, Settings, Shield, Ship, Tag, Users, Warehouse, Wrench, X,
+  BarChart2, Boxes, CalendarDays, ChevronDown, FileText, Landmark, LayoutGrid, LifeBuoy, Settings, Shield, Ship, Tag, Users, Warehouse, Wrench, X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
 import {
   rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload, apiBase, setApiBase,
 } from './runtime';
-import { FormView, ListView, ArchBody, withNames } from './views';
+import { FormView, ListView, ArchBody, AskDialog, withNames } from './views';
 import ReportView from './reports';
 
 // CargoFlo "Agency" - the liner agency ERP. Menus,
@@ -42,6 +42,7 @@ const WizardDialog = ({ action, onClose, onDone }) => {
   const [fv, setFv] = useState(null);
   const [values, setValues] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(null);
   const ctx = useMemo(() => (typeof action.context === 'string' ? ctxEval(action.context, action.env) : (action.context || {})), [action]);
   useEffect(() => {
     (async () => {
@@ -83,10 +84,21 @@ const WizardDialog = ({ action, onClose, onDone }) => {
       if (action.res_id) await rpc(action.res_model, 'write', [[id], vals]);
       if (b.getAttribute('special') === 'save') { onDone(null); return; }
       const res = await rpc(action.res_model, b.getAttribute('name'), [[id]], { context: ctx });
+      if (res && res.type === 'cf.input') { setAsk({ ...res, recId: id }); return; }
       if (res && res.download) { saveDownload(res.download); onClose(); return; }
       onDone(res && res.type ? res : null);
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
+  const answer = async (value) => {
+    const q = ask;
+    setAsk(null);
+    try {
+      const res = await rpc(action.res_model, q.method, [[q.recId]], { value, context: ctx });
+      if (res && res.download) { saveDownload(res.download); onClose(); return; }
+      onDone(res && res.type ? res : null);
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  if (ask) return <AskDialog ask={ask} onCancel={() => setAsk(null)} onOk={answer} />;
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-16 px-4">
       <div className="bg-white rounded shadow-xl w-full max-w-4xl max-h-[85vh] overflow-y-auto">
@@ -181,6 +193,13 @@ const ActionView = ({ actionsById, openAction }) => {
     </React.Fragment>
   )) : null;
 
+  // A menu that opens a wizard (report options, lock dates): its dialog, with
+  // the buttons in its footer. Closing goes back to the screen before it.
+  if (action.target === 'new' && !recordId) {
+    const leave = () => (location.key !== 'default' ? navigate(-1) : navigate(BASE));
+    return <WizardDialog key={actionId} action={{ ...action, env }} onClose={leave} onDone={(next) => { if (next && next.type !== 'ir.actions.act_window_close') openAction(next); else { toast.success('Done.'); leave(); } }} />;
+  }
+
   if (recordId) {
     return (
       <FormView
@@ -199,7 +218,7 @@ const ActionView = ({ actionsById, openAction }) => {
   }
   const shown = fv.tree || fv.kanban || fv.pivot || fv.graph || fv.calendar;
   if (!shown) {
-    return <FormView model={action.res_model} id={null} fv={fv.form} title={title} crumbs={crumbs} actionContext={actionContext} onBack={() => navigate(BASE)} onCreated={(newId) => newId && navigate(`${base}/${newId}${qs}`, keep)} onOpenAction={openAction} />;
+    return <FormView key={action.res_id || 'new'} model={action.res_model} id={action.res_id || null} fv={fv.form} title={title} crumbs={crumbs} actionContext={actionContext} onBack={() => navigate(BASE)} onCreated={(newId) => newId && navigate(`${base}/${newId}${qs}`, keep)} onOpenAction={openAction} />;
   }
   return (
     <ListView
@@ -276,13 +295,13 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
   const apps = useMemo(() => {
     const byApp = new Map();
     for (const m of (menus || []).slice().sort((a, b) => a.sequence - b.sequence)) {
-      const parts = m.path.split('/');
+      const parts = m.parts || m.path.split('/');
       const app = parts[0];
       if (!byApp.has(app)) byApp.set(app, { name: app, sections: new Map() });
       const section = parts.length > 2 ? parts.slice(1, -1).join(' / ') : '';
       const a = byApp.get(app);
       if (!a.sections.has(section)) a.sections.set(section, []);
-      a.sections.get(section).push({ ...m, to: m.report ? `${BASE}/report/${m.report}` : `${BASE}/action/${m.action ? m.action.id : 0}` });
+      a.sections.get(section).push({ ...m, to: m.link ? m.link : m.report ? `${BASE}/report/${m.report}` : `${BASE}/action/${m.action ? m.action.id : 0}` });
     }
     return [...byApp.values()]
       .map((a) => ({ ...a, first: [...a.sections.values()][0][0].to }))
@@ -304,6 +323,14 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
       if (act && act.type === 'cf.tab') { window.open(`${BASE}/action/m:${act.model}/${act.id}`, '_blank', 'noopener'); return; }
       if (act && act.type === 'cf.notify') { toast.success(act.message); return; }
       if (act && act.type === 'ir.actions.act_window_close') return;
+      if (act && act.type === 'cf.download') { saveDownload(act.download); return; }
+      if (act && act.type === 'cf.downloads') {
+        // One after the other: browsers drop downloads started together.
+        for (const f of act.files) { saveDownload(f); await new Promise((ok) => { setTimeout(ok, 400); }); }
+        toast.success(`${act.files.length} file(s) downloaded.`);
+        return;
+      }
+      if (act && act.type === 'cf.report') { navigate(`${BASE}/report/${act.kind}?${new URLSearchParams(act.params || {})}`, { state: { app: currentApp ? currentApp.name : undefined } }); return; }
       let action = act;
       // A button's context, then the opened action's own (it wins, as in Odoo).
       if (!action.res_model && action.id) {
@@ -371,6 +398,12 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
             )}
           </div>
         )))}
+        {apiPath === '/odoo-dpw' && (
+          <button type="button" className="ml-auto px-3 py-1.5 rounded-lg text-[13.5px] font-medium inline-flex items-center gap-1.5 hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => setDialog({ name: 'Support Ticket', res_model: 'support.ticket', views: [[false, 'form']], target: 'new', context: { default_page: location.pathname }, keepPage: true, env: {} })}>
+            <LifeBuoy size={15} /> Support Ticket
+          </button>
+        )}
       </nav>
       <Routes>
         <Route index element={<Home apps={apps} title={title} />} />
@@ -379,7 +412,7 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
         <Route path="report/:kind" element={<ReportView base={BASE} />} />
       </Routes>
       {dialog && isListAction(dialog) && <ListDialog action={dialog} onClose={() => setDialog(null)} onOpenAction={openAction} />}
-      {dialog && !isListAction(dialog) && <WizardDialog action={dialog} onClose={() => setDialog(null)} onDone={(next) => { setDialog(null); if (next) openAction(next); else navigate(0); }} />}
+      {dialog && !isListAction(dialog) && <WizardDialog action={dialog} onClose={() => setDialog(null)} onDone={(next) => { setDialog(null); if (next) openAction(next); else if (dialog.keepPage) toast.success('Support ticket sent.'); else navigate(0); }} />}
     </div>
   );
 };

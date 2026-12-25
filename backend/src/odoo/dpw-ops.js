@@ -355,7 +355,8 @@ const quoteTotals = async (r) => {
   const lines = await rows(QL, { quotation_id: String(r.id) });
   const rev = r2(sum(lines, 'total_sell_amount'));
   const cost = r2(sum(lines, 'total_cost_amount'));
-  return { rev, cost, profit: r2(rev - cost), pct: cost ? ((rev - cost) / cost) * 100 : 0 };
+  // Margin on sales, as on the quote lines, jobs and reports.
+  return { rev, cost, profit: r2(rev - cost), pct: rev ? ((rev - cost) / rev) * 100 : 0 };
 };
 registerCompute(QM, 'quote_rate_request_state', (r) => r.quote_rate_request_state || r.state || false);
 registerCompute(QM, 'estimated_total_revenue', async (r) => (await quoteTotals(r)).rev);

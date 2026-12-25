@@ -35,6 +35,7 @@ const py = (s, dflt) => {
       if (!r.ok) bad(m, `report ${m.report}`, `HTTP ${r.status}`);
       continue;
     }
+    if (m.link) continue; // opens an existing CargoFlo page (Users)
     if (!m.action) { bad(m, 'menu', 'no action in the clone'); continue; }
     checked += 1;
     const a = m.action;

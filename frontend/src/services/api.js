@@ -321,7 +321,9 @@ export const accessAPI = {
   updateRule: (id, data) => api.put(`/access/rules/${id}`, data),
   users: () => api.get('/access/users'),
   userGroups: (userId) => api.get(`/access/users/${userId}/groups`),
-  setUserGroups: (userId, groupIds) => api.put(`/access/users/${userId}/groups`, { groupIds }),
+  // portalPartnerId: the contact a portal login stands for; undefined keeps it.
+  setUserGroups: (userId, groupIds, portalPartnerId) => api.put(`/access/users/${userId}/groups`, { groupIds, portalPartnerId }),
+  contacts: (text) => api.post('/odoo-dpw/call', { model: 'res.partner', method: 'name_search', args: [text], kwargs: { limit: 20 } }),
 };
 
 // ─── Freight Booking ─────────────────────────────────────────────────────────
@@ -770,6 +772,18 @@ export const rateRequestsAPI = {
 // A vendor opens their request from an emailed link. The token is the
 // credential, so these calls carry no bearer header and the payload never
 // includes our sell rates, margin or customer.
+// Token pages of the event logistics ERP (onboarding form, vendor bill upload).
+export const publicPageAPI = {
+  get: (page, token) => api.get(`/odoo-dpw/public/${page}/${encodeURIComponent(token)}`),
+  submit: (page, token, data) => api.post(`/odoo-dpw/public/${page}/${encodeURIComponent(token)}`, data),
+};
+
+// A customer's or vendor's own documents after signing in.
+export const portalAPI = {
+  get: () => api.get('/odoo-dpw/portal'),
+  answerQuote: (id, data) => api.post(`/odoo-dpw/portal/quote/${id}`, data),
+};
+
 export const vendorPortalAPI = {
   get: (token) => api.get(`/rate-requests/portal/${token}`),
   submit: (token, data) => api.post(`/rate-requests/portal/${token}/submit`, data),

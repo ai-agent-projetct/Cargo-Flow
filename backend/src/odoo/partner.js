@@ -120,6 +120,22 @@ const toOrg = async (vals, tagMap) => {
 
 // The leaves the contact screens and action domains use.
 const whereOf = async (domain = [], tagMap) => {
+  const list = Array.isArray(domain) ? domain : [];
+  // Prefix operators and "doesn't contain" / "is not": each leaf on its own,
+  // combined as written. Plain lists keep the simple AND below.
+  if (list.some((t) => typeof t === 'string' || (Array.isArray(t) && t[1] === 'not ilike'))) {
+    let i = 0;
+    const next = async () => {
+      const t = list[i]; i += 1;
+      if (t === '|' || t === '&') { const a = await next(); const b = await next(); return { [t === '|' ? Op.or : Op.and]: [a, b] }; }
+      if (t === '!') return { [Op.not]: await next() };
+      if (Array.isArray(t) && t[1] === 'not ilike') { const yes = await whereOf([[t[0], 'ilike', t[2]]], tagMap); return { id: { [Op.notIn]: (await Org().findAll({ where: yes, attributes: ['id'], raw: true })).map((o) => o.id) } }; }
+      return whereOf([t], tagMap);
+    };
+    const parts = [];
+    while (i < list.length) parts.push(await next());
+    return { [Op.and]: parts };
+  }
   const and = [];
   for (const t of (Array.isArray(domain) ? domain : [])) {
     if (!Array.isArray(t) || t.length !== 3) continue;
@@ -175,14 +191,23 @@ const read = async (ids, fields) => {
   const tagMap = await tags();
   const rows = await Org().findAll({ where: { id: { [Op.in]: ids } }, raw: true });
   const byId = new Map(rows.map((r) => [r.id, r]));
+  // The onboarding step comes from the forms sent to the contact.
+  const steps = R.isOwn('partner.onboarding') && ids.length && (!fields || !fields.length || fields.some((f) => ['onboarding_state', 'resend_count'].includes(f))) ? await require('./dpw-gaps').onboardingOf(ids) : null;
   const out = [];
   for (const id of ids) {
     const o = byId.get(id);
     if (!o) continue;
     const p = await toPartner(o, tagMap);
+    if (steps) { const st = steps.get(String(id)) || { state: 'draft', count: 0 }; p.onboarding_state = st.state; p.resend_count = st.count; }
     out.push(fields && fields.length ? Object.fromEntries([['id', p.id], ...fields.map((f) => [f, f in p ? p[f] : false])]) : p);
   }
   return out;
+};
+/** Active contacts with their party types and onboarding step (dashboard). */
+const onboardingList = async () => {
+  const rows = await Org().findAll({ where: ACTIVE, attributes: ['id', 'partyTypes'], raw: true });
+  const steps = await require('./dpw-gaps').onboardingOf(rows.map((r) => r.id));
+  return rows.map((r) => ({ id: r.id, types: typesOf(r), state: 'draft', date: '', ...(steps.get(String(r.id)) || {}) }));
 };
 const create = async (vals) => {
   const data = await toOrg(vals, await tags());
@@ -206,4 +231,4 @@ const checkDuplicate = async (id, name, email) => {
   return (await Org().count({ where })) > 0;
 };
 
-module.exports = { ACTIVE, search, searchCount, read, create, write, unlink, categoryNames, categorySearch, checkDuplicate };
+module.exports = { ACTIVE, onboardingList, search, searchCount, read, create, write, unlink, categoryNames, categorySearch, checkDuplicate };

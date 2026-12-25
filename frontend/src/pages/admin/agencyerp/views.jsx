@@ -126,6 +126,14 @@ const archOn = (root, attr) => !['0', 'false', 'False'].includes(root.getAttribu
 // Control-panel buttons of a list js_class (freight_management_charges,
 // fm_service_job_charges, dpwdigital vendor_invoice_request templates).
 const listControls = (jsClass, model) => {
+  if (jsClass === 'house_bl_upload_list') return [{ label: 'BL Upload', method: 'cf_bl_upload', free: true }];
+  if (jsClass === 'fm_inttra_sailing_schedule.fetch_schedules') {
+    return [{ label: 'Import Schedules', menu: [
+      { label: 'Upload Spreadsheet', method: 'cf_import_schedules', free: true },
+      { label: 'Download Template', method: 'cf_schedule_template', free: true },
+      { label: 'Fetch from INTTRA', method: 'cf_import_inttra', free: true },
+    ] }];
+  }
   if (jsClass !== 'shipment_charge_additional_button' && jsClass !== 'service_job_charge_additional_button') return [];
   const cost = /\.cost$/.test(model);
   const fromQuote = jsClass === 'service_job_charge_additional_button' || /^house\./.test(model);
@@ -704,7 +712,7 @@ export const FormView = ({
   // What a button returned: an action to open, a question to ask, a file.
   const handleResult = async (res, recId, ctx) => {
     if (!res || typeof res !== 'object' || !res.type) { await load(); return; }
-    if (res.type === 'cf.input') { setAsk({ ...res, recId, ctx }); return; }
+    if (['cf.input', 'cf.bulk'].includes(res.type)) { setAsk({ ...res, recId, ctx }); return; }
     if (res.type === 'cf.download') {
       saveDownload(res.download);
       await load();
@@ -737,6 +745,11 @@ export const FormView = ({
   };
 
   const [formMenu, setFormMenu] = useState(false);
+  // Actions the instance binds to the model (Send Job Cost Sheet...).
+  const [bound, setBound] = useState([]);
+  useEffect(() => {
+    api.get(`${apiBase()}/bindings`, { params: { model } }).then((r) => setBound(r.data.result || [])).catch(() => setBound([]));
+  }, [model]);
   if (!record) return <div className="p-6 text-[13px] text-slate-400">Loading…</div>;
 
   const header = children(root).find((n) => n.tagName === 'header');
@@ -756,6 +769,10 @@ export const FormView = ({
       : ['Archive', formAct(async () => { if (!window.confirm('Are you sure that you want to archive this record?')) return; await rpc(model, 'action_archive', [[recordId(id)]]); await load(); })]] : []),
     ...(archOn(root, 'duplicate') && archOn(root, 'create') ? [['Duplicate', formAct(async () => { const nid = await rpc(model, 'copy', [recordId(id)]); toast.success('Record duplicated.'); onCreated(nid); })]] : []),
     ...(archOn(root, 'delete') ? [['Delete', formAct(async () => { if (!window.confirm('Are you sure you want to delete this record?')) return; await rpc(model, 'unlink', [[recordId(id)]]); onBack(); })]] : []),
+    ...bound.map((b) => [b.name, formAct(async () => {
+      const ctx = { ...actionContext, ...(b.context || {}) };
+      await handleResult(await rpc(model, b.method, [[recordId(id)]], { context: ctx }), recordId(id), ctx);
+    })]),
   ];
 
   return (
@@ -945,10 +962,75 @@ const ExportDialog = ({ model, ids, fields, initial, onClose }) => {
   );
 };
 
+/** Bulk Update: pick fields, give each a value; or do it from a spreadsheet. */
+const BulkDialog = ({ ask, onCancel, onOk }) => {
+  const [picked, setPicked] = useState([]);
+  const [vals, setVals] = useState({});
+  const [find, setFind] = useState('');
+  const byKey = useMemo(() => new Map(ask.fields.map((f) => [f.key, f])), [ask.fields]);
+  const catName = (c) => (ask.categories.find(([k]) => k === c) || [c, c])[1];
+  const hits = ask.fields.filter((f) => !picked.includes(f.key) && f.string.toLowerCase().includes(find.toLowerCase()));
+  const cats = [...new Set(hits.map((f) => f.category))];
+  const add = (k) => { setPicked((p) => [...p, k]); setFind(''); };
+  const update = () => onOk({ values: Object.fromEntries(picked.map((k) => {
+    const f = byKey.get(k);
+    return [k, f.type === 'many2many' ? [[6, 0, vals[k] || []]] : f.type === 'boolean' ? !!vals[k] : toWriteValue(f, vals[k])];
+  })) });
+  const empty = picked.filter((k) => byKey.get(k).type !== 'boolean' && (vals[k] === undefined || vals[k] === false || vals[k] === ''));
+  const upload = (file) => {
+    if (!file) return;
+    const fr = new FileReader();
+    fr.onload = () => onOk({ mode: 'excel', file: String(fr.result).split(',')[1] || '', filename: file.name });
+    fr.readAsDataURL(file);
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-12 px-4">
+      <div className="bg-white rounded shadow-xl w-full max-w-4xl max-h-[85vh] overflow-y-auto" role="dialog" aria-label={ask.title}>
+        <div className="flex items-center justify-between px-4 py-2 border-b"><h3 className="text-base">{ask.title}</h3><button type="button" aria-label="Close" onClick={onCancel}><X size={16} /></button></div>
+        <div className="p-4 grid grid-cols-1 md:grid-cols-[260px_1fr] gap-4 text-[13px]">
+          <div>
+            <input className="w-full border rounded px-2 py-1 mb-2" placeholder="Search fields" aria-label="Search fields" value={find} onChange={(e) => setFind(e.target.value)} />
+            <div className="max-h-[50vh] overflow-y-auto border rounded">
+              {cats.map((c) => (
+                <React.Fragment key={c}>
+                  <div className="px-2 pt-2 pb-1 text-[12px] font-semibold text-slate-500">{catName(c)}</div>
+                  {hits.filter((f) => f.category === c).map((f) => <button key={f.key} type="button" className="block w-full text-left px-3 py-1 hover:bg-slate-100" onClick={() => add(f.key)}>{f.string}</button>)}
+                </React.Fragment>
+              ))}
+              {!hits.length && <p className="p-2 text-slate-400">No other field.</p>}
+            </div>
+          </div>
+          <div>
+            {!picked.length && <p className="text-slate-500">Pick the fields to change from the list. The value you give goes on every selected shipment; line fields add a new line to each.</p>}
+            {picked.map((k) => {
+              const f = byKey.get(k);
+              return (
+                <div key={k} className="grid grid-cols-[180px_1fr_24px] gap-2 items-center py-1">
+                  <span className="font-semibold">{f.string}{f.line ? <span className="block text-[12px] font-normal text-slate-500">{catName(f.category)}</span> : null}</span>
+                  <FieldWidget field={{ ...f, name: f.name }} node={null} value={vals[k]} record={{}} readonly={false} onChange={(v) => setVals((s) => ({ ...s, [k]: v }))} setValue={() => {}} domain={[]} />
+                  <button type="button" aria-label={`Remove ${f.string}`} onClick={() => setPicked((p) => p.filter((x) => x !== k))}><X size={14} /></button>
+                </div>
+              );
+            })}
+            {empty.length > 0 && <p className="mt-2 text-amber-700">These fields will be emptied: {empty.map((k) => byKey.get(k).string).join(', ')}</p>}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 px-4 py-2 border-t">
+          <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px] disabled:opacity-40" disabled={!picked.length} onClick={update}>Update</button>
+          <button type="button" className="px-3 py-1 rounded border text-[13px] disabled:opacity-40" disabled={!picked.length} onClick={() => onOk({ mode: 'template', keys: picked })}>Download Excel Template</button>
+          <label className="cursor-pointer px-3 py-1 rounded border text-[13px]">Upload Excel<input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => upload(e.target.files[0])} /></label>
+          <button type="button" className="px-3 py-1 rounded border text-[13px]" onClick={onCancel}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /** A button's question: pick a value, type a reason, or choose records. */
-const AskDialog = ({ ask, onCancel, onOk }) => {
+export const AskDialog = (props) => (props.ask.type === 'cf.bulk' ? <BulkDialog {...props} /> : <AskOne {...props} />);
+const AskOne = ({ ask, onCancel, onOk }) => {
   const { kind, options = [], label, model: m, domain = [] } = ask.input || {};
-  const [value, setValue] = useState(kind === 'records' ? [] : (options[0] ? options[0][0] : ''));
+  const [value, setValue] = useState(kind === 'records' ? [] : (options[0] ? options[0][0] : ((ask.input && ask.input.value) || '')));
   const [recs, setRecs] = useState(null);
   useEffect(() => {
     if (kind !== 'records') return;
@@ -960,6 +1042,7 @@ const AskDialog = ({ ask, onCancel, onOk }) => {
       <div className="bg-white rounded shadow-xl w-full max-w-lg">
         <div className="px-4 py-2 border-b text-base">{ask.title}</div>
         <div className="p-4 text-[13px]">
+          {ask.input && ask.input.message && <div className="mb-3 max-h-60 overflow-y-auto whitespace-pre-line rounded border border-amber-200 bg-amber-50 p-2 text-amber-900">{ask.input.message}</div>}
           {kind === 'select' && (
             <select className="w-full border-b border-slate-300 py-1" value={value} onChange={(e) => setValue(e.target.value)}>
               {options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -976,6 +1059,7 @@ const AskDialog = ({ ask, onCancel, onOk }) => {
                 fr.readAsDataURL(f);
               }} /></>
           )}
+          {kind === 'records' && label && <div className="font-semibold mb-1">{label}</div>}
           {kind === 'records' && (
             <div className="max-h-72 overflow-y-auto border rounded">
               {!recs && <p className="p-2 text-slate-400">Loading…</p>}
@@ -1021,6 +1105,76 @@ const searchModel = (archStr) => {
   return { fields: fieldsS, filters, groupBys };
 };
 
+// Add Custom Filter: a condition per field, as in the Odoo filter menu.
+const OPS = {
+  text: [['ilike', 'contains'], ['not ilike', "doesn't contain"], ['=', 'is equal to'], ['!=', 'is not equal to'], ['set', 'is set'], ['unset', 'is not set']],
+  link: [['ilike', 'contains'], ['not ilike', "doesn't contain"], ['set', 'is set'], ['unset', 'is not set']],
+  number: [['=', 'is equal to'], ['!=', 'is not equal to'], ['>', 'greater than'], ['<', 'less than'], ['>=', 'greater than or equal to'], ['<=', 'less than or equal to'], ['set', 'is set'], ['unset', 'is not set']],
+  date: [['=', 'is equal to'], ['!=', 'is not equal to'], ['>', 'is after'], ['<', 'is before'], ['>=', 'is after or equal to'], ['<=', 'is before or equal to'], ['between', 'is between'], ['set', 'is set'], ['unset', 'is not set']],
+  boolean: [['true', 'is Yes'], ['false', 'is No']],
+  selection: [['=', 'is'], ['!=', 'is not'], ['set', 'is set'], ['unset', 'is not set']],
+};
+const kindOf = (f) => ({ many2one: 'link', many2many: 'link', integer: 'number', float: 'number', monetary: 'number', date: 'date', datetime: 'date', boolean: 'boolean', selection: 'selection' }[f.type] || 'text');
+const noValue = (op) => ['set', 'unset', 'true', 'false'].includes(op);
+// Contacts are CargoFlo organizations: the fields they can be searched by.
+const PARTNER_FIELDS = ['name', 'email', 'phone', 'city', 'vat', 'ref', 'mobile', 'street', 'zip', 'website', 'category_ids'];
+/** One condition as a single domain expression. */
+export const conditionDomain = (name, f, op, v, v2) => {
+  if (op === 'set') return [[name, '!=', false]];
+  if (op === 'unset') return [[name, '=', false]];
+  if (op === 'true' || op === 'false') return [[name, '=', op === 'true']];
+  if (kindOf(f) === 'number') return [[name, op, Number(v)]];
+  if (kindOf(f) !== 'date') return [[name, op, v]];
+  // A day in a date-time field runs from midnight to midnight, local time.
+  const utc = (d, end) => (f.type === 'date' ? d : new Date(`${d}T${end ? '23:59:59' : '00:00:00'}`).toISOString().slice(0, 19).replace('T', ' '));
+  if (op === 'between') return ['&', [name, '>=', utc(v)], [name, '<=', utc(v2, true)]];
+  if (f.type === 'date') return [[name, op, v]];
+  if (op === '=') return ['&', [name, '>=', utc(v)], [name, '<=', utc(v, true)]];
+  if (op === '!=') return ['|', [name, '<', utc(v)], [name, '>', utc(v, true)]];
+  return [[name, op, utc(v, op === '>' || op === '<=')]];
+};
+const CustomFilter = ({ fields, onAdd }) => {
+  const names = Object.keys(fields).sort((a, b) => fields[a].string.localeCompare(fields[b].string));
+  const fresh = (name) => ({ name, op: OPS[kindOf(fields[name])][0][0], v: fields[name].type === 'selection' ? ((fields[name].selection || [])[0] || [''])[0] : '', v2: '' });
+  const [conds, setConds] = useState(() => [fresh(names[0])]);
+  const set = (i, x) => setConds((cs) => cs.map((c, j) => (j === i ? { ...c, ...x } : c)));
+  const ready = conds.every((c) => noValue(c.op) || (String(c.v).trim() !== '' && (c.op !== 'between' || c.v2)));
+  const box = 'w-full border rounded px-1.5 py-1 bg-white';
+  const apply = () => {
+    const parts = conds.map((c) => conditionDomain(c.name, fields[c.name], c.op, c.v, c.v2));
+    const text = conds.map((c) => {
+      const f = fields[c.name];
+      const shown = f.type === 'selection' ? ((f.selection || []).find(([k]) => k === c.v) || [c.v, c.v])[1] : c.v;
+      return `${f.string} ${OPS[kindOf(f)].find(([k]) => k === c.op)[1]}${noValue(c.op) ? '' : ` "${shown}"${c.op === 'between' ? ` and "${c.v2}"` : ''}`}`;
+    }).join(' or ');
+    onAdd({ name: `custom${Date.now()}`, group: `custom${Date.now()}`, string: text, domain: [...Array(parts.length - 1).fill('|'), ...parts.flat()] });
+  };
+  return (
+    <div className="px-3 py-2 w-[290px] flex flex-col gap-1.5">
+      {conds.map((c, i) => {
+        const f = fields[c.name];
+        const k = kindOf(f);
+        const type = k === 'date' ? 'date' : k === 'number' ? 'number' : 'text';
+        return (
+          <div key={i} className="flex flex-col gap-1">
+            {i > 0 && <div className="flex justify-between text-slate-500"><span>or</span><button type="button" aria-label="Remove condition" onClick={() => setConds((cs) => cs.filter((_, j) => j !== i))}><X size={12} /></button></div>}
+            <select className={box} aria-label="Field" value={c.name} onChange={(e) => setConds((cs) => cs.map((x, j) => (j === i ? fresh(e.target.value) : x)))}>{names.map((x) => <option key={x} value={x}>{fields[x].string}</option>)}</select>
+            <select className={box} aria-label="Condition" value={c.op} onChange={(e) => set(i, { op: e.target.value })}>{OPS[k].map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>
+            {!noValue(c.op) && (k === 'selection'
+              ? <select className={box} aria-label="Value" value={c.v} onChange={(e) => set(i, { v: e.target.value })}>{(f.selection || []).map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>
+              : <input type={type} step="any" className={box} aria-label="Value" value={c.v} onChange={(e) => set(i, { v: e.target.value })} />)}
+            {c.op === 'between' && <input type="date" className={box} aria-label="To" value={c.v2} onChange={(e) => set(i, { v2: e.target.value })} />}
+          </div>
+        );
+      })}
+      <div className="flex gap-2 mt-1">
+        <button type="button" disabled={!ready} className="px-3 py-0.5 rounded bg-primary-600 text-white disabled:opacity-40" onClick={apply}>Apply</button>
+        <button type="button" className="px-2 py-0.5 text-primary-600" onClick={() => setConds((cs) => [...cs, fresh(names[0])])}>Add a condition</button>
+      </div>
+    </div>
+  );
+};
+
 export const SearchBar = ({ arch, fields, actionContext, onChange, model, actionId, title }) => {
   const sm = useMemo(() => searchModel(arch), [arch]);
   // Favorites: saved searches (ir.filters), the user's and the shared ones.
@@ -1053,6 +1207,17 @@ export const SearchBar = ({ arch, fields, actionContext, onChange, model, action
     return out;
   });
   const [menu, setMenu] = useState(null);
+  // Fields for Add Custom Filter / Group, read when a menu first opens.
+  const [custom, setCustom] = useState(false);
+  const [allFields, setAllFields] = useState(null);
+  const openMenu = (m) => {
+    setCustom(false);
+    setMenu(menu === m ? null : m);
+    if (allFields || !model) return;
+    rpc(model, 'fields_get', []).then((fs) => setAllFields(Object.fromEntries(Object.entries(fs || {}).filter(([k, f]) => f && f.string && (model === 'res.partner'
+      ? PARTNER_FIELDS.includes(k) : f.store !== false && !['one2many', 'binary', 'reference'].includes(f.type) && !/^(message|activity|website)_|^x_etl/.test(k)))))).catch(() => setAllFields({}));
+  };
+  const groupFields = Object.entries(allFields || {}).filter(([, f]) => ['many2one', 'selection', 'char', 'date', 'datetime', 'boolean'].includes(f.type)).sort((a, b) => a[1].string.localeCompare(b[1].string));
 
   const domainOf = (fcs) => {
     const domain = [];
@@ -1066,7 +1231,7 @@ export const SearchBar = ({ arch, fields, actionContext, onChange, model, action
         });
         domain.push(...Array(Math.max(0, parts.length - 1)).fill('|'), ...parts.flat());
       } else if (fc.kind === 'filter') {
-        const parts = fc.items.map((f) => pyEval(f.domain || '[]', {}) || []).filter((d) => !JSON.stringify(d).includes('null'));
+        const parts = fc.items.map((f) => (Array.isArray(f.domain) ? f.domain : pyEval(f.domain || '[]', {}) || [])).filter((d, i) => Array.isArray(fc.items[i].domain) || !JSON.stringify(d).includes('null'));
         if (parts.length) domain.push(...Array(parts.length - 1).fill('|'), ...parts.flat());
       }
     }
@@ -1144,11 +1309,11 @@ export const SearchBar = ({ arch, fields, actionContext, onChange, model, action
         )}
       </div>
       <div className="flex gap-3 text-[13px] relative">
-        {sm.filters.length > 0 && (
-          <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => setMenu(menu === 'f' ? null : 'f')}><Filter size={12} /> Filters <ChevronDown size={12} /></button>
+        {(sm.filters.length > 0 || model) && (
+          <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => openMenu('f')}><Filter size={12} /> Filters <ChevronDown size={12} /></button>
         )}
-        {sm.groupBys.length > 0 && (
-          <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => setMenu(menu === 'g' ? null : 'g')}><Layers size={12} /> Group By <ChevronDown size={12} /></button>
+        {(sm.groupBys.length > 0 || model) && (
+          <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => openMenu('g')}><Layers size={12} /> Group By <ChevronDown size={12} /></button>
         )}
         {model && (
           <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => setMenu(menu === 'v' ? null : 'v')}>★ Favorites <ChevronDown size={12} /></button>
@@ -1186,6 +1351,21 @@ export const SearchBar = ({ arch, fields, actionContext, onChange, model, action
                 </button>
               </React.Fragment>
             ))}
+            {model && allFields && Object.keys(allFields).length > 0 && (
+              <>
+                {(menu === 'f' ? sm.filters : sm.groupBys).length > 0 && <hr className="my-1" />}
+                <button type="button" aria-expanded={custom} className="w-full text-left px-3 py-1 hover:bg-slate-100 inline-flex items-center gap-1" onClick={() => setCustom(!custom)}>{menu === 'f' ? 'Add Custom Filter' : 'Add Custom Group'} <ChevronDown size={12} /></button>
+                {custom && menu === 'f' && <CustomFilter fields={allFields} onAdd={(it) => { setFacets((fs) => [...fs, { kind: 'filter', items: [it] }]); setMenu(null); }} />}
+                {custom && menu === 'g' && (
+                  <div className="px-3 py-2">
+                    <select className="w-[230px] border rounded px-1.5 py-1 bg-white" aria-label="Group by field" value="" onChange={(e) => { const k = e.target.value; if (!active('groupby', { name: `custom_${k}` })) toggle('groupby', { name: `custom_${k}`, string: allFields[k].string, field: k }); setMenu(null); }}>
+                      <option value="" disabled>Choose a field</option>
+                      {groupFields.map(([k, f]) => <option key={k} value={k}>{f.string}</option>)}
+                    </select>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -1231,12 +1411,10 @@ export const ListView = ({
   const runBinding = async (b) => {
     setActMenu(false);
     try {
-      const res = await rpc(model, b.method, [selected]);
-      if (res && res.type === 'cf.download') saveDownload(res.download);
-      else if (res && res.type === 'cf.notify') toast.success(res.message);
-      else if (res && res.type === 'cf.url') { if (res.newTab) window.open(res.url, '_blank', 'noopener'); else window.location.assign(res.url); }
-      else if (res && res.type && onOpenAction) onOpenAction(res, { active_ids: selected, active_model: model });
-      else toast.success(b.name);
+      const ctx = { ...(actionContext || {}), ...(b.context || {}) };
+      const res = await rpc(model, b.method, [selected], { context: ctx });
+      if (!res || !res.type) toast.success(b.name);
+      afterCall(res, selected, ctx);
     } catch (e) { toast.error(errMsg(e)); }
   };
   // The list js_class's control buttons (CargoFlo charge lists): they run a
@@ -1246,7 +1424,7 @@ export const ListView = ({
   const [ctlMenu, setCtlMenu] = useState(null);
   const [listAsk, setListAsk] = useState(null);
   const afterCall = (res, recIds, ctx) => {
-    if (res && res.type === 'cf.input') { setListAsk({ ...res, recIds, ctx }); return; }
+    if (res && ['cf.input', 'cf.bulk'].includes(res.type)) { setListAsk({ ...res, recIds, ctx }); return; }
     if (res && res.type === 'cf.download') saveDownload(res.download);
     else if (res && res.type === 'cf.notify') toast.success(res.message);
     else if (res && res.type === 'cf.url') { if (res.newTab) window.open(res.url, '_blank', 'noopener'); else window.location.assign(res.url); }
@@ -1256,8 +1434,9 @@ export const ListView = ({
   const runControl = async (b) => {
     setCtlMenu(null);
     const jobId = actionContext && actionContext.active_id;
-    const recIds = b.selection ? selected : (jobId ? [jobId] : []);
-    if (!recIds.length) { toast.error(b.selection ? 'Select the records first.' : 'Open this list from its job to use this button.'); return; }
+    // `free` buttons (uploads) work without a record, on the selection if any.
+    const recIds = b.free || b.selection ? selected : (jobId ? [jobId] : []);
+    if (!recIds.length && !b.free) { toast.error(b.selection ? 'Select the records first.' : 'Open this list from its job to use this button.'); return; }
     const ctx = { ...(actionContext || {}), ...(b.context || {}) };
     try { afterCall(await rpc(model, b.method, [recIds], { context: ctx }), recIds, ctx); } catch (e) { toast.error(errMsg(e)); }
   };

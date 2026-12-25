@@ -872,11 +872,9 @@ for (const [dm, parent] of Object.entries(DOCS)) {
   button(dm, 'cf_send_document', async (ids, kw, ctx) => {
     const to = String(kw.value || '').split(/[,;\s]+/).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
     if (!to.length) throw err(422, 'Enter at least one valid e-mail address.');
-    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) throw err(422, 'E-mail is not set up on this server (SMTP_HOST / SMTP_USER / SMTP_PASS in the backend .env).');
+    if (!(await require('./mailer').ready())) throw err(422, require('./mailer').NOT_SET);
     const d = need(await row(dm, ids[0]), 'Document');
-    const { sendEmail } = require('../utils/emailService');
-    const res = await sendEmail({ to: to.join(','), subject: d.name || 'Document', text: `Please find ${d.name || 'the document'} attached.`, attachments: d.document_file ? [{ filename: d.document_file_name || 'document', content: Buffer.from(String(d.document_file).replace(/^data:[^,]*,/, ''), 'base64') }] : [] });
-    if (!res.success) throw err(502, `The e-mail could not be sent: ${res.error}`);
+    await require('./mailer').send({ to: to.join(','), subject: d.name || 'Document', text: `Please find ${d.name || 'the document'} attached.`, attachments: d.document_file ? [{ filename: d.document_file_name || 'document', content: Buffer.from(String(d.document_file).replace(/^data:[^,]*,/, ''), 'base64') }] : [] });
     if (parentField && S(d[parentField[0]])) await require('./chatter').post(parent, [Number(d[parentField[0]])], { body: `Document "${d.name}" sent to ${to.join(', ')}` }, ctx);
     return notify(`Sent to ${to.join(', ')}.`);
   });

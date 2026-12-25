@@ -1,5 +1,5 @@
-// Shipment charges -> pro-forma / customer invoice / vendor bill in the DP
-// World clone, through the /api/odoo-dpw proxy, as the charge list's Action
+// Shipment charges -> pro-forma / customer invoice / vendor bill in the
+// event logistics ERP, through the /api/odoo-dpw proxy, as the charge list's Action
 // menu runs them. A fixture shipment with charges is inserted and everything
 // created is removed at the end. node scripts/e2e-dpw-charges.js
 process.env.ODOO_INSTANCE = 'dpw';
@@ -55,7 +55,8 @@ const TABLES = ['account.partial.reconcile', 'account.full.reconcile', 'account.
     ok('charge status = pro forma', c.status === 'pro_forma', c.status);
     res = await call('house.shipment.charge.revenue', 'action_create_pro_forma_invoice', [[rev1.id]]);
     ok('charge on a pro-forma cannot go on another', !!res.ERR, res.ERR);
-    await call('pro.forma.invoice', 'action_send_by_email', [[pf]]);
+    res = await call('pro.forma.invoice', 'action_send_by_email', [[pf]]);
+    ok('Send by Email asks for the address', res.type === 'cf.input' && res.method === 'cf_send_proforma', res.ERR);
     res = await call('pro.forma.invoice', 'action_create_invoice', [[pf]]);
     ok('unapproved pro-forma cannot be invoiced', !!res.ERR, res.ERR);
     await call('pro.forma.invoice', 'action_approve_pro_forma', [[pf]]);

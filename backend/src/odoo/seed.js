@@ -76,6 +76,8 @@ const seedOdooMasters = async () => {
   }
   console.log(`  Agency clone masters: ${own} records, ${refs} reference rows`);
 
+  if (R.INSTANCE === 'dpw') { require('./methods'); await require('./dpw-gaps').seedGaps(); }
+
   // The company record carries the logo and address the printed documents use.
   if (R.COMPANY) {
     const c = R.COMPANY;
