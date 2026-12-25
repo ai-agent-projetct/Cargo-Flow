@@ -1,5 +1,5 @@
 // Liner Agency / NVOCC module - the resources of the CargoFlo "Agency"
-// instance (unifeeder-shipping-staging), declared once.
+// instance (blueport-shipping-staging), declared once.
 //
 // Every table, every list and form, every lookup and every menu entry is
 // generated from this file, so the backend and the screens can never disagree

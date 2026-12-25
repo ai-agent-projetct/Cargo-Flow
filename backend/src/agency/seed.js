@@ -148,7 +148,7 @@ const seedMasters = async (models) => {
     { name: 'Shipping Line', targetRef: 'carrier', field: 'shippingLineId', active: true },
   ]);
   await seedIfEmpty('edi-template', [{
-    name: 'Unifeeder IGM XML', code: 'UNI-IGM', mode: 'xml', targetResource: 'job', recordTag: 'shipment', containerTag: 'container', active: true,
+    name: 'Blueport IGM XML', code: 'UNI-IGM', mode: 'xml', targetResource: 'job', recordTag: 'shipment', containerTag: 'container', active: true,
     description: 'Import manifest feed: one <shipment> per BL with nested <container> elements.',
     lines: [{ tag: 'BLNumber', field: 'hblNumber' }, { tag: 'Consignee', field: 'customerId' }],
   }]);
@@ -165,13 +165,13 @@ const seedTraffic = async (models, { ports, admin }) => {
   const make = (key, body) => svc.create(models, key, body, ctx);
 
   // Parties
-  const unifeeder = await ensureOrg(models, 'UNIFEEDER SHIPPING UK LTD', ['Principal', 'Vendor'], { customerCode: 'USUL-2', country: 'United Kingdom' });
+  const blueport = await ensureOrg(models, 'BLUEPORT SHIPPING UK LTD', ['Principal', 'Vendor'], { customerCode: 'USUL-2', country: 'United Kingdom' });
   const xpress = await ensureOrg(models, 'X-PRESS FEEDERS', ['Principal', 'Vendor'], { customerCode: 'XPF-1', country: 'Singapore' });
   const cust = {};
   for (const [name, code] of [['KHAS TRADING CO', 'KTC-7'], ['SOHAIL INTERNATIONAL', 'SI-4'], ['VALDETRON', 'V-1'], ['ANWAR CO', 'AC-4'], ['MAGNET LOGISTICS INTERNATIONAL', 'MLI-1'], ['STAR FREIGHT (PVT) LTD', 'SFL-1']]) {
     cust[code] = await ensureOrg(models, name, ['Customer'], { customerCode: code, country: 'Pakistan' });
   }
-  const [uniLine] = await models.Carrier.findOrCreate({ where: { name: 'UNIFEEDER' }, defaults: { name: 'UNIFEEDER', code: 'UNIF', type: 'shipping_line' } });
+  const [uniLine] = await models.Carrier.findOrCreate({ where: { name: 'BLUEPORT' }, defaults: { name: 'BLUEPORT', code: 'UNIF', type: 'shipping_line' } });
   const vessel = {};
   for (const v of ['CARGOFLO JEDDAH', 'GSL ELIZABETH', 'WAN HAI 316', 'X-PRESS MEKONG']) vessel[v] = await ensureMd(models, 'vessel', v);
   const depot = await ensureMd(models, 'warehouse-depot', 'Jebel Ali Container Depot');
@@ -186,7 +186,7 @@ const seedTraffic = async (models, { ports, admin }) => {
     const type = ['20SD', '40HC', '40HC', '20SD', '40RF', '40SD'][i % 6];
     boxes.push(await make('container-registry', {
       name: containerNo.make(i % 4 === 3 ? 'XPFU' : 'UNFU', 414031 + i * 37), containerTypeId: T[type],
-      principalId: i % 4 === 3 ? xpress.id : unifeeder.id, yom: 2016 + (i % 8), weightLimit: type.startsWith('20') ? 30480 : 32500, weightUom: 'kg',
+      principalId: i % 4 === 3 ? xpress.id : blueport.id, yom: 2016 + (i % 8), weightLimit: type.startsWith('20') ? 30480 : 32500, weightUom: 'kg',
     }));
   }
   // Opening position: every box received empty at the depot.
@@ -221,7 +221,7 @@ const seedTraffic = async (models, { ports, admin }) => {
     { chargeCode: 'THCO', chargeDescription: 'TERMINAL HANDLING CHARGES (ORIGIN)', measurementBasis: 'teu', rate: 90 },
     { chargeCode: 'BLFE', chargeDescription: 'BL FEE', measurementBasis: 'bl', rate: 45 },
   ]);
-  await tariff({ name: 'KICT TARIFF', tariffType: 'buy_tariff', tariffBase: 'normal', operation: 'export', principalId: unifeeder.id }, [
+  await tariff({ name: 'KICT TARIFF', tariffType: 'buy_tariff', tariffBase: 'normal', operation: 'export', principalId: blueport.id }, [
     { chargeCode: 'OFRT', chargeDescription: 'SLOT COST', containerTypeId: T['20SD'], measurementBasis: 'container', rate: 300 },
     { chargeCode: 'OFRT', chargeDescription: 'SLOT COST', containerTypeId: T['40HC'], measurementBasis: 'container', rate: 540 },
     { chargeCode: 'OFRT', chargeDescription: 'SLOT COST', containerTypeId: T['40RF'], measurementBasis: 'container', rate: 1200 },
@@ -266,7 +266,7 @@ const seedTraffic = async (models, { ports, admin }) => {
   const exportJob = async (code, regIdx, extra = {}) => {
     const job = await make('job', {
       shipmentType: 'export', shipmentDate: '2026-11-12', transportMode: 'sea', cargoType: 'FCL', jobTypeId: jobType.id,
-      customerId: cust[code].id, principalId: unifeeder.id, userId: admin && admin.id, teamId: team && team.id,
+      customerId: cust[code].id, principalId: blueport.id, userId: admin && admin.id, teamId: team && team.id,
       originLocation: 'KARACHI', originPortId: ports.PKKHI.id, destinationPortId: ports.SAJED.id, destinationLocation: 'JEDDAH',
       shippingLineId: uniLine.id, vesselId: vessel['CARGOFLO JEDDAH'].id, voyageNumber: '011', sailingDate: '2026-11-20',
       etd: '2026-11-20T10:00:00Z', eta: '2026-11-27T06:00:00Z', containerOwnership: 'coc', paymentTerms: 'ppx',
@@ -286,7 +286,7 @@ const seedTraffic = async (models, { ports, admin }) => {
     r._used = true;
     await svc.update(models, 'container-line', l.id, { containerNumber: r.name, sealNumber: `UN${700500 + i}`, packages: 150, grossWeight: 11000 }, ctx);
   }
-  await svc.update(models, 'job', convertedJob.id, { principalId: unifeeder.id, sailingDate: '2026-11-20', description: 'COTTON YARN', autoUpdateWeightVolume: true }, ctx);
+  await svc.update(models, 'job', convertedJob.id, { principalId: blueport.id, sailingDate: '2026-11-20', description: 'COTTON YARN', autoUpdateWeightVolume: true }, ctx);
   const e1 = await exportJob('SI-4', [1, 2], { description: 'LEATHER GARMENTS' });
   const e2 = await exportJob('AC-4', [0, 3, 6], { description: 'RICE IN BAGS' });
   for (const j of [convertedJob, e1, e2]) await run('job', j.id, 'assign-charges');
@@ -300,7 +300,7 @@ const seedTraffic = async (models, { ports, admin }) => {
       await make('container-activity', {
         containerId: c.containerRegistryId, activityTypeId: act.LODF, date: '2026-11-20', containerStatusId: empty.id, containerStatus: 'laden',
         locationTypeId: yard && yard.id, location: 'KICT', jobId: j.id, hblNumber: (await A.job.findByPk(j.id)).hblNumber,
-        vesselId: vessel['CARGOFLO JEDDAH'].id, voyageNumber: '011', principalId: unifeeder.id,
+        vesselId: vessel['CARGOFLO JEDDAH'].id, voyageNumber: '011', principalId: blueport.id,
       });
     }
   }
@@ -310,7 +310,7 @@ const seedTraffic = async (models, { ports, admin }) => {
   const importJob = async (code, regIdx, bl) => {
     const job = await make('job', {
       shipmentType: 'import', shipmentDate: '2026-11-05', transportMode: 'sea', cargoType: 'FCL', jobTypeId: jobType.id,
-      hblNumber: bl, customerId: cust[code].id, principalId: unifeeder.id, userId: admin && admin.id,
+      hblNumber: bl, customerId: cust[code].id, principalId: blueport.id, userId: admin && admin.id,
       originPortId: ports.AEJEA.id, destinationPortId: ports.PKKHI.id, shippingLineId: uniLine.id,
       vesselId: vessel['GSL ELIZABETH'].id, voyageNumber: '012W', sailingDate: '2026-11-08', eta: '2026-11-08T08:00:00Z',
       containerOwnership: 'coc', paymentTerms: 'ccx', freeDays: 7, description: 'GENERAL CARGO',
@@ -331,7 +331,7 @@ const seedTraffic = async (models, { ports, admin }) => {
   await run('consolidation', cons.id, 'attach-jobs', { jobIds: [i1.id, i2.id] });
   const kict = await A.terminal.findOne({ where: { terminalCode: 'KICT' } });
   const man = await make('manifest', {
-    shipmentType: 'import', vesselId: vessel['GSL ELIZABETH'].id, voyageNumber: '012W', shippingLineId: uniLine.id, principalId: unifeeder.id,
+    shipmentType: 'import', vesselId: vessel['GSL ELIZABETH'].id, voyageNumber: '012W', shippingLineId: uniLine.id, principalId: blueport.id,
     igmNo: '0046', igmDate: '2026-11-07', virNo: 'KPPI-0046-07112026', arrivalDate: '2026-11-08', lastPortCallId: ports.AEJEA.id,
     localPortId: ports.PKKHI.id, terminalId: kict && kict.id, startingIndex: 1, berth: 'B-7',
   });
@@ -344,7 +344,7 @@ const seedTraffic = async (models, { ports, admin }) => {
       await make('container-activity', {
         containerId: c.containerRegistryId, activityTypeId: act.DCHF, date: '2026-11-08', containerStatusId: empty.id, containerStatus: 'laden',
         locationTypeId: yard && yard.id, location: 'KICT', jobId: j.id, manifestId: man.id, hblNumber: (await A.job.findByPk(j.id)).hblNumber,
-        vesselId: vessel['GSL ELIZABETH'].id, voyageNumber: '012W', principalId: unifeeder.id,
+        vesselId: vessel['GSL ELIZABETH'].id, voyageNumber: '012W', principalId: blueport.id,
       });
     }
     await run('job', j.id, 'arrival-notice');

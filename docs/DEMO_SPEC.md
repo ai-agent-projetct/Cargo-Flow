@@ -561,9 +561,9 @@ ETL: `etl.model.mapper`, `etl.data.mapping.create`, `etl.data.operation`,
 
 ---
 
-## Agency instance (unifeeder-shipping-staging) — Liner Agency / NVOCC
+## Agency instance (blueport-shipping-staging) — Liner Agency / NVOCC
 
-Source: `https://unifeeder-shipping-staging.cargoflo.tech` (CargoFlo - Agency,
+Source: `https://blueport-shipping-staging.cargoflo.tech` (CargoFlo - Agency,
 Odoo 15), read 2026-11-19 through `ir.ui.menu`, `fields_get` and
 `fields_view_get`. Built in CargoFlo as the **Liner Agency** module
 (`/admin/agency`), additive: no existing screen, table or flow changed.

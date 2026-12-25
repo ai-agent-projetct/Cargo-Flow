@@ -2,7 +2,7 @@
 //
 // Every model, field and view comes from the instance itself
 // (agency/upstream/agency-upstream.json: fields_get + fields_view_get of 127
-// models, read from unifeeder-shipping-staging on 2026-11-19). Each model gets
+// models, read from blueport-shipping-staging on 2026-11-19). Each model gets
 // a table `og_<model>` whose columns are the upstream stored field names, so
 // the upstream form/list/search XML binds to the data with no translation.
 //
