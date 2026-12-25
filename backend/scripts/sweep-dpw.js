@@ -1,4 +1,4 @@
-// Tester sweep of the DP World SearatesERP clone: opens every menu the way the
+// Tester sweep of the CargoFlo clone: opens every menu the way the
 // web client does (load_views, search_read, read, default_get) through the
 // main backend's /api/odoo-dpw proxy, then audits every view button against
 // what the clone implements. Prints one line per failure and a summary.

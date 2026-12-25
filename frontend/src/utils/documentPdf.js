@@ -34,7 +34,7 @@ export const buildDocumentPdf = (doc, form, ctx = {}) => {
   pdf.setFontSize(8);
   pdf.setTextColor(120, 120, 120);
   pdf.setFont('helvetica', 'normal');
-  pdf.text('by DP WORLD', margin, y + 26);
+  pdf.text('by CARGOFLO', margin, y + 26);
 
   pdf.setDrawColor(200, 200, 200);
   y += 40;

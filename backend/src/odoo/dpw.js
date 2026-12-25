@@ -1,4 +1,4 @@
-// Workflow buttons of the DP World clone that need no upstream wizard:
+// Workflow buttons of the CargoFlo clone that need no upstream wizard:
 // Change Status, PDC cheque marks, MAWB stock lock and vendor invoice
 // request approval.
 // ponytail: Change Status picks the new state directly; the instance's own

@@ -24,7 +24,7 @@ const Row = ({ row, columns, depth, onOpenMove }) => {
   return (
     <>
       <tr
-        className={`border-b border-slate-100 ${row.bold ? 'font-semibold' : ''} ${row.total ? 'bg-slate-50 border-t border-slate-300' : ''} ${row.move_id || kids.length ? 'cursor-pointer hover:bg-[#f2f2f2]' : ''}`}
+        className={`border-b border-slate-100 ${row.bold ? 'font-semibold' : ''} ${row.total ? 'bg-slate-50 border-t border-slate-300' : ''} ${row.move_id || kids.length ? 'cursor-pointer hover:bg-slate-50' : ''}`}
         onClick={() => { if (kids.length) setOpen(!open); else if (row.move_id) onOpenMove(row.move_id); }}
       >
         {row.cells.map((v, i) => (
@@ -110,7 +110,7 @@ const ReportView = ({ base }) => {
               {rep.kpis.map((k) => (
                 <div key={k.label} className="bg-white border border-slate-200 rounded px-4 py-2">
                   <div className="text-[12px] text-slate-500">{k.label}</div>
-                  <div className="text-[22px] font-semibold text-[#714B67]">{k.value}</div>
+                  <div className="text-[22px] font-semibold text-primary-600">{k.value}</div>
                 </div>
               ))}
             </div>

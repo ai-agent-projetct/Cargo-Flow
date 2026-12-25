@@ -1,4 +1,4 @@
-// Smoke test for the DP World clone's added functions: CMR / Packing List /
+// Smoke test for the CargoFlo clone's added functions: CMR / Packing List /
 // FCR printouts, report wizards, ETL import round trip, accounting and quote
 // buttons.   node scripts/e2e-dpw-extras.js   (main backend on :5000)
 const BASE = process.env.CARGOFLO_API || 'http://[::1]:5000/api';

@@ -56,7 +56,7 @@ const connectDB = async () => {
     const { ensureAgencyTables, seedAgency } = require('../agency/seed');
     await ensureAgencyTables(sequelize);
     await seedAgency();
-    // SearatesERP Agency clone: upstream models, views and master data.
+    // CargoFlo Agency clone: upstream models, views and master data.
     try {
       const { ensureOdooTables, seedOdooMasters } = require('../odoo/seed');
       await ensureOdooTables(sequelize);
@@ -2153,7 +2153,7 @@ const ORGANIZATIONS = [
   ['J-29', 'Jessy', 'person', '', 'jessy@gmail.com', '', '', ''],
   ['A-72', 'ABC', 'person', '', '', '', 'India', ''],
   ['PSFW-1', 'Progressive Samson Freight WLL', 'person', '', 'bhnmng@samsonfreightbh.com', '', '', ''],
-  ['AV-2', 'Ankit Vijay', 'person', '', 'ankit.vijay@dpworld.com', '', '', ''],
+  ['AV-2', 'Ankit Vijay', 'person', '', 'ankit.vijay@cargoflo.com', '', '', ''],
   ['TL-3', 'Trident Logistics', 'person', '', 'rf@gmail.com', '', '', ''],
   ['ASSL-1', 'Aitken Spence Shipping Ltd', 'person', '', 'dfa@aitkenspence.lk', '', '', ''],
   ['ALPL-1', 'Anix Logistics PVT LTD', 'person', '', 'andreana@anixlogistics.in', '', '', ''],

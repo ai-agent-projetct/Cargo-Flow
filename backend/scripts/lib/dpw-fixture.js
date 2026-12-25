@@ -1,4 +1,4 @@
-// Fixtures shared by the DP World accounting tests: the working company, its
+// Fixtures shared by the CargoFlo accounting tests: the working company, its
 // currency, its accounts by kind, and 15% sale / purchase taxes made for the
 // run (removed with the run's other rows), so the expected totals do not
 // depend on the instance's own tax rates.

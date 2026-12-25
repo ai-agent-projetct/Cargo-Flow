@@ -1,4 +1,4 @@
-// The client-action screens of the DP World clone: accounting reports
+// The client-action screens of the CargoFlo clone: accounting reports
 // (General Ledger, Trial Balance, Profit & Loss, Balance Sheet, Partner
 // Ledger, Aged Receivable/Payable, Tax Report, customer/vendor statements,
 // Depreciation Schedule) computed from the clone's journal items, and the

@@ -1,4 +1,4 @@
-// Smoke test for the SearatesERP Agency clone API (/api/odoo).
+// Smoke test for the CargoFlo Agency clone API (/api/odoo).
 // Run against a running backend: node scripts/e2e-odoo.js
 const BASE = process.env.CARGOFLO_API || 'http://[::1]:5000/api';
 let T = '';

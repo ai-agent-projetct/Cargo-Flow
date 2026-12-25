@@ -1,0 +1,185 @@
+{
+ "16": {
+  "country_id": [
+   2,
+   "United Arab Emirates"
+  ],
+  "state_id": [
+   548,
+   "Dubai (AE)"
+  ],
+  "city": false,
+  "zip": "17000",
+  "street": "JAFZA 17, 5th Floor",
+  "street2": "Jebel Ali Free Zone",
+  "vat": "104017998600003"
+ },
+ "9": {
+  "country_id": [
+   2,
+   "United Arab Emirates"
+  ],
+  "state_id": false,
+  "city": "Dubai",
+  "zip": "114384",
+  "street": false,
+  "street2": false,
+  "vat": false
+ },
+ "11": {
+  "country_id": [
+   231,
+   "United Kingdom"
+  ],
+  "state_id": [
+   814,
+   "Surrey (GB)"
+  ],
+  "city": "Surrey",
+  "zip": "GU25 4LX",
+  "street": "Wentworth Drive",
+  "street2": "Virginia Water",
+  "vat": false
+ },
+ "10": {
+  "country_id": [
+   2,
+   "United Arab Emirates"
+  ],
+  "state_id": false,
+  "city": "Dubai",
+  "zip": "17000",
+  "street": "JAFZA 17",
+  "street2": "Jebel Ali Free Zone",
+  "vat": false
+ },
+ "5": {
+  "country_id": [
+   231,
+   "United Kingdom"
+  ],
+  "state_id": [
+   814,
+   "Surrey (GB)"
+  ],
+  "city": "Virginia Water",
+  "zip": "GU25 4LX",
+  "street": "Wentworth Drive",
+  "street2": false,
+  "vat": false
+ },
+ "14": {
+  "country_id": [
+   2,
+   "United Arab Emirates"
+  ],
+  "state_id": [
+   548,
+   "Dubai (AE)"
+  ],
+  "city": false,
+  "zip": false,
+  "street": false,
+  "street2": false,
+  "vat": false
+ },
+ "8": {
+  "country_id": [
+   2,
+   "United Arab Emirates"
+  ],
+  "state_id": [
+   548,
+   "Dubai (AE)"
+  ],
+  "city": "Dubai",
+  "zip": "PO Box 500070",
+  "street": "Street 69, Sh Mohammed Bin Zayed Road",
+  "street2": "Dubai Sports City",
+  "vat": false
+ },
+ "15": {
+  "country_id": [
+   104,
+   "India"
+  ],
+  "state_id": [
+   586,
+   "Delhi (IN)"
+  ],
+  "city": "New Delhi",
+  "zip": "110037",
+  "street": "Second Floor, Public Amenities Complex,Aerohub, Near Cargo Gate No. 5",
+  "street2": "Cargo Terminal, IGI Airport, New Delhi",
+  "vat": false
+ },
+ "6": {
+  "country_id": [
+   231,
+   "United Kingdom"
+  ],
+  "state_id": [
+   814,
+   "Surrey (GB)"
+  ],
+  "city": "Woking",
+  "zip": "GU21 4YH",
+  "street": "McLaren Technology Centre",
+  "street2": "Chertsey Road",
+  "vat": false
+ },
+ "7": {
+  "country_id": [
+   197,
+   "Singapore"
+  ],
+  "state_id": false,
+  "city": false,
+  "zip": "486070",
+  "street": "1 Changi South Lane #02-01",
+  "street2": false,
+  "vat": false
+ },
+ "13": {
+  "country_id": [
+   231,
+   "United Kingdom"
+  ],
+  "state_id": false,
+  "city": "Surrey",
+  "zip": "GU25 4LX",
+  "street": "Wentworth Drive",
+  "street2": "Virginia Water",
+  "vat": false
+ },
+ "12": {
+  "country_id": [
+   109,
+   "Italy"
+  ],
+  "state_id": [
+   365,
+   "Monza e Brianza (IT)"
+  ],
+  "city": "Lesmo",
+  "zip": "20855",
+  "street": "VIA TINELLI 67/69",
+  "street2": "VIA TINELLI 67/69",
+  "vat": false
+ },
+ "1": {
+  "country_id": [
+   2,
+   "United Arab Emirates"
+  ],
+  "state_id": [
+   548,
+   "Dubai (AE)"
+  ],
+  "city": false,
+  "zip": "17000",
+  "street": "5th Floor, LOB 17",
+  "street2": "Jebel Ali Free Zone",
+  "vat": "104178250700003"
+ }
+}

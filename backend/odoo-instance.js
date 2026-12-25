@@ -1,5 +1,5 @@
 // A clone-engine process for one extra upstream instance (default: the DP
-// World Event Logistics SearatesERP, ODOO_INSTANCE=dpw). It serves the same
+// World Event Logistics CargoFlo, ODOO_INSTANCE=dpw). It serves the same
 // /api/odoo protocol from its own files and dw_* tables; the main backend
 // proxies /api/odoo-dpw to it, so the Agency clone and CargoFlo are untouched.
 //   ODOO_INSTANCE=dpw ODOO_INSTANCE_PORT=5101 node odoo-instance.js

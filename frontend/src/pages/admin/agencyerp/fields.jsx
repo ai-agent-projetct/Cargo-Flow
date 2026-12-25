@@ -8,7 +8,7 @@ import {
 // attribute (many2one, many2many_tags, radio, boolean_toggle, monetary,
 // statusbar is in the form header, statinfo in the button box).
 
-const inputCls = 'w-full border-0 border-b border-slate-300 focus:border-[#714B67] focus:ring-0 bg-transparent px-0.5 py-1 text-[13px] outline-none';
+const inputCls = 'w-full border-0 border-b border-slate-300 focus:border-primary-600 focus:ring-0 bg-transparent px-0.5 py-1 text-[13px] outline-none';
 
 const stripHtml = (html) => {
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
@@ -40,7 +40,7 @@ export const Many2One = ({ field, value, onChange, readonly, domain = [], contex
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
-  if (readonly) return <span className="text-[13px] text-[#017e84]">{label}</span>;
+  if (readonly) return <span className="text-[13px] text-primary-600">{label}</span>;
   return (
     <div ref={box} className="relative">
       <input
@@ -53,7 +53,7 @@ export const Many2One = ({ field, value, onChange, readonly, domain = [], contex
         <ul className="absolute z-30 left-0 right-0 mt-0.5 bg-white border border-slate-200 shadow-lg rounded max-h-64 overflow-y-auto text-[13px]">
           {opts.map(([id, name]) => (
             <li key={id}>
-              <button type="button" className="w-full text-left px-2 py-1 hover:bg-[#e9ecef]" onMouseDown={(e) => { e.preventDefault(); onChange([id, name]); setOpen(false); setQ(null); }}>{name}</button>
+              <button type="button" className="w-full text-left px-2 py-1 hover:bg-slate-100" onMouseDown={(e) => { e.preventDefault(); onChange([id, name]); setOpen(false); setQ(null); }}>{name}</button>
             </li>
           ))}
           {!opts.length && <li className="px-2 py-1 text-slate-400">No records</li>}
@@ -76,7 +76,7 @@ export const Many2ManyTags = ({ field, value, onChange, readonly, domain = [] })
   return (
     <div className="flex flex-wrap items-center gap-1">
       {ids.map((id) => (
-        <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#e9ecef] text-[12px]">
+        <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-[12px]">
           {names[id] || id}
           {!readonly && <button type="button" onClick={() => onChange(ids.filter((x) => x !== id))}><X size={10} /></button>}
         </span>
@@ -86,6 +86,25 @@ export const Many2ManyTags = ({ field, value, onChange, readonly, domain = [] })
           <Many2One field={field} value={false} domain={[...domain, ['id', 'not in', ids]]} onChange={(v) => { if (v) { setNames((n) => ({ ...n, [v[0]]: v[1] })); onChange([...ids, v[0]]); } }} />
         </div>
       )}
+    </div>
+  );
+};
+
+/** many2many_checkboxes: every record of the target as a checkbox. */
+const Many2ManyCheckboxes = ({ field, value, onChange, readonly, domain = [] }) => {
+  const ids = Array.isArray(value) ? value : [];
+  const [opts, setOpts] = useState([]);
+  useEffect(() => {
+    rpc(field.relation, 'name_search', [], { name: '', args: domain, limit: 100 }).then(setOpts).catch(() => setOpts([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [field.relation, JSON.stringify(domain)]);
+  return (
+    <div className="flex flex-col gap-0.5 text-[13px]">
+      {opts.map(([id, name]) => (
+        <label key={id} className="inline-flex items-center gap-1.5">
+          <input type="checkbox" disabled={readonly} checked={ids.includes(id)} onChange={(e) => onChange(e.target.checked ? [...ids, id] : ids.filter((x) => x !== id))} /> {name}
+        </label>
+      ))}
     </div>
   );
 };
@@ -149,6 +168,7 @@ export const FieldWidget = ({
     case 'many2one':
       return <Many2One field={field} value={value} onChange={onChange} readonly={readonly} domain={domain} context={context} />;
     case 'many2many':
+      if (widget === 'many2many_checkboxes') return <Many2ManyCheckboxes field={field} value={value} onChange={onChange} readonly={readonly} domain={domain} />;
       return <Many2ManyTags field={field} value={value} onChange={onChange} readonly={readonly} domain={domain} />;
     case 'selection':
       if (widget === 'radio') {
@@ -165,7 +185,7 @@ export const FieldWidget = ({
       if (readonly || widget === 'badge' || widget === 'label_selection') {
         const l = ((field.selection || []).find(([k]) => k === value) || [null, ''])[1];
         return widget === 'badge' || widget === 'label_selection'
-          ? (l ? <span className="px-2 py-0.5 rounded-full bg-[#e9ecef] text-[12px]">{l}</span> : null)
+          ? (l ? <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[12px]">{l}</span> : null)
           : <span className="text-[13px]">{l}</span>;
       }
       return (
@@ -178,7 +198,7 @@ export const FieldWidget = ({
       if (widget === 'boolean_toggle') {
         return (
           <button type="button" disabled={readonly} onClick={() => onChange(!value)}
-            className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${value ? 'bg-[#017e84]' : 'bg-slate-300'}`}>
+            className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${value ? 'bg-primary-600' : 'bg-slate-300'}`}>
             <span className={`inline-block h-3 w-3 rounded-full bg-white transition ${value ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
           </button>
         );
@@ -195,8 +215,12 @@ export const FieldWidget = ({
         return readonly ? <span className="text-[13px]">{txt}</span>
           : <input className={inputCls} defaultValue={txt} onBlur={(e) => { const [a, b] = e.target.value.split(':'); onChange((Number(a) || 0) + (Number(b) || 0) / 60); }} />;
       }
-      if (readonly) return <span className="text-[13px] tabular-nums">{value === false || value == null ? '' : fmtNumber(value, digits)}</span>;
-      return <input type="number" step={digits ? 'any' : 1} className={`${inputCls} text-right tabular-nums`} value={value === false || value == null ? '' : value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} />;
+      // zero_amount_warning (CargoFlo quote lines): a warning sign while the amount is 0.
+      const zeroWarn = widget === 'zero_amount_warning' && !Number(value)
+        ? <span className="text-amber-500 ml-1" title="Amount is Zero, Note kindly recheck.">⚠</span> : null;
+      if (readonly) return <span className="text-[13px] tabular-nums">{value === false || value == null ? '' : fmtNumber(value, digits)}{zeroWarn}</span>;
+      const num = <input type="number" step={digits ? 'any' : 1} className={`${inputCls} text-right tabular-nums`} value={value === false || value == null ? '' : value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} />;
+      return widget === 'zero_amount_warning' ? <span className="flex items-center w-full">{num}{zeroWarn}</span> : num;
     }
     case 'date':
       if (readonly) return <span className="text-[13px]">{fmtDate(value)}</span>;
@@ -220,7 +244,7 @@ export const FieldWidget = ({
       return (
         <span className="inline-flex items-center gap-2 text-[13px]">
           {value && (
-            <a className="text-[#017e84] inline-flex items-center gap-1" href={`data:application/octet-stream;base64,${value}`} download={(fname && record[fname]) || 'file'}>
+            <a className="text-primary-600 inline-flex items-center gap-1" href={`data:application/octet-stream;base64,${value}`} download={(fname && record[fname]) || 'file'}>
               <Download size={12} /> {(fname && record[fname]) || 'Download'}
             </a>
           )}
@@ -237,9 +261,9 @@ export const FieldWidget = ({
     }
     default: {
       if (readonly) {
-        if (widget === 'email' && value) return <a className="text-[#017e84] text-[13px]" href={`mailto:${value}`}>{value}</a>;
-        if (widget === 'url' && value) return <a className="text-[#017e84] text-[13px] inline-flex items-center gap-1" href={value} target="_blank" rel="noreferrer">{value}<ExternalLink size={10} /></a>;
-        if (widget === 'phone' && value) return <a className="text-[#017e84] text-[13px]" href={`tel:${value}`}>{value}</a>;
+        if (widget === 'email' && value) return <a className="text-primary-600 text-[13px]" href={`mailto:${value}`}>{value}</a>;
+        if (widget === 'url' && value) return <a className="text-primary-600 text-[13px] inline-flex items-center gap-1" href={value} target="_blank" rel="noreferrer">{value}<ExternalLink size={10} /></a>;
+        if (widget === 'phone' && value) return <a className="text-primary-600 text-[13px]" href={`tel:${value}`}>{value}</a>;
         return <span className="text-[13px]">{value || ''}</span>;
       }
       if (widget === 'color_picker') return <input type="color" value={value || '#000000'} onChange={(e) => onChange(e.target.value)} />;

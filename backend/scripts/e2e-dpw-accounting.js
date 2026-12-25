@@ -1,4 +1,4 @@
-// Accounting of the DP World clone, end to end through the main backend's
+// Accounting of the CargoFlo clone, end to end through the main backend's
 // /api/odoo-dpw proxy: customer invoice -> post -> partial and full payment,
 // vendor bill approval, credit note, journal entry, the accounting reports.
 // Rows it creates are removed at the end (ids above the starting high-water

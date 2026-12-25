@@ -56,7 +56,7 @@ const partner = () => require('./partner');
 const nameGet = async (m, ids) => {
   const list = [...new Set((ids || []).filter((x) => x !== null && x !== undefined && x !== false && x !== ''))].map(String);
   if (!list.length || !m) return [];
-  if (m === 'res.partner.category') return partner().categoryNames(list);
+  if (m === 'res.partner.category' || (m === 'res.partner.type' && R.isOwn(m))) return partner().categoryNames(list);
   if (R.isOwn(m)) {
     const rows = await R.MODELS[m].findAll({ where: { id: { [Op.in]: list } }, raw: true });
     return rows.map((r) => [r.id, displayOf(m, r)]);
@@ -66,6 +66,7 @@ const nameGet = async (m, ids) => {
     const rows = await e.Model.findAll({ where: { id: { [Op.in]: list } }, attributes: e.attrs, raw: true });
     return rows.map((r) => [r.id, e.label(r)]);
   }
+  if (m === 'ir.actions.report') return require('./print').reportNames(list);
   const rows = await R.OgRef.findAll({ where: { model: m, ref_id: { [Op.in]: list } }, raw: true });
   return rows.map((r) => [isNaN(Number(r.ref_id)) ? r.ref_id : Number(r.ref_id), r.name]);
 };
@@ -80,7 +81,8 @@ const activeDomain = (m, domain, context) => {
   return [...d, ['active', '=', true]];
 };
 
-const nameSearchIds = async (m, op, value, limit = 2000) => (await nameSearch(m, value, [], op, limit)).map(([id]) => id);
+// Filtering records by a related name also matches archived ones, as in Odoo.
+const nameSearchIds = async (m, op, value, limit = 2000) => (await nameSearch(m, value, [], op, limit, { active_test: false })).map(([id]) => id);
 
 const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit = 80, context = null) => {
   const like = { [Op.like]: operator === '=' ? name : `%${name || ''}%` };
@@ -98,7 +100,10 @@ const nameSearch = async (m, name = '', domain = [], operator = 'ilike', limit =
   }
   const e = external(m);
   if (e) {
-    const where = name ? { [Op.or]: e.search.map((c) => ({ [c]: like })) } : {};
+    const where = { [Op.and]: [
+      name ? { [Op.or]: e.search.map((c) => ({ [c]: like })) } : {},
+      m === 'res.partner' && !(context && context.active_test === false) ? partner().ACTIVE : {},
+    ] };
     const rows = await e.Model.findAll({ where, attributes: e.attrs, limit: limit || undefined, raw: true });
     return rows.map((r) => [r.id, e.label(r)]);
   }
@@ -162,7 +167,7 @@ const refresh = (m) => {
 const search = async (m, domain = [], {
   offset = 0, limit = null, order = null, context = null,
 } = {}) => {
-  if (m === 'res.partner') return partner().search(domain, { offset, limit });
+  if (m === 'res.partner') return partner().search(domain, { offset, limit, context });
   if (!R.isOwn(m)) throw httpError(400, `${m} is not searchable here`);
   await refresh(m);
   const rows = await R.MODELS[m].findAll({
@@ -172,7 +177,7 @@ const search = async (m, domain = [], {
   return rows.map((r) => r.id);
 };
 const searchCount = async (m, domain = [], context = null) => {
-  if (m === 'res.partner') return partner().searchCount(domain);
+  if (m === 'res.partner') return partner().searchCount(domain, context);
   await refresh(m);
   return R.MODELS[m].count({ where: await whereFor(m, activeDomain(m, domain, context)) });
 };
@@ -200,11 +205,18 @@ const relatedValue = async (m, rec, related) => {
   for (let i = 0; i < pathParts.length; i += 1) {
     const key = pathParts[i];
     const f = R.fieldsOf(model)[key];
-    const raw = cur ? cur[key] : null;
+    let raw = cur ? cur[key] : null;
+    // A hop that is not a column: its own computation or related path
+    // (product.uom_id = product_tmpl_id.uom_id).
+    if (cur && f && (raw === undefined || f.store === false) && R.isOwn(model)) {
+      if (COMPUTES[`${model}.${key}`]) raw = await COMPUTES[`${model}.${key}`](cur);
+      else if (f.related) raw = (await relatedValue(model, cur, f.related)).raw;
+    }
     if (i === pathParts.length - 1) return { f, raw };
     if (!f || !f.relation || !raw) return { f: null, raw: null };
     const id = Array.isArray(raw) ? raw[0] : raw;
-    if (R.isOwn(f.relation)) cur = await R.MODELS[f.relation].findByPk(id, { raw: true });
+    if (f.relation === 'res.partner') [cur] = await partner().read([id], ['name', 'country_id', 'state_id', 'email', 'phone', 'mobile', 'street', 'street2', 'city', 'zip', 'vat', 'property_payment_term_id']);
+    else if (R.isOwn(f.relation)) cur = await R.MODELS[f.relation].findByPk(id, { raw: true });
     else if (R.isRef(f.relation)) {
       const r = await R.OgRef.findOne({ where: { model: f.relation, ref_id: String(id) }, raw: true });
       cur = r ? { ...(r.data || {}), id: r.ref_id, name: r.name } : null;
@@ -362,9 +374,68 @@ const create = async (m, vals, ctx = {}) => {
   cols.create_uid = ctx.uid || null;
   cols.write_uid = ctx.uid || null;
   const rec = await R.MODELS[m].create(cols);
-  await applyLines(m, rec.id, lines, ctx);
-  if (hooks().afterWrite) await hooks().afterWrite(m, [rec.id], merged, ctx, true);
+  try {
+    await applyLines(m, rec.id, lines, ctx);
+    if (hooks().afterWrite) await hooks().afterWrite(m, [rec.id], merged, ctx, true);
+  } catch (e) {
+    // A refused line (negative weight, leg without locations...) refuses the
+    // whole record, as Odoo's transaction does: nothing half-saved stays.
+    // ponytail: undo by deletion, not a DB transaction; write() is not undone.
+    await purge(m, [rec.id]).catch(() => {});
+    throw e;
+  }
   return rec.id;
+};
+// Duplicate (Odoo copy): the stored values, with Odoo's defaults for what a
+// copy does not keep: no one2many lines (except where Odoo copies them), the
+// state back to its default, and reference numbers given anew by create.
+// ponytail: copy flags are not in the instance's fields_get, so the
+// exceptions are listed here; add a model when its copy needs others.
+const RENUMBER = {
+  'freight.house.shipment': ['booking_nomination_no', 'name'], 'freight.master.shipment': ['name'], 'shipment.quote': ['name'],
+  'crm.prospect.opportunity': ['name'], 'account.move': ['name', 'payment_reference', 'payment_state'],
+  'nvocc.pre.booking': ['name', 'cro_no', 'gate_pass_no'], 'nvocc.service.job': ['name', 'gate_pass_no'], 'nvocc.master.service.job': ['name'],
+  'nvocc.manifest': ['name'], 'maintenance.request': ['name'], 'maintenance.repair.request': ['name'],
+};
+const COPY_LINES = { 'account.move': ['invoice_line_ids'] };
+const MAGIC = /^(id|create_uid|create_date|write_uid|write_date|__last_update|display_name|message_main_attachment_id|x_etl_.*)$/;
+const lineVals = async (m, id, skip) => {
+  const [r] = await read(m, [id]);
+  const out = {};
+  for (const [k, f] of Object.entries(R.fieldsOf(m))) {
+    if (MAGIC.test(k) || skip.includes(k) || f.store === false || f.related || !(k in r)) continue;
+    if (f.type === 'one2many') {
+      if ((COPY_LINES[m] || []).includes(k) && R.isOwn(f.relation)) {
+        out[k] = [];
+        for (const cid of r[k]) out[k].push([0, 0, await lineVals(f.relation, cid, [f.relation_field])]);
+      }
+      continue;
+    }
+    if (f.type === 'many2one') out[k] = r[k] ? r[k][0] : false;
+    else if (f.type === 'many2many') out[k] = [[6, 0, r[k]]];
+    else out[k] = r[k];
+  }
+  return out;
+};
+const copy = async (m, id, dflt = {}, ctx = {}) => {
+  if (!R.isOwn(m)) throw httpError(400, `${m} cannot be duplicated here`);
+  if (!(await R.MODELS[m].findByPk(id, { attributes: ['id'], raw: true }))) throw httpError(404, 'Record not found.');
+  const vals = await lineVals(m, id, RENUMBER[m] || []);
+  const f = R.fieldsOf(m);
+  if (f.state && f.state.store !== false) delete vals.state;
+  return create(m, { ...vals, ...(dflt || {}) }, ctx);
+};
+
+// Removes records and their lines without the unlink checks (a record that
+// failed to be created).
+const purge = async (m, ids) => {
+  for (const [, f] of Object.entries(R.fieldsOf(m))) {
+    if (f.type === 'one2many' && R.isOwn(f.relation) && f.relation_field) {
+      const child = await R.MODELS[f.relation].findAll({ where: { [f.relation_field]: { [Op.in]: ids.map(String) } }, attributes: ['id'], raw: true });
+      if (child.length) await purge(f.relation, child.map((c) => c.id));
+    }
+  }
+  await R.MODELS[m].destroy({ where: { id: { [Op.in]: ids } } });
 };
 
 const write = async (m, ids, vals, ctx = {}) => {
@@ -389,7 +460,15 @@ const unlink = async (m, ids, ctx = {}) => {
   for (const [, f] of Object.entries(R.fieldsOf(m))) {
     if (f.type === 'one2many' && R.isOwn(f.relation) && f.relation_field) {
       const child = await R.MODELS[f.relation].findAll({ where: { [f.relation_field]: { [Op.in]: ids.map(String) } }, attributes: ['id'], raw: true });
-      if (child.length) await unlink(f.relation, child.map((c) => c.id), ctx);
+      if (!child.length) continue;
+      const lineIds = child.map((c) => c.id);
+      // Journal items belong to their entry: a charge or job only links to them.
+      if (f.relation === 'account.move.line' && m !== 'account.move') {
+        if (await require('./accounting').postedOf(lineIds)) throw httpError(422, 'You cannot delete an item linked to a posted entry.');
+        await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { id: { [Op.in]: lineIds } } });
+        continue;
+      }
+      await unlink(f.relation, lineIds, ctx);
     }
   }
   await R.MODELS[m].destroy({ where: { id: { [Op.in]: ids } } });
@@ -421,28 +500,146 @@ const defaultGet = async (m, fields, ctx = {}) => {
 };
 
 // ── Group by (list grouping and search panel counts) ─────────────────────────
-const readGroup = async (m, domainIn, groupby, context = null) => {
-  const domain = activeDomain(m, domainIn, context);
-  const field = String(Array.isArray(groupby) ? groupby[0] : groupby).split(':')[0];
-  const f = R.fieldsOf(m)[field];
-  if (!f || f.store === false) return [];
-  const Model = R.MODELS[m];
-  await refresh(m);
-  const rows = await Model.findAll({
-    where: await whereFor(m, domain), attributes: [field, [Model.sequelize.fn('COUNT', '*'), '__count']], group: [field], raw: true,
-  });
-  let names = new Map();
-  if (f.type === 'many2one') names = new Map((await nameGet(f.relation, rows.map((r) => r[field]))).map(([id, n]) => [String(id), n]));
-  return rows.map((r) => {
-    const v = r[field];
-    let value = v === null ? false : v;
-    if (f.type === 'many2one') value = v ? [isNaN(Number(v)) ? v : Number(v), names.get(String(v)) || String(v)] : false;
-    if (f.type === 'selection' && v) value = v;
-    return { [field]: value, [`${field}_count`]: Number(r.__count), __count: Number(r.__count), __domain: [[field, '=', v === null ? false : (f.type === 'many2one' ? (isNaN(Number(v)) ? v : Number(v)) : v)]] };
+// read_group as Odoo: one level (lazy) or every groupby (lazy=false), dates
+// by day / week / month (default) / quarter / year, with the sums of the
+// numeric measures asked for.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const iso = (d) => d.toISOString().slice(0, 10);
+const dateGroup = (gran, key) => {
+  // key as MySQL formats it (see FMT); returns [label, start, end).
+  if (gran === 'year') { const y = Number(key); return [String(y), `${y}-01-01`, `${y + 1}-01-01`]; }
+  if (gran === 'quarter') { const [y, q] = key.split('-Q').map(Number); return [`Q${q} ${y}`, iso(new Date(Date.UTC(y, (q - 1) * 3, 1))), iso(new Date(Date.UTC(y, q * 3, 1)))]; }
+  if (gran === 'day') { const d = new Date(`${key}T00:00:00Z`); return [`${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCFullYear()}`, key, iso(new Date(d.getTime() + 86400000))]; }
+  if (gran === 'week') {
+    const [y, w] = key.split('-').map(Number);
+    const jan4 = new Date(Date.UTC(y, 0, 4));
+    const mon = new Date(jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86400000 + (w - 1) * 7 * 86400000);
+    return [`W${w} ${y}`, iso(mon), iso(new Date(mon.getTime() + 7 * 86400000))];
+  }
+  const [y, mo] = key.split('-').map(Number);
+  return [`${MONTHS[mo - 1]} ${y}`, `${key}-01`, iso(new Date(Date.UTC(y, mo, 1)))];
+};
+const FMT = { day: '%Y-%m-%d', week: '%x-%v', month: '%Y-%m', year: '%Y' };
+// The date as MySQL would format it with FMT (and quarters as YYYY-Qn).
+const dateKey = (gran, v) => {
+  const s = v instanceof Date ? v.toISOString() : String(v);
+  const [y, mo] = [s.slice(0, 4), Number(s.slice(5, 7))];
+  if (gran === 'year') return y;
+  if (gran === 'quarter') return `${y}-Q${Math.ceil(mo / 3)}`;
+  if (gran === 'day') return s.slice(0, 10);
+  if (gran !== 'week') return s.slice(0, 7);
+  const d = new Date(`${s.slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 3 - ((d.getUTCDay() + 6) % 7)); // that week's Thursday
+  const w = 1 + Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604800000);
+  return `${d.getUTCFullYear()}-${String(w).padStart(2, '0')}`;
+};
+// Groups SQL cannot make here: tags (a record counts under each of its tags)
+// and contacts (they live in CargoFlo's organizations). Each group's domain
+// lists its records, so opening a group always shows what it counted.
+// ponytail: reads every matching record; group in SQL if a tagged list grows past some thousands.
+const groupInMemory = async (m, domainIn, specs, sums, context) => {
+  const recs = await read(m, await search(m, domainIn || [], { context }), [...new Set([...specs.map((x) => x.name), ...sums])]);
+  const groups = new Map();
+  for (const r of recs) {
+    let paths = [[]];
+    for (const x of specs) {
+      let v = r[x.name];
+      if (x.gran) v = v ? dateKey(x.gran, v) : false;
+      const vals = x.f.type === 'many2many' ? (v && v.length ? v : [false]) : [v === undefined || v === null || v === '' ? false : v];
+      paths = paths.flatMap((p) => vals.map((y) => [...p, y]));
+    }
+    for (const p of paths) {
+      const key = JSON.stringify(p.map((y) => (Array.isArray(y) ? y[0] : y)));
+      if (!groups.has(key)) groups.set(key, { p, recs: [] });
+      groups.get(key).recs.push(r);
+    }
+  }
+  const names = new Map();
+  for (const x of specs) {
+    if (x.f.type !== 'many2many') continue;
+    const ids = [...new Set(recs.flatMap((r) => r[x.name] || []))];
+    for (const [id, nm] of await nameGet(x.f.relation, ids)) names.set(`${x.name}:${id}`, nm);
+  }
+  return [...groups.values()].map(({ p, recs: rs }) => {
+    const g = { __count: rs.length, __domain: [['id', 'in', rs.map((r) => r.id)]] };
+    specs.forEach((x, i) => {
+      g[x.g] = p[i] === false ? false : x.gran ? dateGroup(x.gran, p[i])[0] : x.f.type === 'many2many' ? [p[i], names.get(`${x.name}:${p[i]}`) || String(p[i])] : p[i];
+    });
+    if (specs.length === 1) g[`${specs[0].name}_count`] = g.__count;
+    for (const k of sums) g[k] = rs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+    if (specs[0] && specs[0].gran) g.__key = String(p[0]);
+    return g;
   });
 };
 
+const groupInSql = async (m, domainIn, domain, specs, sums) => {
+  const Model = R.MODELS[m];
+  const Sq = Model.sequelize;
+  await refresh(m);
+  const attributes = [
+    ...specs.map((x) => [x.gran === 'quarter' ? Sq.fn('CONCAT', Sq.fn('YEAR', Sq.col(x.name)), '-Q', Sq.fn('QUARTER', Sq.col(x.name)))
+      : x.gran ? Sq.fn('DATE_FORMAT', Sq.col(x.name), FMT[x.gran] || FMT.month) : Sq.col(x.name), x.alias]),
+    [Sq.fn('COUNT', '*'), '__count'],
+    ...sums.map((k) => [Sq.fn('SUM', Sq.col(k)), k]),
+  ];
+  const rows = await Model.findAll({ where: await whereFor(m, domain), attributes, group: specs.length ? specs.map((x) => x.alias) : undefined, raw: true });
+  const names = new Map();
+  for (const x of specs) {
+    if (x.f.type !== 'many2one') continue;
+    for (const [id, nm] of await nameGet(x.f.relation, [...new Set(rows.map((r) => r[x.alias]).filter(Boolean))])) names.set(`${x.name}:${id}`, nm);
+  }
+  return rows.map((r) => {
+    const g = { __count: Number(r.__count), __domain: specs.length ? [] : [...(domainIn || [])] };
+    for (const x of specs) {
+      const v = r[x.alias];
+      if (x.gran) {
+        if (v === null) { g[x.g] = false; g.__domain.push([x.name, '=', false]); continue; }
+        const [label, from, to] = dateGroup(x.gran, String(v));
+        g[x.g] = label;
+        g.__domain.push([x.name, '>=', from], [x.name, '<', to]);
+        continue;
+      }
+      const id = v === null ? false : (x.f.type === 'many2one' && !isNaN(Number(v)) ? Number(v) : v);
+      g[x.g] = x.f.type === 'many2one' ? (v ? [id, names.get(`${x.name}:${v}`) || String(v)] : false) : (x.f.type === 'boolean' ? !!Number(v) : id);
+      g.__domain.push([x.name, '=', x.f.type === 'boolean' ? !!Number(v) : id]);
+    }
+    if (specs.length === 1) g[`${specs[0].name}_count`] = g.__count;
+    for (const k of sums) g[k] = Number(r[k]) || 0;
+    return g;
+  });
+};
+
+const readGroup = async (m, domainIn, groupby, context = null, measures = [], lazy = true) => {
+  const domain = activeDomain(m, domainIn, context);
+  const all = R.fieldsOf(m);
+  const gbs = (Array.isArray(groupby) ? groupby : [groupby]).filter(Boolean);
+  const specs = (lazy ? gbs.slice(0, 1) : gbs).map((g, i) => {
+    const [name, gran] = String(g).split(':');
+    const f = all[name];
+    return { g, name, f, alias: `__g${i}`, gran: f && ['date', 'datetime'].includes(f.type) ? (gran || 'month') : null };
+  });
+  // No groupby: one row with the totals of the whole domain (Odoo).
+  if (specs.some((x) => !x.f || (x.f.store === false && m !== 'res.partner') || x.f.type === 'one2many')) return [];
+  const inMemory = m === 'res.partner' || specs.some((x) => x.f.type === 'many2many');
+  const sums = [...new Set((measures || []).map((x) => String(x).split(':')[0]).filter((k) => all[k] && all[k].store !== false && ['integer', 'float', 'monetary'].includes(all[k].type)))];
+  const out = inMemory ? await groupInMemory(m, domainIn, specs, sums, context) : await groupInSql(m, domainIn, domain, specs, sums);
+  // Odoo's order: selections as declared, the rest by value (empty last).
+  const x0 = specs[0];
+  if (!x0) return out;
+  const sel = x0.f.type === 'selection' ? (x0.f.selection || []).map(([k]) => k) : null;
+  const keyOf = (g) => { const v = g[x0.g]; return Array.isArray(v) ? v[1] : v; };
+  out.sort((a, b) => {
+    const [va, vb] = [keyOf(a), keyOf(b)];
+    if (va === false || va === null) return 1;
+    if (vb === false || vb === null) return -1;
+    if (sel) return sel.indexOf(va) - sel.indexOf(vb);
+    if (x0.gran) return String(a.__key || a.__domain[0][2]).localeCompare(String(b.__key || b.__domain[0][2]));
+    return String(va).localeCompare(String(vb), undefined, { numeric: true });
+  });
+  return out;
+};
+
 module.exports = {
-  search, searchCount, read, searchRead, nameGet, nameSearch, create, write, unlink, defaultGet, readGroup,
-  registerCompute, registerDisplay, displayOf, httpError, whereFor, today, registerSource,
+  search, searchCount, read, searchRead, nameGet, nameSearch, create, write, unlink, copy, defaultGet, readGroup,
+  registerCompute, registerDisplay, displayOf, httpError, whereFor, today, registerSource, relatedValue,
 };

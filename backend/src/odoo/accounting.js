@@ -1,4 +1,4 @@
-// Invoicing for instances whose journal entries are clone records (DP World):
+// Invoicing for instances whose journal entries are clone records (CargoFlo):
 // Odoo 15 account.move / account.move.line / account.payment behaviour on the
 // dw_* tables, plus the instance's own flows around it (vendor-bill approval,
 // pro-forma invoices, Create Invoice / Vendor Bill from shipment charges).
@@ -455,7 +455,18 @@ hook('beforeCreate', async (m, vals, ctx = {}) => {
   return vals;
 });
 
+// Journal items of a posted entry: amounts, accounts and taxes stay as
+// posted, and no item is removed (Odoo: reset the entry to draft first).
+const LINE_LOCKED = ['debit', 'credit', 'balance', 'amount_currency', 'price_unit', 'quantity', 'discount', 'account_id', 'tax_ids', 'tax_line_id', 'tax_base_amount', 'currency_id', 'move_id', 'product_id', 'display_type', 'price_subtotal', 'price_total'];
+const postedOf = async (lineIds) => {
+  const ls = await M('account.move.line').findAll({ where: { id: { [Op.in]: lineIds } }, attributes: ['move_id'], raw: true });
+  const mids = [...new Set(ls.map((l) => l.move_id).filter(Boolean))];
+  return mids.length ? M('account.move').count({ where: { id: { [Op.in]: mids }, state: 'posted' } }) : 0;
+};
 hook('beforeWrite', async (m, ids, vals) => {
+  if (m === 'account.move.line' && ids.length && Object.keys(vals).some((k) => LINE_LOCKED.includes(k)) && await postedOf(ids)) {
+    throw err(422, 'You cannot modify a posted entry. Reset it to draft first.');
+  }
   if (m === 'account.move' && ids.length) {
     const rows = await M('account.move').findAll({ where: { id: { [Op.in]: ids } }, raw: true });
     const locked = Object.keys(vals).filter((k) => !['ref', 'narration', 'is_move_sent', 'payment_reference', 'invoice_user_id', 'state', 'to_check'].includes(k));
@@ -490,6 +501,7 @@ hook('afterWrite', async (m, ids, vals = {}, ctx, created) => {
 });
 
 hook('beforeUnlink', async (m, ids) => {
+  if (m === 'account.move.line' && ids.length && await postedOf(ids)) throw err(422, 'You cannot delete an item linked to a posted entry.');
   if (m === 'account.move') {
     const rows = await M('account.move').findAll({ where: { id: { [Op.in]: ids } }, raw: true });
     if (rows.some((r) => r.posted_before || r.state === 'posted')) throw err(422, 'You cannot delete an entry which has been posted once.');
@@ -740,7 +752,7 @@ button(MOVE, 'action_register_payment', async (ids) => ({
 button(MOVE, 'action_reverse', async (ids) => ({
   type: 'ir.actions.act_window', name: 'Reverse', res_model: 'account.move.reversal', target: 'new', views: [[false, 'form']], context: { active_model: MOVE, active_ids: ids, active_id: ids[0] },
 }));
-// Vendor bills go through approval at DP World: Send by Email -> Approve.
+// Vendor bills go through approval at CargoFlo: Send by Email -> Approve.
 button(MOVE, 'action_send_vendor_bill_email', async (ids) => {
   for (const id of ids) {
     const mv = await M(MOVE).findByPk(id, { raw: true });
@@ -808,7 +820,7 @@ button(PAY, 'button_open_invoices', async (ids) => openMoves('Paid Invoices', (a
 button(PAY, 'button_open_bills', async (ids) => openMoves('Paid Bills', (await reconciledMoves(await M(PAY).findByPk(ids[0], { raw: true }))).filter((m) => /^in_/.test(m.move_type)).map((m) => m.id), 'in_invoice'));
 button(PAY, 'button_open_journal_entry', async (ids) => openMoves('Journal Entry', await payMoves(ids.slice(0, 1))));
 
-// ── DP World: charges -> pro-forma / invoice / vendor bill ───────────────────
+// ── CargoFlo: charges -> pro-forma / invoice / vendor bill ───────────────────
 // Charge models and the invoice-line field that links back to each.
 const CHARGES = {
   'house.shipment.charge.revenue': { line: 'house_shipment_charge_revenue_id', doc: 'house_shipment_id', side: 'revenue' },
@@ -1210,4 +1222,4 @@ if (M('account.reconcile.model')) {
   button('account.reconcile.model', 'action_reconcile_stat', async (ids) => ({ type: 'ir.actions.act_window', id: 'm:account.move.line', name: 'Journal Items', res_model: 'account.move.line', domain: [['reconcile_model_id', 'in', ids]], views: [[false, 'list'], [false, 'form']] }));
 }
 
-module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany };
+module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany, postedOf };

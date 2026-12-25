@@ -1,4 +1,4 @@
-// QA run of the DP World clone against the freight-forwarding test brief.
+// QA run of the CargoFlo clone against the freight-forwarding test brief.
 // 24 shipment scenarios, each taken through enquiry -> quote -> approval ->
 // booking -> job file and legs -> cargo -> documents -> customs -> charges ->
 // milestones -> invoices / bills -> payment -> profit -> ledger -> reports ->
@@ -28,8 +28,8 @@ const COST = 'house.shipment.charge.cost';
 const DEF = {
   NEW_STATE: ['Critical', 'Sales & CRM > Quotes > New', 'New quote opens with no status, so Customer and every "editable in Draft" field is locked', 'Quotes > Create: Quotation Number, Customer, Date, Transport Mode... have no input; only Sales Agent, Company, Tags, Pricing Team and Transit Days can be typed. The form gets no default status (Odoo starts it in Draft), and the view makes Customer read-only outside Draft. A quote cannot be keyed on screen at all. Same root cause leaves new house / master shipments and opportunities with no status.'],
   DEF_CO: ['High', 'Quotes / Opportunity / House / Master Shipment > New', 'New records do not default Company, Responsible and Sales Agent', 'Click New on a quote or house shipment and save: "The following fields are invalid: Company, Sales Agent". Odoo fills these with the current company and user; here they must be picked by hand every time.'],
-  MD_REEFER: ['Medium', 'Configuration > Container Types (master data)', 'Reefer containers are never flagged refrigerated', 'In the DP World masters 40RE / 20RE have no container category and the category "Refrigerated ISO containers" has Is Refrigerated unticked, so a 40RE line never shows as reefer. Same data as the live instance: fix the masters (category + flag).'],
-  MD_OOG: ['Medium', 'Configuration > Container Types (master data)', 'Flat racks are never flagged out-of-gauge', 'In the DP World masters 40FR is filed under "Dry storage container" and "Flat rack container" has Is OOG unticked, so OOG checks never trigger. Same data as the live instance.'],
+  MD_REEFER: ['Medium', 'Configuration > Container Types (master data)', 'Reefer containers are never flagged refrigerated', 'In the CargoFlo masters 40RE / 20RE have no container category and the category "Refrigerated ISO containers" has Is Refrigerated unticked, so a 40RE line never shows as reefer. Same data as the live instance: fix the masters (category + flag).'],
+  MD_OOG: ['Medium', 'Configuration > Container Types (master data)', 'Flat racks are never flagged out-of-gauge', 'In the CargoFlo masters 40FR is filed under "Dry storage container" and "Flat rack container" has Is OOG unticked, so OOG checks never trigger. Same data as the live instance.'],
   ENQ_QUOTE: ['High', 'Sales & CRM > Opportunity', '"Create Quote" on an opportunity is not available', 'Open an opportunity and click Create Quote: "action_create_quotation is not available in this build yet".'],
   Q_NUM: ['High', 'Sales & CRM > Quotes', 'Quotes get no quote number', 'Create a quote and save it: the quote number stays empty or "New".'],
   Q_LINE: ['High', 'Quotes > Charges', 'Quote charge lines do not compute Total Sell, Total Cost or Margin', 'Add a charge line (qty 2, sell 100, cost 80) and save: totals and margin stay 0.'],
@@ -67,10 +67,10 @@ const DEF = {
   REP_DASH: ['High', 'Dashboard > Shipment Dashboard', 'Shipment Dashboard "Profit by Customer" shows 0 for invoiced jobs', 'Open Dashboard > Shipment Dashboard after invoicing a job: revenue / cost / margin for the customer are 0.'],
   REP_PROFIT: ['High', 'Operations > Reporting > Shipment Profit Report', 'Shipment Profit Report PDF / XLSX buttons are not available', 'Open the report, set dates, click XLSX or PDF: "not available in this build yet".'],
   REP_INVAN: ['Medium', 'Accounting > Reporting > Invoice Analysis', 'Invoice Analysis does not list posted invoices', 'Post a customer invoice and open Invoice Analysis: the invoice is not there.'],
-  ACL_OPS: ['High', 'Roles: Operations / Operation Manager', 'Operation Manager cannot edit DP World shipments', 'Log in as a user in group Operations / Operation Manager and edit a house shipment: "You are not allowed to write". DP World freight models are guarded by the Agency configuration permission (nvocc.config), where this group has read only.'],
-  ACL_BILL: ['High', 'Roles: Invoicing / Billing', 'Billing user cannot open DP World shipments', 'Log in as a user in group Invoicing / Billing and open a house shipment: access denied (nvocc.config read missing).'],
+  ACL_OPS: ['High', 'Roles: Operations / Operation Manager', 'Operation Manager cannot edit CargoFlo shipments', 'Log in as a user in group Operations / Operation Manager and edit a house shipment: "You are not allowed to write". CargoFlo freight models are guarded by the Agency configuration permission (nvocc.config), where this group has read only.'],
+  ACL_BILL: ['High', 'Roles: Invoicing / Billing', 'Billing user cannot open CargoFlo shipments', 'Log in as a user in group Invoicing / Billing and open a house shipment: access denied (nvocc.config read missing).'],
   ACL_BILL_W: ['High', 'Roles: Invoicing / Billing', 'Billing user can edit operational shipment data', 'Log in as Invoicing / Billing and edit a house shipment field.'],
-  ACL_SALES: ['High', 'Roles: Sales & CRM / Salesman', 'Salesman cannot open DP World quotes', 'Log in as a user in group Sales & CRM / Salesman and open Sales > Quotes: access denied (quotes are guarded by nvocc.config).'],
+  ACL_SALES: ['High', 'Roles: Sales & CRM / Salesman', 'Salesman cannot open CargoFlo quotes', 'Log in as a user in group Sales & CRM / Salesman and open Sales > Quotes: access denied (quotes are guarded by nvocc.config).'],
   VAL_REQ: ['High', 'House Shipment', 'A house shipment saves without a customer', 'Create a house shipment with no Customer: it saves.'],
   VAL_NEG: ['Medium', 'House Shipment > Packages', 'Negative weights / volumes are accepted', 'Enter -500 kg gross weight on a package: it saves.'],
   VAL_DATE: ['Medium', 'House Shipment', 'ETA earlier than ETD is accepted', 'Set ETD after ETA on a house shipment: it saves.'],
@@ -858,7 +858,7 @@ async function lifecycle(sc) {
       const inv = await tryRpc(REV, 'action_create_customer_invoice', [ch.rev]);
       const invIds = inv.ok ? actionIds(inv.res) : [];
       check('Invoice', 'Customer invoice created from the job charges', 'draft invoice(s)', inv.ok ? `${invIds.length} invoice(s)` : inv.err, inv.ok && invIds.length > 0, 'INV_MAKE');
-      // Live DP World invoices each charge currency separately (94 invoiced charge lines read 2026-12-16: none mixed).
+      // Live CargoFlo invoices each charge currency separately (94 invoiced charge lines read 2026-12-16: none mixed).
       if (Object.keys(byCur).length > 1) check('Invoice', 'Charges in several currencies: one invoice per charge currency, as on the live instance', `${Object.keys(byCur).length} invoices (${Object.keys(byCur).join(', ')})`, `${invIds.length} invoices`, invIds.length === Object.keys(byCur).length, 'CUR_SPLIT');
       let coTotal = 0;
       const invs = [];
@@ -977,6 +977,7 @@ async function validations() {
     ['Impossible date (2026-13-45) is rejected', async () => ({ ...await base(), shipment_date: '2026-13-45' }), 'VAL_BADDATE'],
     ['Leg arriving before it departs is rejected', async () => ({ ...await base(), route_ids: [[0, 0, { route_type: 'main_carriage', transport_mode_id: await MS.mode('SEA'), from_location_id: await MS.loc('AEJEA'), to_location_id: await MS.loc('INNSA'), etd_time: dt(9), eta_time: dt(3) }]] }), 'VAL_DATE'],
   ];
+  const housesBefore = await rpc(HM, 'search_count', [[]], { context: { active_test: false } });
   for (const [label, mk, key] of cases) {
     const r = await tryRpc(HM, 'create', [await mk()]);
     step(`${label.replace(' is rejected', '')}: ${r.ok ? `saved as id ${idOf(r.res)}` : `refused: ${r.err}`}`);
@@ -988,6 +989,8 @@ async function validations() {
   check('Validation', 'Quote charge with negative quantity is rejected', 'rejected', q.ok ? `saved (quote ${idOf(q.res)})` : q.err, !q.ok, 'VAL_QTY');
   const ch = await tryRpc(HM, 'create', [{ ...await base(), revenue_charge_ids: [[0, 0, { product_id: await MS.product('Main Carriage'), charge_description: 'Main Carriage', quantity: 1, amount_rate: 100, amount_currency_id: await MS.cur('USD'), amount_conversion_rate: 1, tax_ids: [[6, 0, []]], status: 'no' }]] }]);
   check('Validation', 'Revenue charge without customer / measurement basis is rejected', 'rejected (both are required)', ch.ok ? 'saved' : ch.err, !ch.ok, ['High', 'House Shipment > Charges', 'Charges save without their required customer and measurement basis', 'Add a revenue charge leaving Customer and Measurement Basis empty.']);
+  const housesAfter = await rpc(HM, 'search_count', [[]], { context: { active_test: false } });
+  check('Validation', 'A refused house leaves nothing behind', `${housesBefore} houses`, `${housesAfter} houses`, housesAfter === housesBefore, ['High', 'House Shipment', 'A house refused for an invalid line is still saved (without its lines)', 'Save a house whose package has a negative weight; the error shows, but the house appears in the list.']);
 }
 
 // ── Setup: login, masters, parties, role users ────────────────────────────────
@@ -1007,7 +1010,7 @@ async function setup() {
   check('Masters', 'Customers and vendors created in Contacts and found again', `${Object.keys(PARTY).length} parties`, `${Object.keys(PARTY).length} parties, e.g. ${c.name}`, !!c.name, ['High', 'Contacts', 'Customer / vendor cannot be created', 'Contacts > New.']);
   for (const [k, m] of [['taxes', () => Promise.all([MS.tax('rev', 'S'), MS.tax('rev', 'Z'), MS.tax('cost', 'S'), MS.tax('cost', 'Z')])], ['charge products', () => Promise.all(['Main Carriage', 'Pickup', 'Delivery', 'Pre Carriage', 'On Carriage', 'Documentation', 'Customs Clearance', 'Trucking', 'Others', 'Warehousing / Storage'].map(MS.product))]]) {
     const r = await m().then(() => 'found').catch((e) => e.message);
-    check('Masters', `Real DP World ${k} available`, 'found', r, r === 'found', ['High', 'Masters', `Masters missing: ${k}`, 'Check the extracted masters.']);
+    check('Masters', `Real CargoFlo ${k} available`, 'found', r, r === 'found', ['High', 'Masters', `Masters missing: ${k}`, 'Check the extracted masters.']);
   }
   // Role users: one per group, tokens signed with the app's own secret.
   const B = path.join(__dirname, '..', 'src', 'models');
@@ -1058,8 +1061,8 @@ function writeReport() {
   const L = [];
   const total = all.reduce((s, x) => s + x.checks.length, 0);
   const passed = all.reduce((s, x) => s + x.checks.filter((c) => c.pass).length, 0);
-  L.push('# DP World clone – freight forwarding QA report', '');
-  L.push(`Run ${RESULTS.ranAt} on the DP World Event Logistics clone (CargoFlo › SearatesERP DP World), working company ${RESULTS.company}.`, '');
+  L.push('# CargoFlo clone – freight forwarding QA report', '');
+  L.push(`Run ${RESULTS.ranAt} on the CargoFlo Event Logistics clone (CargoFlo › Event Logistics ERP), working company ${RESULTS.company}.`, '');
   L.push('**Method.** Each scenario is entered as an operator would, through the same server calls the screens make (`scripts/qa-dpw-scenarios.js`). Scenarios 1, 4 and 15 were also driven on screen (see "On-screen walkthrough"). Where a button is missing, the operator workaround is used so the rest of the lifecycle is still tested, and the gap is logged.', '');
   L.push(`**Test data.** Every record name starts with \`E2E-QA-\` and is kept. VAT rule used: international transport and directly linked services are zero-rated (VAT 0%); domestic transport, customs clearance and local services are standard-rated (VAT 5%). Rates: ${RESULTS.rates}.`, '');
   L.push(`**Result.** ${all.length} scenarios, ${passed}/${total} checks passed: ${['PASS', 'PARTIAL', 'FAIL'].map((st) => `${all.filter((s) => statusOf(s) === st).length} ${st}`).join(', ')}. ${keys.length} distinct defects.`, '');
@@ -1093,7 +1096,7 @@ function writeReport() {
 }
 
 RESULTS.missing = [
-  'Carrier data from CargoesFlow (DP World\'s tracking platform): Submit / Sync to CargoesFlow need DP World\'s CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job\'s route legs (and master to houses), and Track opens the job\'s CargoesFlow link when one is set.',
+  'Carrier data from CargoesFlow (CargoFlo\'s tracking platform): Submit / Sync to CargoesFlow need CargoFlo\'s CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job\'s route legs (and master to houses), and Track opens the job\'s CargoesFlow link when one is set.',
   'Sending e-mail (documents, Opportunity Detail Report) needs the SMTP settings (SMTP_HOST / SMTP_USER / SMTP_PASS); until they are set those buttons say so.',
   'Print layouts render with the Stimulsoft engine in trial mode (watermark) until a Stimulsoft license key (STIMULSOFT_LICENSE_KEY) is set.',
   'Not on the instance either, so not cloned: warehousing operations and fleet management (only the Warehouse/Depot and truck masters exist there), EDI e-invoicing, online card payments, Azure Key Vault, incoming mail fetching.',

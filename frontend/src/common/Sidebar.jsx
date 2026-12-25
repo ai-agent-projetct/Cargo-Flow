@@ -36,10 +36,10 @@ const adminNavigation = [
   // NVOCC / liner agency: pre-booking, sea export/import jobs, manifests,
   // container tracking, EDI, maintenance & repair.
   { label: 'Liner Agency', href: '/admin/agency', icon: Ship },
-  // Exact clone of the SearatesERP Agency instance, rendered from its views.
-  { label: 'SearatesERP Agency', href: '/admin/agency-erp', icon: Anchor },
-  // Exact clone of the DP World Event Logistics SearatesERP.
-  { label: 'SearatesERP DP World', href: '/admin/searates-erp', icon: Ship },
+  // Exact clone of the CargoFlo Agency instance, rendered from its views.
+  { label: 'Agency ERP', href: '/admin/agency-erp', icon: Anchor },
+  // Exact clone of the CargoFlo Event Logistics.
+  { label: 'Event Logistics ERP', href: '/admin/cargoflo-erp', icon: Ship },
 
   { section: 'TMS' },
   { label: 'TMS Requests', href: '/admin/tms', icon: Truck },
@@ -75,26 +75,29 @@ const adminNavigation = [
   { label: 'Settings', href: '/admin/settings', icon: Settings },
 ];
 
+// Section names read as words; short acronyms stay as they are.
+const sectionLabel = (s) => s.split(' ').map((w) => (['TMS', 'CRM', '&'].includes(w) ? w : w[0] + w.slice(1).toLowerCase())).join(' ');
+
 const Sidebar = () => {
   const { user, isAdmin } = useAuth();
-  const { sidebarCollapsed } = useApp();
+  const { sidebarCollapsed, toggleSidebar } = useApp();
   const location = useLocation();
 
   const nav = isAdmin() ? adminNavigation : userNavigation;
 
   return (
     <aside
-      className={`bg-[#1a1f2e] h-full flex flex-col overflow-hidden transition-all duration-300 ${sidebarCollapsed ? 'w-16' : 'w-60'}`}
+      className={`bg-background h-full flex flex-col overflow-hidden transition-[width] duration-300 ${sidebarCollapsed ? 'w-16' : 'w-60 max-md:fixed max-md:z-50 max-md:shadow-xl'}`}
     >
       {/* Logo */}
-      <div className={`flex items-center gap-3 px-4 py-4 border-b border-slate-700 ${sidebarCollapsed ? 'justify-center' : ''}`}>
-        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
+      <div className={`flex items-center gap-3 px-4 h-14 flex-shrink-0 ${sidebarCollapsed ? 'justify-center' : ''}`}>
+        <div className="w-8 h-8 bg-primary-600 rounded-lg shadow-sm flex items-center justify-center flex-shrink-0">
           <Ship className="w-5 h-5 text-white" />
         </div>
         {!sidebarCollapsed && (
           <div>
-            <h1 className="text-white font-bold text-base leading-none">CargoFlo</h1>
-            <p className="text-slate-400 text-xs mt-0.5">Freight ERP</p>
+            <h1 className="text-slate-900 font-extrabold text-[17px] tracking-tight leading-none">CargoFlo</h1>
+            <p className="text-slate-500 text-[11px] mt-0.5">Freight ERP</p>
           </div>
         )}
       </div>
@@ -104,12 +107,12 @@ const Sidebar = () => {
         {nav.map((item, idx) => {
           if (item.section) {
             if (sidebarCollapsed) {
-              return <div key={idx} className="my-2 border-t border-slate-700" />;
+              return <div key={idx} className="my-2 mx-2 border-t border-slate-300" />;
             }
             return (
               <div key={idx} className="px-3 pt-4 pb-1">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                  {item.section}
+                <p className="text-[12px] font-semibold text-slate-500">
+                  {sectionLabel(item.section)}
                 </p>
               </div>
             );
@@ -129,21 +132,22 @@ const Sidebar = () => {
                 (item.href !== '/admin/dashboard' &&
                   item.href !== '/user/dashboard' &&
                   !item.href.includes('/dashboard/') &&
-                  location.pathname.startsWith(item.href));
+                  location.pathname.startsWith(`${item.href}/`));
 
           return (
             <NavLink
               key={item.href}
               to={item.href}
+              onClick={() => { if (!sidebarCollapsed && window.innerWidth < 768) toggleSidebar(); }}
               title={sidebarCollapsed ? item.label : undefined}
-              className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-all text-sm font-medium
+              className={`flex items-center gap-3 px-3 py-[7px] rounded-lg transition-colors text-[13.5px]
                 ${isActive
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400 hover:bg-slate-700 hover:text-white'
+                  ? 'bg-white text-slate-900 font-semibold shadow-sm'
+                  : 'text-slate-600 font-medium hover:bg-slate-200 hover:text-slate-900'
                 }
                 ${sidebarCollapsed ? 'justify-center' : ''}`}
             >
-              <Icon size={16} className="flex-shrink-0" />
+              <Icon size={16} className={`flex-shrink-0 ${isActive ? 'text-signal' : ''}`} />
               {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
             </NavLink>
           );
@@ -152,13 +156,13 @@ const Sidebar = () => {
 
       {/* User info at bottom */}
       {!sidebarCollapsed ? (
-        <div className="p-3 border-t border-slate-700">
+        <div className="p-3 border-t border-slate-200">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
               {(user?.name || user?.email || 'U')[0].toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-white text-xs font-medium truncate">
+              <p className="text-slate-900 text-xs font-semibold truncate">
                 {user?.name || user?.email}
               </p>
               <p className="text-slate-500 text-xs truncate">{user?.email}</p>
@@ -166,7 +170,7 @@ const Sidebar = () => {
           </div>
         </div>
       ) : (
-        <div className="p-3 border-t border-slate-700 flex justify-center">
+        <div className="p-3 border-t border-slate-200 flex justify-center">
           <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
             {(user?.name || user?.email || 'U')[0].toUpperCase()}
           </div>

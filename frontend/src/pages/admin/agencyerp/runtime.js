@@ -1,10 +1,10 @@
-// Client runtime for the SearatesERP Agency clone: the Odoo RPC call, the
+// Client runtime for the CargoFlo Agency clone: the Odoo RPC call, the
 // small Python subset that action domains/contexts and view expressions use,
 // and modifier evaluation. The views themselves come verbatim from upstream.
 import api from '../../../services/api';
 
 // Which clone instance the screens talk to: '/odoo' (Agency) or
-// '/odoo-dpw' (DP World Event Logistics). One instance is open at a time.
+// '/odoo-dpw' (CargoFlo Event Logistics). One instance is open at a time.
 let API_BASE = '/odoo';
 export const setApiBase = (b) => { API_BASE = b || '/odoo'; };
 export const apiBase = () => API_BASE;
@@ -217,7 +217,9 @@ export const displayCell = (field, value) => {
   if (!field) return value === false || value == null ? '' : String(value);
   switch (field.type) {
     case 'many2one': return Array.isArray(value) ? value[1] : '';
-    case 'many2many': case 'one2many': return Array.isArray(value) ? `${value.length} record${value.length === 1 ? '' : 's'}` : '';
+    // A group-by on tags gives the tag itself, [id, name].
+    case 'many2many': case 'one2many': if (Array.isArray(value) && typeof value[1] === 'string' && typeof value[0] === 'number') return value[1];
+      return Array.isArray(value) ? `${value.length} record${value.length === 1 ? '' : 's'}` : '';
     case 'selection': return ((field.selection || []).find(([k]) => k === value) || [null, ''])[1];
     case 'boolean': return value ? '✓' : '';
     case 'monetary': return value === false || value == null ? '' : fmtNumber(value, 2);

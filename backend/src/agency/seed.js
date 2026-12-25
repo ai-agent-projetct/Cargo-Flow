@@ -58,15 +58,15 @@ const CONTAINER_TYPES = [
 const TERMINALS = [
   ['HUTCHISON AJMAN INTERNATIONAL TERMINAL (HAJT)', 'HAJT', 'AEAJM', 'Hutchison Ports'],
   ['PORT OF FUJAIRAH', 'FJR', 'AEFJR', 'Fujairah Port Authority'],
-  ['DP WORLD JEBEL ALI - CT1', 'DPWJA', 'AEJEA', 'DP World'], ['DP WORLD JEBEL ALI - CT2', 'DPWJ2', 'AEJEA', 'DP World'],
-  ['DP WORLD JEBEL ALI - CT3', 'DPWJ3', 'AEJEA', 'DP World'], ['DP WORLD JEBEL ALI - CT4', 'DPWJ4', 'AEJEA', 'DP World'],
+  ['CARGOFLO JEBEL ALI - CT1', 'DPWJA', 'AEJEA', 'CargoFlo'], ['CARGOFLO JEBEL ALI - CT2', 'DPWJ2', 'AEJEA', 'CargoFlo'],
+  ['CARGOFLO JEBEL ALI - CT3', 'DPWJ3', 'AEJEA', 'CargoFlo'], ['CARGOFLO JEBEL ALI - CT4', 'DPWJ4', 'AEJEA', 'CargoFlo'],
   ['CSP ABU DHABI TERMINAL', 'CSP', 'AEKHL', 'COSCO Shipping Ports'], ['KHALIFA PORT CONTAINER TERMINAL', 'ADT', 'AEKHL', 'AD Ports'],
   ['KHORFAKKAN CONTAINER TERMINAL', 'KCTKLF', 'AEKLF', 'Gulftainer'], ['MINA SAQR CONTAINER TERMINAL', 'SAQR', 'AERKT', 'RAK Ports'],
   ['SHARJAH CONTAINER TERMINAL', 'SHJSCT', 'AESHJ', 'Gulftainer'],
   ['KARACHI INTERNATIONAL CONTAINER TERMINAL', 'KICT', 'PKKHI', 'Hutchison Ports'],
-  ['QASIM INTERNATIONAL CONTAINER TERMINAL', 'QICT', 'PKBQM', 'DP World'],
+  ['QASIM INTERNATIONAL CONTAINER TERMINAL', 'QICT', 'PKBQM', 'CargoFlo'],
   ['SOUTH ASIA PAKISTAN TERMINALS', 'SAPT', 'PKKHI', 'Hutchison Ports'],
-  ['DP WORLD JEDDAH - SOUTH CONTAINER TERMINAL', 'DPWJED', 'SAJED', 'DP World'],
+  ['CARGOFLO JEDDAH - SOUTH CONTAINER TERMINAL', 'DPWJED', 'SAJED', 'CargoFlo'],
 ];
 
 const CHECKLIST = [
@@ -173,7 +173,7 @@ const seedTraffic = async (models, { ports, admin }) => {
   }
   const [uniLine] = await models.Carrier.findOrCreate({ where: { name: 'UNIFEEDER' }, defaults: { name: 'UNIFEEDER', code: 'UNIF', type: 'shipping_line' } });
   const vessel = {};
-  for (const v of ['DP WORLD JEDDAH', 'GSL ELIZABETH', 'WAN HAI 316', 'X-PRESS MEKONG']) vessel[v] = await ensureMd(models, 'vessel', v);
+  for (const v of ['CARGOFLO JEDDAH', 'GSL ELIZABETH', 'WAN HAI 316', 'X-PRESS MEKONG']) vessel[v] = await ensureMd(models, 'vessel', v);
   const depot = await ensureMd(models, 'warehouse-depot', 'Jebel Ali Container Depot');
   const fob = await models.MasterDataItem.findOne({ where: { category: 'incoterm', name: 'FREE ON BOARD' } });
   const team = await models.SalesTeam.findOne();
@@ -242,7 +242,7 @@ const seedTraffic = async (models, { ports, admin }) => {
       date: '2026-11-10', bookingExpiryDate: '2026-12-10', clientId: cust[code].id, teamId: team && team.id, userId: admin && admin.id,
       shipmentType: 'export', cargoType: 'FCL', packagingMode: 'container', shipmentJobTypeId: jobType.id, incoterm: fob && fob.id,
       originLocation: 'KARACHI', portOfLoadingId: ports.PKKHI.id, portOfDischargeId: ports.AEJEA.id, destinationLocation: 'JEBEL ALI',
-      carrierId: uniLine.id, vesselId: vessel['DP WORLD JEDDAH'].id, voyageNumber: '011', emptyDepotId: depot.id,
+      carrierId: uniLine.id, vesselId: vessel['CARGOFLO JEDDAH'].id, voyageNumber: '011', emptyDepotId: depot.id,
       grossWeight: 18000, volume: 28, packUnit: 400, allowApproval: true, ...extra,
     });
     for (const [type, qty] of containers) await make('pre-booking-container', { preBookingId: b.id, containerTypeId: T[type], quantity: qty, soc: 'N', grossWeight: 9000 });
@@ -268,7 +268,7 @@ const seedTraffic = async (models, { ports, admin }) => {
       shipmentType: 'export', shipmentDate: '2026-11-12', transportMode: 'sea', cargoType: 'FCL', jobTypeId: jobType.id,
       customerId: cust[code].id, principalId: unifeeder.id, userId: admin && admin.id, teamId: team && team.id,
       originLocation: 'KARACHI', originPortId: ports.PKKHI.id, destinationPortId: ports.SAJED.id, destinationLocation: 'JEDDAH',
-      shippingLineId: uniLine.id, vesselId: vessel['DP WORLD JEDDAH'].id, voyageNumber: '011', sailingDate: '2026-11-20',
+      shippingLineId: uniLine.id, vesselId: vessel['CARGOFLO JEDDAH'].id, voyageNumber: '011', sailingDate: '2026-11-20',
       etd: '2026-11-20T10:00:00Z', eta: '2026-11-27T06:00:00Z', containerOwnership: 'coc', paymentTerms: 'ppx',
       description: 'GENERAL CARGO', marksnNumber: 'N/M', ...extra,
     });
@@ -300,7 +300,7 @@ const seedTraffic = async (models, { ports, admin }) => {
       await make('container-activity', {
         containerId: c.containerRegistryId, activityTypeId: act.LODF, date: '2026-11-20', containerStatusId: empty.id, containerStatus: 'laden',
         locationTypeId: yard && yard.id, location: 'KICT', jobId: j.id, hblNumber: (await A.job.findByPk(j.id)).hblNumber,
-        vesselId: vessel['DP WORLD JEDDAH'].id, voyageNumber: '011', principalId: unifeeder.id,
+        vesselId: vessel['CARGOFLO JEDDAH'].id, voyageNumber: '011', principalId: unifeeder.id,
       });
     }
   }

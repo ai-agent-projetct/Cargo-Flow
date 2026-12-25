@@ -4,7 +4,8 @@ import { notificationsAPI } from '../services/api';
 const AppContext = createContext(null);
 
 export const AppProvider = ({ children }) => {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Phones start with the icon rail; the full menu opens over the page.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.innerWidth < 768);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [globalLoading, setGlobalLoading] = useState(false);

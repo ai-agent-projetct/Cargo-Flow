@@ -1,6 +1,6 @@
 ## On-screen walkthrough (scenarios 1, 4 and 15)
 
-Driven in the built frontend (http://localhost:3200 › SearatesERP DP World) as an operator, keying through the real widgets (dropdown search, pick, Save, tabs, smart buttons).
+Driven in the built frontend (http://localhost:3200 › Event Logistics ERP) as an operator, keying through the real widgets (dropdown search, pick, Save, tabs, smart buttons).
 
 ### What happened, in order
 
@@ -31,6 +31,28 @@ Driven in the built frontend (http://localhost:3200 › SearatesERP DP World) as
 | UI-08 | Low | Smart button › charge list | Opens under the Settings app menu, losing the Operations breadcrumb | Fixed (stays in the app it came from; breadcrumbs list › record › opened screen) |
 | UI-09 | Medium | Quotes list | Status column blank for every quote | Fixed (Status = `quote_rate_request_state`, kept in step with the quote state as on the instance) |
 | UI-10 | Low | Origin / Destination dropdowns | Locations cannot be found by UN/LOCODE (AEDXB); three "Dubai" entries look alike | Fixed: archived records are now left out of every search, list and dropdown (Odoo `active_test`), so "Dubai" returns the same 2 locations as the instance. Search by code returns nothing on the instance either (checked live) |
+| UI-11 | High | Every form › chatter | Only "Log note" and the change log: no Send message, Schedule activity, attachments or followers | Fixed: Send message (e-mailed to followers when SMTP is set), Log note, Schedule activity with the instance's activity types and their default delays (Quote Approval on quotes only), Mark Done with feedback (logged in the chatter), Edit, Cancel, attachments (upload, download, delete), Follow / Unfollow and the followers list; the creator and every poster follow the document |
+| UI-12 | High | House Shipment › create | A house refused for an invalid line (negative weight, leg without locations, charge without customer) was still saved, without its lines (5 such houses found) | Fixed: a refused create leaves nothing behind (`orm.js`); the QA harness now checks it |
+| UI-13 | Medium | House › Documents list | Upload / Preview cells blank; report names shown as ids | Fixed: Upload (inbound lines), eye Preview printing the line's layout (outbound lines), report names (`print.js`) |
+| UI-14 | Medium | House list | "List Containers Count" / "Truck Count" columns always 0 and not clickable | Fixed: counted as on the instance (packages with a container number; transport lines) and open the Containers / Trucks pop-up lists |
+| UI-15 | Medium | Many lists | Widgets drawn as plain values: drag handle, progress bar, HH:MM durations, "In N days" deadlines, user avatars, per-row hidden cells | Fixed (`views.jsx` list cells) |
+| UI-16 | Medium | Customer invoice › Invoice Lines | No "Add a section" / "Add a note"; section and note lines drawn as product lines | Fixed: the tree's own create controls, section / note rows span the line (totals unchanged) |
+| UI-17 | Low | Invoices list, Journal form | Activity column blank; "many2many_checkboxes" drawn as tags | Fixed (next activity coloured by state; checkbox list) |
+| UI-18 | Medium | House form | Country (and other company-related fields) empty | Fixed: stored related fields are kept in step on every save, and 19,147 empty values were filled from their source |
+| UI-19 | Medium | Quote / supplementary quote / air house / quote charge line | The instance's save checks were missing: supplementary confirm, "Payment Terms" (PP/CC) prompt on air, "Invalid Rate" on a negative rate, zero-rate confirm | Fixed: same messages, asked before the save |
+| UI-20 | Low | Charge lines, invoices | No ⚠ "Amount is Zero, Note kindly recheck." next to zero amounts; no "Save & New" in line dialogs | Fixed |
+| UI-21 | Medium | Contact form › save | A second contact with the same name and e-mail was saved without the instance's duplicate warning | Fixed: `check_duplicate` and the warning confirm |
+| UI-22 | High | House / master / service job › Revenue and Cost charges lists | Control buttons missing: Fetch From Quote, Fetch Tariff (Buy / Sell / Charge-Master), Download / Upload Charges (Excel), Vendor Bill Request | Fixed: the instance's buttons and context; Excel round-trips; a charge already requested for a vendor bill is refused |
+| UI-23 | Medium | Charges booked from a quote | `quote_line_id` was never set, so Fetch From Quote could not tell which quote lines a job already had | Fixed for new jobs; 1,215 existing charges linked to their quote line |
+| UI-24 | Medium | Sell / Buy Tariff › Add charges | Failed: the charge type and measurement basis were read from the variant instead of the product template | Fixed (301 charges added, each with its basis) |
+| UI-25 | High | Every form › Action menu | No Duplicate or Archive / Unarchive; Delete shown on the 76 forms where the instance has `delete="false"`; Edit / Create shown where the arch turns them off | Fixed: ⚙ Action menu as on the instance (Archive only when the form has `active`) |
+| UI-26 | High | Every list › Action menu (rows selected) | Only server actions: no Export, Archive, Unarchive or Delete | Fixed: Export dialog (fields, XLSX / CSV), Archive / Unarchive on models with `active`, Delete unless the list arch forbids it |
+| UI-27 | High | Lists of House Shipments, Organizations, Shipment Analysis, Invoice Analysis... | Only the list view existed; the instance opens some of these as kanban, pivot, graph or calendar | Fixed: kanban, calendar, pivot and graph views drawn from the instance's own view definitions, with the view switcher (`multiview.jsx`). The activity view is still missing |
+| UI-28 | Medium | Every list › search bar | No Favorites (save current search, default, shared) | Fixed (`filters.js`) |
+| UI-29 | High | Invoice / bill › journal items | Lines of a posted entry could be re-priced or deleted, leaving the ledger out of balance; two invoices were affected and repaired | Fixed: refused with the instance's messages (`accounting.js`) |
+| UI-30 | High | House › delete a charge | Deleting a charge also deleted its line on the customer invoice, posted ones included (the cause of UI-29) | Fixed (`orm.js`): refused when the invoice is posted, otherwise the invoice line stays and only loses its link |
+| UI-31 | Medium | Organizations | Grouping contacts (by Party Types, Country...) returned nothing or an error; Favorites refused | Fixed (`orm.js`, `filters.js`) |
+| UI-32 | Medium | Organizations | Deleted (archived) contacts stayed in lists and dropdowns; party types showed as ids in group headings | Fixed (`partner.js`, `orm.js`, `multiview.jsx`) |
 
 ### Re-check on screen, 2026-12-17
 
@@ -42,3 +64,6 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 - Quotes list: Status filled (Draft / Accepted), estimated revenue / cost / profit filled, Tags column shows tag names (blank when none) instead of "0 records".
 - Found and fixed during the re-check: record names in form breadcrumbs (was "#id"), raw HTML tables in forms losing their text, Quote › Duplicate (CargoFlo quotations) dropping the charge lines.
 
+### Redesign, 2026-12-26
+
+The whole frontend was restyled on Astryx's design tokens (colour roles, radii, elevation, easing) through `tailwind.config.js` and `src/index.css`: new shell, ERP app bar and launcher, sign-in page, dark theme and phone menu. Screens, menus and flows are unchanged. Astryx's React components are not used: they need React 19, the app is on React 18 / CRA 5.

@@ -26,7 +26,7 @@ const UserTracking = () => {
           milestones: trackRes.data?.data || [],
         });
       } else {
-        // DP World jobs first, then CargoFlo shipments.
+        // CargoFlo jobs first, then CargoFlo shipments.
         const dpw = await trackingAPI.getDpw(query.trim()).catch(() => null);
         if (dpw && dpw.data?.data) setResult(dpw.data.data);
         else {

@@ -146,7 +146,7 @@ function App() {
             toastOptions={{
               duration: 4000,
               style: {
-                background: '#1e293b',
+                background: '#0a1317',
                 color: '#f8fafc',
                 borderRadius: '12px',
                 fontSize: '14px',
@@ -180,12 +180,12 @@ function App() {
 
               {/* Sales & CRM — the funnel ahead of the quote */}
               <Route path="crm/*" element={<CrmLayout />} />
-              {/* Liner Agency / NVOCC — the SearatesERP Agency instance */}
+              {/* Liner Agency / NVOCC — the CargoFlo Agency instance */}
               <Route path="agency/*" element={<AgencyLayout />} />
-              {/* Exact clone of the SearatesERP Agency instance (upstream views) */}
+              {/* Exact clone of the CargoFlo Agency instance (upstream views) */}
               <Route path="agency-erp/*" element={<AgencyErp />} />
-              {/* Exact clone of the DP World Event Logistics SearatesERP (upstream views) */}
-              <Route path="searates-erp/*" element={<AgencyErp key="dpw" base="/admin/searates-erp" api="/odoo-dpw" title="SearatesERP - DP World Event Logistics" />} />
+              {/* Exact clone of the CargoFlo Event Logistics (upstream views) */}
+              <Route path="cargoflo-erp/*" element={<AgencyErp key="dpw" base="/admin/cargoflo-erp" api="/odoo-dpw" title="CargoFlo - Event Logistics" />} />
 
               {/* Operations, Sales and ETL reports from the shared report
                   engine; the id in the path picks the report. */}

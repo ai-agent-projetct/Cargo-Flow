@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, Search, Filter, Layers, X, Plus, Trash2, ChevronDown,
+  ChevronLeft, ChevronRight, Search, Filter, Layers, X, Plus, Trash2, ChevronDown, Eye, GripVertical, Paperclip, Users, Clock, Settings,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   rpc, pyEval, parseArch, children, modifiersOf, pyExpr, displayCell, toWriteValue, saveDownload, apiBase,
 } from './runtime';
 import { FieldWidget } from './fields';
+import {
+  CalendarBody, GraphBody, KanbanBody, PivotBody, ViewSwitcher, modesOf,
+} from './multiview';
 import api from '../../../services/api';
+import { useAuth } from '../../../context/AuthContext';
 
 // Form, list and search views of the Agency clone. Each one walks the
 // upstream view XML (fields_view_get) and renders it with Odoo's layout
@@ -32,6 +36,13 @@ const O2MList = ({ name, field, viewField, values, mode, setRows, rows, parentVa
   const live = (rows || []).filter((r) => r.op !== 'delete');
   const setCell = (idx, fname, v) => setRows(name, rows.map((r, i) => (i === idx ? { ...r, values: { ...r.values, [fname]: v }, op: r.op === 'keep' ? 'update' : r.op } : r)));
   const sums = cols.filter((c) => c.getAttribute('sum'));
+  // <control><create string context/></control>: "Add a line", "Add a section", "Add a note".
+  const control = children(arch).find((n) => n.tagName === 'control');
+  const creates = control ? children(control).filter((n) => n.tagName === 'create').map((n) => {
+    const m = /'default_display_type'\s*:\s*'(\w+)'/.exec(n.getAttribute('context') || '');
+    return { label: n.getAttribute('string') || 'Add a line', values: m ? { display_type: m[1] } : {} };
+  }) : [{ label: 'Add a line', values: {} }];
+  const nameCol = cols.find((c) => c.getAttribute('name') === 'name');
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[13px]">
@@ -45,7 +56,23 @@ const O2MList = ({ name, field, viewField, values, mode, setRows, rows, parentVa
           </tr>
         </thead>
         <tbody>
-          {rows && rows.map((r, idx) => (r.op === 'delete' ? null : (
+          {rows && rows.map((r, idx) => (r.op === 'delete' ? null : (r.values.display_type === 'line_section' || r.values.display_type === 'line_note') ? (
+            // Section / note lines span the row (section_and_note_one2many).
+            <tr key={r.key} className={`border-b border-slate-100 ${r.values.display_type === 'line_section' ? 'bg-slate-100 font-bold' : 'italic'}`}>
+              <td colSpan={cols.length} className="px-2 py-1">
+                {edit && nameCol
+                  ? <input className="w-full bg-transparent outline-none border-b border-slate-300" placeholder={r.values.display_type === 'line_section' ? 'Section' : 'Note'} value={r.values.name || ''} onChange={(e) => setCell(idx, 'name', e.target.value)} />
+                  : <span className="whitespace-pre-wrap">{r.values.name || ''}</span>}
+              </td>
+              {edit && (
+                <td className="px-1">
+                  <button type="button" title="Delete" onClick={() => setRows(name, rows.map((x, i) => (i === idx ? { ...x, op: 'delete' } : x)))}>
+                    <Trash2 size={13} className="text-slate-400 hover:text-red-600" />
+                  </button>
+                </td>
+              )}
+            </tr>
+          ) : (
             <tr key={r.key} className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer" onClick={() => !(edit && editable) && onOpenRow(name, idx)}>
               {cols.map((c) => {
                 const fname = c.getAttribute('name');
@@ -79,13 +106,57 @@ const O2MList = ({ name, field, viewField, values, mode, setRows, rows, parentVa
         </tbody>
       </table>
       {edit && (
-        <button type="button" className="mt-1 text-[13px] text-[#017e84] hover:underline" onClick={() => (editable ? setRows(name, [...rows, { key: `new${Date.now()}`, op: 'create', values: {} }]) : onOpenRow(name, -1))}>
-          Add a line
-        </button>
+        <div className="mt-1 flex gap-4">
+          {creates.map((c) => (
+            <button key={c.label} type="button" className="text-[13px] text-primary-600 hover:underline"
+              onClick={() => (editable || c.values.display_type ? setRows(name, [...rows, { key: `new${Date.now()}`, op: 'create', values: { ...c.values } }]) : onOpenRow(name, -1))}>
+              {c.label}
+            </button>
+          ))}
+        </div>
       )}
       {!edit && field && null}
     </div>
   );
+};
+
+// An arch switch (create / edit / delete / duplicate / archive) left on.
+const archOn = (root, attr) => !['0', 'false', 'False'].includes(root.getAttribute(attr));
+
+// Control-panel buttons of a list js_class (freight_management_charges,
+// fm_service_job_charges, dpwdigital vendor_invoice_request templates).
+const listControls = (jsClass, model) => {
+  if (jsClass !== 'shipment_charge_additional_button' && jsClass !== 'service_job_charge_additional_button') return [];
+  const cost = /\.cost$/.test(model);
+  const fromQuote = jsClass === 'service_job_charge_additional_button' || /^house\./.test(model);
+  return [
+    ...(fromQuote ? [{ label: 'Fetch From Quote', method: cost ? 'update_cost_charge_ids' : 'update_revenue_charge_ids' }] : []),
+    ...(model === 'house.shipment.charge.cost' ? [{ label: 'Vendor Bill Request', method: 'action_vendor_invoice_request_from_charges', selection: true }] : []),
+    { label: 'Fetch Tariff', menu: [
+      cost ? { label: 'Fetch Buy Tariff', method: 'action_tariff_services_wizard', context: { tariff_type: 'buy_tariff' } }
+        : { label: 'Fetch Sell Tariff', method: 'action_tariff_services_wizard', context: { tariff_type: 'sell_tariff' } },
+      { label: 'Fetch from Charge-Master', method: 'action_tariff_services_wizard', context: { tariff_type: 'charge_master' } },
+    ] },
+    { label: 'Excel', menu: [
+      { label: 'Download Charges (Excel)', method: 'action_charges_download', context: { excel_type: 'download' } },
+      { label: 'Upload Charges (Excel)', method: 'action_charges_upload', context: { excel_type: 'upload' } },
+    ] },
+  ];
+};
+
+// Checks the instance's client runs before a save (CargoFlo modules:
+// supplementary quote, air charge PP/CC, quote line rates).
+const saveChecks = (model, v, dirty, inDialog) => {
+  if (v.is_supplementary && dirty && !window.confirm('Are you sure you want to change the data in the Supplementary Quote?')) return false;
+  if ('air_charge_type' in v && v.mode_type === 'air' && !v.air_charge_type
+    && !window.confirm('You have not selected Payment Terms. Do you want to proceed?\nNote: If you select Cancel, the data will not be saved.')) return false;
+  if (inDialog && model === 'shipment.quote.line') {
+    const cost = parseFloat(v.cost_amount_rate) || 0;
+    const sell = parseFloat(v.sell_amount_rate) || 0;
+    if (cost < 0 || sell < 0) { window.alert('Invalid Rate\n\nCost Rate Per Unit and Sell Rate Per Unit must be greater than or equal to zero. Negative values are not allowed.'); return false; }
+    if (cost === 0 && sell === 0 && !window.confirm('Cost/Sell Rate Per Unit Amount is Zero. Kindly recheck')) return false;
+  }
+  return true;
 };
 
 /** A sub-record opened from a one2many, in a dialog. */
@@ -115,7 +186,11 @@ const LineDialog = ({ model, values, onClose, onSave, readonly, parentCompany })
           {fv ? <ArchBody fv={fv} values={vals} mode={readonly ? 'readonly' : 'edit'} setValue={setLineValue} model={model} /> : 'Loading…'}
         </div>
         <div className="flex justify-end gap-2 px-4 py-2 border-t">
-          {!readonly && <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={() => onSave(vals)}>Save &amp; Close</button>}
+          {!readonly && <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px]" onClick={() => saveChecks(model, vals, true, true) && onSave(vals)}>Save &amp; Close</button>}
+          {!readonly && !values.id && (
+            <button type="button" className="px-3 py-1 rounded border text-[13px]"
+              onClick={() => { if (saveChecks(model, vals, true, true)) { onSave(vals, true); setVals({}); } }}>Save &amp; New</button>
+          )}
           <button type="button" className="px-3 py-1 rounded border text-[13px]" onClick={onClose}>{readonly ? 'Close' : 'Discard'}</button>
         </div>
       </div>
@@ -139,7 +214,7 @@ const ArchBody = ({
     const f = fields[fname];
     const mods = modifiersOf(node, rec);
     if (mods.invisible || !f) return null;
-    if (f.type === 'one2many' || (f.type === 'many2many' && node.getAttribute('widget') !== 'many2many_tags' && f.views && f.views.tree)) {
+    if (f.type === 'one2many' || (f.type === 'many2many' && !['many2many_tags', 'many2many_checkboxes'].includes(node.getAttribute('widget')) && f.views && f.views.tree)) {
       return <O2MList key={key} name={fname} field={f} viewField={f} values={values} mode={mods.readonly ? 'readonly' : mode} rows={rows[fname]} setRows={setRows} parentValues={values} onOpenRow={onOpenRow} />;
     }
     const domain = pyEval(node.getAttribute('domain') || f.domain || '[]', { ...rec, parent: parentValues }) || [];
@@ -177,12 +252,12 @@ const ArchBody = ({
         if (!f) return;
         const span = Number(ch.getAttribute('colspan') || (ch.getAttribute('nolabel') === '1' ? 1 : 2));
         const req = modifiersOf(ch, rec).required || f.required;
-        const isX2m = f.type === 'one2many' || (f.type === 'many2many' && ch.getAttribute('widget') !== 'many2many_tags');
+        const isX2m = f.type === 'one2many' || (f.type === 'many2many' && !['many2many_tags', 'many2many_checkboxes'].includes(ch.getAttribute('widget')));
         if (ch.getAttribute('nolabel') === '1' || isX2m) {
           push(<td key={`f${i}`} colSpan={isX2m ? col : span} className="py-1 pr-3 align-top">{isX2m && ch.getAttribute('nolabel') !== '1' && <div className="text-[13px] font-semibold mb-1">{label(fname, ch)}</div>}{fieldEl(ch, `w${i}`)}</td>, isX2m ? col : span);
         } else {
           push(<td key={`l${i}`} className={`py-1 pr-3 align-top w-[1%] whitespace-nowrap text-[13px] font-semibold ${req && mode === 'edit' ? 'text-slate-900' : 'text-slate-800'}`}>{label(fname, ch)}{req && mode === 'edit' ? '' : ''}</td>, 1);
-          push(<td key={`w${i}`} colSpan={Math.max(1, span - 1)} className={`py-1 pr-6 align-top ${req && mode === 'edit' ? 'bg-[#d2d2ff33]' : ''}`}>{fieldEl(ch, `x${i}`)}</td>, Math.max(1, span - 1));
+          push(<td key={`w${i}`} colSpan={Math.max(1, span - 1)} className={`py-1 pr-6 align-top ${req && mode === 'edit' ? 'bg-primary-50' : ''}`}>{fieldEl(ch, `x${i}`)}</td>, Math.max(1, span - 1));
         }
         return;
       }
@@ -239,7 +314,7 @@ const ArchBody = ({
             <div className="flex flex-wrap border-b border-slate-300">
               {pgs.map((p, i) => (
                 <button key={i} type="button" onClick={() => setPages((s) => ({ ...s, [key]: i }))}
-                  className={`px-4 py-1.5 text-[13px] -mb-px border ${i === idx ? 'border-slate-300 border-b-white bg-white font-semibold text-slate-900 rounded-t' : 'border-transparent text-[#017e84] hover:text-[#714B67]'}`}>
+                  className={`px-4 py-1.5 text-[13px] -mb-px border ${i === idx ? 'border-slate-300 border-b-white bg-white font-semibold text-slate-900 rounded-t' : 'border-transparent text-primary-600 hover:text-primary-600'}`}>
                   {p.getAttribute('string')}
                 </button>
               ))}
@@ -255,7 +330,7 @@ const ArchBody = ({
         if (cls(node).includes('oe_stat_button')) return null;
         return (
           <button key={key} type="button" onClick={() => onButton && onButton(node)}
-            className={`text-[13px] px-2 py-0.5 rounded ${/oe_highlight|btn-primary/.test(cls(node)) ? 'bg-[#714B67] text-white' : 'text-[#017e84] hover:underline'}`}>
+            className={`text-[13px] px-2 py-0.5 rounded ${/oe_highlight|btn-primary/.test(cls(node)) ? 'bg-primary-600 text-white' : 'text-primary-600 hover:underline'}`}>
             {node.getAttribute('string') || node.getAttribute('title') || ''}
           </button>
         );
@@ -285,7 +360,7 @@ const ArchBody = ({
         // Bootstrap 4 table colours, as the instance's sheet tables use them.
         const t = cls(node);
         const bg = t.includes('table-success') ? 'bg-[#c3e6cb]' : t.includes('table-danger') ? 'bg-[#f5c6cb]' : t.includes('table-info') ? 'bg-[#bee5eb]' : '';
-        return <td key={key} className={`px-3 py-1.5 border border-[#dee2e6] ${bg} ${tag === 'th' ? 'font-semibold' : ''}`}>{mixed(node, key)}</td>;
+        return <td key={key} className={`px-3 py-1.5 border border-slate-200 ${bg} ${tag === 'th' ? 'font-semibold' : ''}`}>{mixed(node, key)}</td>;
       }
       case 'ul': return <ul key={key} className="list-disc ml-5 text-[13px]">{kids()}</ul>;
       case 'li': return <li key={key}>{node.textContent}</li>;
@@ -310,34 +385,180 @@ export const withNames = async (fields, vals) => {
   return out;
 };
 
-/** Chatter: notes and the change log (who, when, field old -> new). */
+/** Chatter as in Odoo 15: Send message / Log note, activities, attachments,
+ * followers, and the change log (who, when, field old -> new). */
 const Chatter = ({ model, id, stamp }) => {
+  const { user } = useAuth();
   const [msgs, setMsgs] = useState([]);
+  const [acts, setActs] = useState([]);
+  const [atts, setAtts] = useState([]);
+  const [fols, setFols] = useState([]);
+  const [types, setTypes] = useState([]);
+  const [composer, setComposer] = useState(null);
   const [note, setNote] = useState('');
-  const [open, setOpen] = useState(false);
+  const [showAtts, setShowAtts] = useState(false);
+  const [showFols, setShowFols] = useState(false);
+  const [actDlg, setActDlg] = useState(null);
+  const [done, setDone] = useState(null);
+  const res = useMemo(() => [['res_model', '=', model], ['res_id', '=', id]], [model, id]);
   const load = useCallback(async () => {
-    try { setMsgs(await rpc('mail.message', 'search_read', [[['model', '=', model], ['res_id', '=', id]]], { limit: 200 })); } catch (e) { setMsgs([]); }
-  }, [model, id]);
+    const safe = async (p, d) => { try { return await p; } catch (e) { return d; } };
+    const [m, a, t, f] = await Promise.all([
+      safe(rpc('mail.message', 'search_read', [[['model', '=', model], ['res_id', '=', id]]], { limit: 200 }), []),
+      safe(rpc('mail.activity', 'search_read', [res]), []),
+      safe(rpc('ir.attachment', 'search_read', [res]), []),
+      safe(rpc('mail.followers', 'search_read', [res]), []),
+    ]);
+    setMsgs(m); setActs(a); setAtts(t); setFols(f);
+  }, [model, id, res]);
   useEffect(() => { load(); }, [load, stamp]);
-  const post = async () => {
-    try { await rpc(model, 'message_post', [[id]], { body: note }); setNote(''); setOpen(false); load(); } catch (e) { toast.error(errMsg(e)); }
+  const me = fols.find((f) => user && String(f.partner_id[0]) === String(user.id));
+  const run = async (fn) => { try { await fn(); await load(); } catch (e) { toast.error(errMsg(e)); } };
+  const post = () => run(async () => {
+    await rpc(model, 'message_post', [[id]], { body: note, ...(composer === 'message' ? { message_type: 'email', subtype_xmlid: 'mail.mt_comment' } : {}) });
+    setNote(''); setComposer(null);
+  });
+  const attach = (file) => file && run(async () => {
+    const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(file); });
+    await rpc('ir.attachment', 'create', [{ res_model: model, res_id: id, name: file.name, mimetype: file.type, datas: b64 }]);
+    setShowAtts(true);
+  });
+  const download = (a) => run(async () => { const [r] = await rpc('ir.attachment', 'read', [[a.id]]); saveDownload({ filename: r.name, mime: r.mimetype, content: r.datas, encoding: 'base64' }); });
+  const openActivity = async (a) => {
+    let ts = types;
+    if (!ts.length) { try { ts = await rpc('mail.activity.type', 'search_read', [[['res_model', '=', model]]]); setTypes(ts); } catch (e) { ts = []; } }
+    const t = a ? null : ts[0];
+    const due = (d) => new Date(Date.now() + (d || 0) * 86400000).toISOString().slice(0, 10);
+    setActDlg(a ? { id: a.id, activity_type_id: a.activity_type_id[0], summary: a.summary || '', date_deadline: a.date_deadline, note: a.note || '' }
+      : { activity_type_id: t ? t.id : 4, summary: '', date_deadline: due(t && t.delay_count), note: '' });
   };
+  const saveActivity = (markDone) => run(async () => {
+    const v = { activity_type_id: Number(actDlg.activity_type_id), summary: actDlg.summary, date_deadline: actDlg.date_deadline, note: actDlg.note };
+    let aid = actDlg.id;
+    if (aid) await rpc('mail.activity', 'write', [[aid], v]);
+    else aid = await rpc('mail.activity', 'create', [{ ...v, res_model: model, res_id: id, user_id: user && user.id }]);
+    if (markDone) await rpc('mail.activity', 'action_feedback', [[aid]], { feedback: '' });
+    setActDlg(null);
+  });
+  const stateCls = { overdue: 'text-red-600', today: 'text-amber-600', planned: 'text-emerald-700' };
+  const dueText = (a) => {
+    const days = Math.round((new Date(`${a.date_deadline}T00:00:00`) - new Date(new Date().toDateString())) / 86400000);
+    return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : days > 0 ? `Due in ${days} days` : `${-days} days overdue`;
+  };
+  const btn = 'px-3 py-1 rounded text-[13px]';
   return (
     <div className="mt-4 bg-white border px-4 py-3">
-      <div className="flex items-center gap-2 mb-2">
-        <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={() => setOpen((x) => !x)}>Log note</button>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <button type="button" className={`${btn} ${composer === 'message' ? 'bg-primary-600 text-white' : 'border border-slate-300'}`} onClick={() => setComposer(composer === 'message' ? null : 'message')}>Send message</button>
+        <button type="button" className={`${btn} ${composer === 'note' ? 'bg-primary-600 text-white' : 'border border-slate-300'}`} onClick={() => setComposer(composer === 'note' ? null : 'note')}>Log note</button>
+        <button type="button" className={`${btn} border border-slate-300`} onClick={() => openActivity(null)}>Schedule activity</button>
+        <span className="flex-1" />
+        <button type="button" title="Attachments" className="inline-flex items-center gap-1 text-[13px] text-slate-600" onClick={() => setShowAtts(!showAtts)}><Paperclip size={14} />{atts.length}</button>
+        <button type="button" className={`text-[13px] ${me ? 'text-emerald-700' : 'text-slate-600'}`}
+          onClick={() => run(async () => { if (me) await rpc('mail.followers', 'unlink', [[me.id]]); else await rpc('mail.followers', 'create', [{ res_model: model, res_id: id }]); })}>
+          {me ? 'Following' : 'Follow'}
+        </button>
+        <div className="relative">
+          <button type="button" title="Followers" className="inline-flex items-center gap-1 text-[13px] text-slate-600" onClick={() => setShowFols(!showFols)}><Users size={14} />{fols.length}</button>
+          {showFols && (
+            <div className="absolute right-0 z-30 mt-1 bg-white border shadow-lg rounded py-1 min-w-[200px] text-[13px]">
+              {fols.length === 0 && <div className="px-3 py-1.5 text-slate-400">No followers</div>}
+              {fols.map((f) => (
+                <div key={f.id} className="flex items-center justify-between px-3 py-1.5 hover:bg-slate-100">
+                  <span>{f.name || f.partner_id[1]}</span>
+                  <button type="button" title="Remove" onClick={() => run(() => rpc('mail.followers', 'unlink', [[f.id]]))}><X size={12} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-      {open && (
+      {composer && (
         <div className="mb-3">
-          <textarea className="w-full border rounded p-2 text-[13px]" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Log an internal note…" />
-          <button type="button" disabled={!note.trim()} className="mt-1 px-3 py-1 rounded bg-[#714B67] text-white text-[13px] disabled:opacity-50" onClick={post}>Log</button>
+          {composer === 'message' && <div className="text-[12px] text-slate-500 mb-1">To: Followers of this document</div>}
+          <textarea className="w-full border rounded p-2 text-[13px]" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={composer === 'message' ? 'Send a message to followers…' : 'Log an internal note…'} />
+          <button type="button" disabled={!note.trim()} className="mt-1 px-3 py-1 rounded bg-primary-600 text-white text-[13px] disabled:opacity-50" onClick={post}>{composer === 'message' ? 'Send' : 'Log'}</button>
+        </div>
+      )}
+      {showAtts && (
+        <div className="mb-3 flex flex-wrap gap-2 items-center">
+          {atts.map((a) => (
+            <span key={a.id} className="inline-flex items-center gap-2 border rounded px-2 py-1 text-[12px]">
+              <button type="button" className="text-primary-600 hover:underline" onClick={() => download(a)}>{a.name}</button>
+              <button type="button" title="Delete" onClick={() => run(() => rpc('ir.attachment', 'unlink', [[a.id]]))}><X size={12} /></button>
+            </span>
+          ))}
+          <label className="cursor-pointer px-2 py-1 rounded border border-dashed border-slate-400 text-[12px] text-slate-600 hover:bg-slate-100">
+            Attach files
+            <input type="file" className="hidden" onChange={(e) => attach(e.target.files[0])} />
+          </label>
+        </div>
+      )}
+      {acts.length > 0 && (
+        <div className="mb-3">
+          <div className="text-[12px] font-semibold text-slate-600 border-b pb-1 mb-1">Planned activities</div>
+          {acts.map((a) => (
+            <div key={a.id} className="py-1.5 text-[13px] flex flex-wrap items-center gap-2">
+              <span className={`font-semibold ${stateCls[a.state] || ''}`}>{dueText(a)}:</span>
+              <span className="font-semibold">{a.summary || a.activity_type_id[1]}</span>
+              <span className="text-slate-500">for {a.user_id ? a.user_id[1] : '—'}</span>
+              <button type="button" className="text-primary-600 text-[12px]" onClick={() => setDone({ id: a.id, feedback: '' })}>Mark Done</button>
+              <button type="button" className="text-primary-600 text-[12px]" onClick={() => openActivity(a)}>Edit</button>
+              <button type="button" className="text-primary-600 text-[12px]" onClick={() => run(() => rpc('mail.activity', 'unlink', [[a.id]]))}>Cancel</button>
+              {done && done.id === a.id && (
+                <span className="w-full flex gap-2 items-center">
+                  <input className="flex-1 border rounded px-2 py-1 text-[13px]" placeholder="Write Feedback" value={done.feedback} onChange={(e) => setDone({ ...done, feedback: e.target.value })} />
+                  <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[12px]" onClick={() => run(async () => { await rpc('mail.activity', 'action_feedback', [[a.id]], { feedback: done.feedback }); setDone(null); })}>Done</button>
+                  <button type="button" className="text-[12px]" onClick={() => setDone(null)}>Discard</button>
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {actDlg && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-16 px-4">
+          <div className="bg-white rounded shadow-xl w-full max-w-2xl">
+            <div className="flex items-center justify-between px-4 py-2 border-b"><h3 className="text-base">Schedule Activity</h3><button type="button" onClick={() => setActDlg(null)}><X size={16} /></button></div>
+            <div className="p-4 grid grid-cols-2 gap-3 text-[13px]">
+              <label className="flex flex-col gap-1">Activity Type
+                <select className="border rounded px-2 py-1" value={actDlg.activity_type_id} onChange={(e) => {
+                  // As in Odoo, a new activity's due date follows the type's delay.
+                  const t = types.find((x) => String(x.id) === e.target.value);
+                  setActDlg({ ...actDlg, activity_type_id: e.target.value, ...(!actDlg.id && t ? { date_deadline: new Date(Date.now() + (t.delay_count || 0) * 86400000).toISOString().slice(0, 10) } : {}) });
+                }}>
+                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">Due Date
+                <input type="date" className="border rounded px-2 py-1" value={actDlg.date_deadline} onChange={(e) => setActDlg({ ...actDlg, date_deadline: e.target.value })} />
+              </label>
+              <label className="flex flex-col gap-1">Summary
+                <input className="border rounded px-2 py-1" placeholder="e.g. Discuss proposal" value={actDlg.summary} onChange={(e) => setActDlg({ ...actDlg, summary: e.target.value })} />
+              </label>
+              <label className="flex flex-col gap-1">Assigned to
+                <input className="border rounded px-2 py-1 bg-slate-50" readOnly value={(user && (user.name || user.email)) || ''} />
+              </label>
+              <label className="col-span-2 flex flex-col gap-1">Note
+                <textarea className="border rounded px-2 py-1" rows={3} placeholder="Log a note..." value={actDlg.note} onChange={(e) => setActDlg({ ...actDlg, note: e.target.value })} />
+              </label>
+            </div>
+            <div className="flex gap-2 px-4 py-2 border-t">
+              <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px]" onClick={() => saveActivity(false)}>{actDlg.id ? 'Save' : 'Schedule'}</button>
+              {!actDlg.id && <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={() => saveActivity(true)}>Mark as Done</button>}
+              <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={() => setActDlg(null)}>Discard</button>
+            </div>
+          </div>
         </div>
       )}
       {msgs.length === 0 && <div className="text-[12px] text-slate-400">No messages yet.</div>}
       {msgs.map((m) => (
-        <div key={m.id} className="py-2 border-t first:border-t-0 text-[13px]">
-          <div className="text-[12px] text-slate-500"><span className="font-semibold text-slate-700">{m.author_name || 'System'}</span> · {m.date}</div>
-          {m.body && <div className="whitespace-pre-wrap">{m.body}</div>}
+        <div key={m.id} className={`py-2 border-t first:border-t-0 text-[13px] ${m.message_type === 'comment' ? 'bg-slate-50 px-2' : ''}`}>
+          <div className="text-[12px] text-slate-500"><span className="font-semibold text-slate-700">{m.author_name || 'System'}</span> · {m.date}{m.message_type === 'comment' ? ' · Note' : ''}</div>
+          {/* Server-built bodies (activity done) are HTML escaped on the server; user text stays text. */}
+          {m.body && (m.message_type === 'notification' && /^<p>/.test(m.body)
+            ? <div dangerouslySetInnerHTML={{ __html: m.body }} />
+            : <div className="whitespace-pre-wrap">{m.body}</div>)}
           {(m.tracking_values || []).map((t, i) => (
             <div key={i} className="text-[12px]"><span className="text-slate-500">{t.label}:</span> {t.old || '—'} <span className="text-slate-400">→</span> <span className="font-medium">{t.new || '—'}</span></div>
           ))}
@@ -432,6 +653,13 @@ export const FormView = ({
   };
 
   const save = async () => {
+    if (!saveChecks(model, values, Object.keys(changes).length > 0 || !id, false)) return false;
+    // js_class="partner_form" (freight_base): warn about a contact with the same name and e-mail.
+    if (root.getAttribute('js_class') === 'partner_form') {
+      let dup = false;
+      try { dup = await rpc(model, 'check_duplicate', [id ? recordId(id) : false, values.name || false, values.email || false]); } catch (e) { dup = false; }
+      if (dup && !window.confirm('Warning\n\nRecord(s) with the same name and email address already exist. Are you sure you want to save this record?')) return false;
+    }
     setBusy(true);
     try {
       const vals = buildVals();
@@ -500,14 +728,15 @@ export const FormView = ({
     const list = rows[fname] || [];
     setLineDlg({ fname, idx, model: f.relation, values: idx >= 0 ? list[idx].values : {} });
   };
-  const saveRow = (vals) => {
+  const saveRow = (vals, again) => {
     const { fname, idx } = lineDlg;
     const list = rows[fname] || [];
     if (idx >= 0) setRows(fname, list.map((r, i) => (i === idx ? { ...r, values: vals, op: r.op === 'keep' ? 'update' : r.op } : r)));
     else setRows(fname, [...list, { key: `new${Date.now()}`, op: 'create', values: vals }]);
-    setLineDlg(null);
+    if (!again) setLineDlg(null);
   };
 
+  const [formMenu, setFormMenu] = useState(false);
   if (!record) return <div className="p-6 text-[13px] text-slate-400">Loading…</div>;
 
   const header = children(root).find((n) => n.tagName === 'header');
@@ -518,47 +747,63 @@ export const FormView = ({
   const visibleStates = statusNode ? (statusNode.getAttribute('statusbar_visible') || '').split(',').filter(Boolean) : [];
   const curState = statusNode ? values[statusNode.getAttribute('name')] : null;
   const recName = values.display_name || values.name || (id ? `#${id}` : 'New');
+  // The form's Action menu, as the instance shows it: Archive / Unarchive when
+  // the form has the active field, Duplicate and Delete unless the arch says no.
+  const formAct = (fn) => async () => { try { await fn(); } catch (e) { toast.error(errMsg(e)); } };
+  const formActs = [
+    ...('active' in fields && archOn(root, 'archive') ? [values.active === false
+      ? ['Unarchive', formAct(async () => { await rpc(model, 'action_unarchive', [[recordId(id)]]); await load(); })]
+      : ['Archive', formAct(async () => { if (!window.confirm('Are you sure that you want to archive this record?')) return; await rpc(model, 'action_archive', [[recordId(id)]]); await load(); })]] : []),
+    ...(archOn(root, 'duplicate') && archOn(root, 'create') ? [['Duplicate', formAct(async () => { const nid = await rpc(model, 'copy', [recordId(id)]); toast.success('Record duplicated.'); onCreated(nid); })]] : []),
+    ...(archOn(root, 'delete') ? [['Delete', formAct(async () => { if (!window.confirm('Are you sure you want to delete this record?')) return; await rpc(model, 'unlink', [[recordId(id)]]); onBack(); })]] : []),
+  ];
 
   return (
-    <div className="bg-[#f9fafb] min-h-full">
+    <div className="bg-slate-50 min-h-full">
       {/* control panel */}
-      <div className="flex items-center justify-between px-4 py-2 bg-white border-b">
-        <div className="text-[15px]">
+      <div className="flex items-center justify-between px-5 pt-3 pb-1 bg-white">
+        <div className="text-[17px] font-semibold tracking-tight text-slate-900">
           {crumbs}
-          <button type="button" className="text-[#017e84] hover:underline" onClick={onBack}>{title}</button>
+          <button type="button" className="text-primary-600 hover:underline" onClick={onBack}>{title}</button>
           <span className="text-slate-500"> / </span>
           <span>{recName}</span>
         </div>
       </div>
-      <div className="flex items-center gap-2 px-4 py-2 bg-white border-b">
+      <div className="flex items-center gap-2 px-5 pt-1 pb-3 bg-white border-b border-slate-200">
         {mode === 'readonly'
-          ? <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={() => setMode('edit')}>Edit</button>
+          ? (archOn(root, 'edit') && <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px]" onClick={() => setMode('edit')}>Edit</button>)
           : (
             <>
-              <button type="button" disabled={busy} className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px] disabled:opacity-50" onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+              <button type="button" disabled={busy} className="px-3 py-1 rounded bg-primary-600 text-white text-[13px] disabled:opacity-50" onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
               <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={discard}>Discard</button>
             </>
           )}
-        {mode === 'readonly' && id && (
+        {mode === 'readonly' && id && archOn(root, 'create') && (
           <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={() => onCreated(null)}>Create</button>
         )}
         {mode === 'readonly' && id && <PrintMenu model={model} id={id} />}
-        {mode === 'readonly' && id && (
-          <button type="button" className="ml-auto px-2 py-1 rounded text-[13px] text-slate-500 hover:text-red-600 inline-flex items-center gap-1"
-            onClick={async () => { if (!window.confirm('Are you sure you want to delete this record?')) return; try { await rpc(model, 'unlink', [[recordId(id)]]); onBack(); } catch (e) { toast.error(errMsg(e)); } }}>
-            <Trash2 size={13} /> Delete
-          </button>
+        {mode === 'readonly' && id && formActs.length > 0 && (
+          <div className="relative">
+            <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px] inline-flex items-center gap-1" onClick={() => setFormMenu(!formMenu)}>
+              <Settings size={12} /> Action <ChevronDown size={12} />
+            </button>
+            {formMenu && (
+              <div className="absolute z-40 mt-1 bg-white border shadow-lg rounded py-1 min-w-[160px]">
+                {formActs.map(([label, fn]) => <button key={label} type="button" className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-slate-100" onClick={() => { setFormMenu(false); fn(); }}>{label}</button>)}
+              </div>
+            )}
+          </div>
         )}
       </div>
 
       <div className="max-w-[1400px] mx-auto p-4">
         {/* header: buttons + statusbar */}
         {header && (
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-b-0 px-3 py-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-b-0 border-slate-200 rounded-t-xl px-4 py-2.5">
             <div className="flex flex-wrap gap-1.5">
               {children(header).filter((n) => n.tagName === 'button' && !modifiersOf(n, values).invisible && id).map((b, i) => (
                 <button key={i} type="button" disabled={busy} onClick={() => onButton(b)}
-                  className={`px-2.5 py-1 rounded text-[13px] ${/oe_highlight|btn-primary/.test(cls(b)) ? 'bg-[#714B67] text-white hover:bg-[#5e3e56]' : 'bg-[#e9ecef] text-slate-800 hover:bg-slate-200'}`}>
+                  className={`px-2.5 py-1 rounded text-[13px] ${/oe_highlight|btn-primary/.test(cls(b)) ? 'bg-primary-600 text-white hover:bg-primary-700' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}>
                   {b.getAttribute('string')}
                 </button>
               ))}
@@ -566,14 +811,14 @@ export const FormView = ({
             {statusField && (
               <div className="flex text-[12px]">
                 {(statusField.selection || []).filter(([k]) => !visibleStates.length || visibleStates.includes(k) || k === curState).map(([k, l], i, arr) => (
-                  <span key={k} className={`px-3 py-1 border ${i ? '-ml-px' : ''} ${i === 0 ? 'rounded-l' : ''} ${i === arr.length - 1 ? 'rounded-r' : ''} ${k === curState ? 'bg-[#714B67] text-white border-[#714B67]' : 'bg-white text-slate-500 border-slate-300'}`}>{l}</span>
+                  <span key={k} className={`px-3 py-1 border ${i ? '-ml-px' : ''} ${i === 0 ? 'rounded-l' : ''} ${i === arr.length - 1 ? 'rounded-r' : ''} ${k === curState ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-slate-500 border-slate-300'}`}>{l}</span>
                 ))}
               </div>
             )}
           </div>
         )}
         {/* sheet */}
-        <div className="bg-white border shadow-sm px-8 py-5">
+        <div className={`bg-white border border-slate-200 shadow-sm px-8 py-5 rounded-b-xl ${header ? '' : 'rounded-t-xl'}`}>
           {box && id && (
             <div className="flex flex-wrap justify-end -mx-8 -mt-5 mb-4 border-b">
               {children(box).filter((b) => b.tagName === 'button' && !modifiersOf(b, values).invisible).map((b, i) => {
@@ -583,7 +828,7 @@ export const FormView = ({
                 return (
                   <button key={i} type="button" onClick={() => onButton(b)} className="flex items-center gap-2 px-4 py-2 border-l text-left hover:bg-slate-50 min-w-[130px]">
                     <span className="leading-tight">
-                      {fname && <span className="block text-[14px] font-semibold text-[#017e84]">{displayCell(fields[fname], values[fname]) || 0}</span>}
+                      {fname && <span className="block text-[14px] font-semibold text-primary-600">{displayCell(fields[fname], values[fname]) || 0}</span>}
                       <span className="block text-[12px] text-slate-600">{text}</span>
                     </span>
                   </button>
@@ -594,7 +839,7 @@ export const FormView = ({
           <ArchBody fv={fv} values={values} mode={mode} setValue={setValue} model={model} onButton={onButton} rows={rows} setRows={setRows} onOpenRow={openRow} />
         </div>
         {id && (
-          <div className="mt-4 bg-white border px-4 py-3 text-[12px] text-slate-500">
+          <div className="mt-4 bg-white border border-slate-200 rounded-xl px-4 py-3 text-[12px] text-slate-500">
             {record.create_date ? `Created ${record.create_date}` : ''}{record.write_date ? ` · Last updated ${record.write_date}` : ''}
           </div>
         )}
@@ -617,10 +862,13 @@ const PrintMenu = ({ model, id }) => {
   if (!list || !list.length) return null;
   const run = async (t) => {
     setBusy(t.id);
+    const win = window.open('', '_blank');
     try {
       const res = await api.get(`${apiBase()}/print/${t.id}`, { params: { res_id: id }, responseType: 'blob' });
-      window.open(URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' })), '_blank');
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      if (win) win.location.href = url; else window.open(url, '_blank');
     } catch (e) {
+      if (win) win.close();
       // The reason (e.g. no layout for this mode / cargo type) comes back as a JSON blob.
       let msg = null;
       try { msg = JSON.parse(await e.response.data.text()).message; } catch (x) { /* not JSON */ }
@@ -635,12 +883,64 @@ const PrintMenu = ({ model, id }) => {
       {open && (
         <div className="absolute z-40 mt-1 bg-white border shadow-lg rounded py-1 min-w-[220px]">
           {list.map((t) => (
-            <button key={t.id} type="button" disabled={!!busy} onClick={() => run(t)} className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-[#e9ecef] disabled:opacity-50">
+            <button key={t.id} type="button" disabled={!!busy} onClick={() => run(t)} className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-slate-100 disabled:opacity-50">
               {busy === t.id ? 'Preparing…' : t.name}
             </button>
           ))}
         </div>
       )}
+    </div>
+  );
+};
+
+/** List Action > Export: pick the fields (the list's columns to start with) and the format. */
+const ExportDialog = ({ model, ids, fields, initial, onClose }) => {
+  const all = Object.entries(fields).filter(([k, f]) => f.store !== false && k !== 'id' && !/^x_etl_/.test(k)).sort((a, b) => String(a[1].string).localeCompare(String(b[1].string)));
+  const [pick, setPick] = useState(() => initial.filter((k) => fields[k]));
+  const [fmt, setFmt] = useState('xlsx');
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { const r = await rpc(model, 'cf_export', [ids, pick], { format: fmt }); saveDownload(r.download); onClose(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-16 px-4">
+      <div className="bg-white rounded shadow-xl w-full max-w-3xl">
+        <div className="px-4 py-2 border-b text-base">Export Data</div>
+        <div className="p-4 text-[13px]">
+          <div className="flex gap-4 mb-2">
+            <label className="inline-flex items-center gap-1"><input type="radio" checked={fmt === 'xlsx'} onChange={() => setFmt('xlsx')} /> XLSX</label>
+            <label className="inline-flex items-center gap-1"><input type="radio" checked={fmt === 'csv'} onChange={() => setFmt('csv')} /> CSV</label>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="font-semibold mb-1">Available fields</div>
+              <input className="w-full border-b border-slate-300 py-1 mb-1" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="h-72 overflow-y-auto border rounded">
+                {all.filter(([k, f]) => !pick.includes(k) && String(f.string || k).toLowerCase().includes(q.toLowerCase())).map(([k, f]) => (
+                  <button key={k} type="button" className="block w-full text-left px-2 py-1 hover:bg-slate-100" onClick={() => setPick([...pick, k])}>{f.string || k}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="font-semibold mb-1">Fields to export</div>
+              <div className="h-80 overflow-y-auto border rounded">
+                {pick.map((k) => (
+                  <div key={k} className="flex items-center justify-between px-2 py-1 hover:bg-slate-50">
+                    {(fields[k] && fields[k].string) || k}
+                    <button type="button" title="Remove" onClick={() => setPick(pick.filter((x) => x !== k))}><X size={12} /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-2 px-4 py-2 border-t">
+          <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px] disabled:opacity-40" disabled={!pick.length || busy} onClick={go}>{busy ? 'Exporting…' : 'Export'}</button>
+          <button type="button" className="px-3 py-1 rounded border text-[13px]" onClick={onClose}>Close</button>
+        </div>
+      </div>
     </div>
   );
 };
@@ -666,12 +966,22 @@ const AskDialog = ({ ask, onCancel, onOk }) => {
             </select>
           )}
           {kind === 'text' && (<><div className="font-semibold mb-1">{label}</div><textarea rows={3} className="w-full border rounded p-1" value={value} onChange={(e) => setValue(e.target.value)} /></>)}
+          {kind === 'file' && (
+            <><div className="font-semibold mb-1">{label}</div>
+              <input type="file" accept={(ask.input && ask.input.accept) || undefined} onChange={(e) => {
+                const f = e.target.files && e.target.files[0];
+                if (!f) { setValue(''); return; }
+                const fr = new FileReader();
+                fr.onload = () => setValue(String(fr.result).split(',')[1] || '');
+                fr.readAsDataURL(f);
+              }} /></>
+          )}
           {kind === 'records' && (
             <div className="max-h-72 overflow-y-auto border rounded">
               {!recs && <p className="p-2 text-slate-400">Loading…</p>}
               {recs && !recs.length && <p className="p-2 text-slate-400">No records to choose.</p>}
               {(recs || []).map((r) => (
-                <label key={r.id} className="flex items-center gap-2 px-2 py-1 hover:bg-[#f2f2f2]">
+                <label key={r.id} className="flex items-center gap-2 px-2 py-1 hover:bg-slate-50">
                   <input type="checkbox" checked={value.includes(r.id)} onChange={() => setValue((v) => (v.includes(r.id) ? v.filter((x) => x !== r.id) : [...v, r.id]))} />
                   {r.display_name}
                 </label>
@@ -680,7 +990,7 @@ const AskDialog = ({ ask, onCancel, onOk }) => {
           )}
         </div>
         <div className="flex gap-2 px-4 py-2 border-t">
-          <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px] disabled:opacity-40" disabled={kind === 'text' ? !String(value).trim() : (kind === 'records' && !value.length)} onClick={() => onOk(value)}>Confirm</button>
+          <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px] disabled:opacity-40" disabled={kind === 'text' || kind === 'file' ? !String(value).trim() : (kind === 'records' && !value.length)} onClick={() => onOk(value)}>Confirm</button>
           <button type="button" className="px-3 py-1 rounded border text-[13px]" onClick={onCancel}>Cancel</button>
         </div>
       </div>
@@ -711,8 +1021,22 @@ const searchModel = (archStr) => {
   return { fields: fieldsS, filters, groupBys };
 };
 
-export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
+export const SearchBar = ({ arch, fields, actionContext, onChange, model, actionId, title }) => {
   const sm = useMemo(() => searchModel(arch), [arch]);
+  // Favorites: saved searches (ir.filters), the user's and the shared ones.
+  const [favs, setFavs] = useState([]);
+  const [saveForm, setSaveForm] = useState(null);
+  const loadFavs = useCallback(async (applyDefault) => {
+    if (!model) return;
+    try {
+      const fs = await rpc('ir.filters', 'get_filters', [model, actionId || false]);
+      setFavs(fs);
+      const d = applyDefault && fs.find((f) => f.is_default);
+      if (d) setFacets([{ kind: 'favorite', fav: d }]);
+    } catch (e) { setFavs([]); }
+  }, [model, actionId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { loadFavs(true); }, [loadFavs]);
   const [text, setText] = useState('');
   const [facets, setFacets] = useState(() => {
     const out = [];
@@ -730,9 +1054,10 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
   });
   const [menu, setMenu] = useState(null);
 
-  useEffect(() => {
+  const domainOf = (fcs) => {
     const domain = [];
-    for (const fc of facets) {
+    for (const fc of fcs) {
+      if (fc.kind === 'favorite') { domain.push(...(fc.fav.domain || [])); continue; }
       if (fc.kind === 'field') {
         const parts = fc.values.map((v) => {
           if (fc.field.filter_domain) return pyEval(fc.field.filter_domain, { self: v, raw_value: v }) || [];
@@ -745,10 +1070,37 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
         if (parts.length) domain.push(...Array(parts.length - 1).fill('|'), ...parts.flat());
       }
     }
-    const groupby = facets.filter((f) => f.kind === 'groupby').flatMap((f) => f.items.map((i) => i.field || i.context.group_by)).filter(Boolean);
-    onChange({ domain, groupby });
+    return domain;
+  };
+  const groupbyOf = (fcs) => fcs.flatMap((f) => (f.kind === 'favorite' ? [].concat((f.fav.context || {}).group_by || [])
+    : f.kind === 'groupby' ? f.items.map((i) => i.field || i.context.group_by) : [])).filter(Boolean);
+  useEffect(() => {
+    onChange({ domain: domainOf(facets), groupby: groupbyOf(facets) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(facets)]);
+  const saveFav = async () => {
+    try {
+      const gb = groupbyOf(facets);
+      await rpc('ir.filters', 'create_or_replace', [{
+        name: saveForm.name, model_id: model, action_id: actionId || false, is_default: saveForm.isDefault,
+        user_id: saveForm.shared ? false : undefined, domain: domainOf(facets), context: gb.length ? { group_by: gb } : {}, sort: [],
+      }]);
+      const fs = await rpc('ir.filters', 'get_filters', [model, actionId || false]);
+      setFavs(fs);
+      const made = fs.find((f) => f.name === saveForm.name.trim());
+      if (made) setFacets([{ kind: 'favorite', fav: made }]);
+      setSaveForm(null);
+      setMenu(null);
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  const dropFav = async (f) => {
+    if (!window.confirm('Are you sure that you want to remove this filter?')) return;
+    try {
+      await rpc('ir.filters', 'unlink', [[f.id]]);
+      setFacets((fs) => fs.filter((x) => !(x.kind === 'favorite' && x.fav.id === f.id)));
+      loadFavs(false);
+    } catch (e) { toast.error(errMsg(e)); }
+  };
 
   const addField = (fld) => {
     if (!text.trim()) return;
@@ -772,12 +1124,12 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
 
   return (
     <div className="flex flex-col gap-1 w-full max-w-2xl">
-      <div className="relative flex flex-wrap items-center gap-1 border border-slate-300 rounded bg-white px-1 py-0.5 min-h-[32px]">
+      <div className="relative flex flex-wrap items-center gap-1 border border-slate-300 rounded-lg bg-white px-1.5 py-0.5 min-h-[36px] focus-within:border-primary-600 focus-within:shadow">
         <Search size={14} className="text-slate-400 mx-1" />
         {facets.map((fc, i) => (
-          <span key={i} className="inline-flex items-center gap-1 bg-[#e9ecef] rounded text-[12px] pl-1 pr-0.5">
-            <span className="bg-[#714B67] text-white rounded px-1">{fc.kind === 'groupby' ? <Layers size={10} /> : fc.kind === 'filter' ? <Filter size={10} /> : label(fc.field)}</span>
-            {fc.kind === 'field' ? fc.values.join(' or ') : fc.items.map((x) => x.string).join(fc.kind === 'groupby' ? ' > ' : ' or ')}
+          <span key={i} className="inline-flex items-center gap-1 bg-slate-100 rounded text-[12px] pl-1 pr-0.5">
+            <span className="bg-primary-600 text-white rounded px-1">{fc.kind === 'favorite' ? '★' : fc.kind === 'groupby' ? <Layers size={10} /> : fc.kind === 'filter' ? <Filter size={10} /> : label(fc.field)}</span>
+            {fc.kind === 'favorite' ? fc.fav.name : fc.kind === 'field' ? fc.values.join(' or ') : fc.items.map((x) => x.string).join(fc.kind === 'groupby' ? ' > ' : ' or ')}
             <button type="button" onClick={() => setFacets((fs) => fs.filter((_, j) => j !== i))}><X size={10} /></button>
           </span>
         ))}
@@ -786,7 +1138,7 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
         {text && (
           <ul className="absolute z-30 left-0 right-0 top-full mt-0.5 bg-white border shadow-lg rounded text-[13px]">
             {sm.fields.map((f) => (
-              <li key={f.name}><button type="button" className="w-full text-left px-3 py-1 hover:bg-[#e9ecef]" onClick={() => addField(f)}>Search <b>{label(f)}</b> for: <i>{text}</i></button></li>
+              <li key={f.name}><button type="button" className="w-full text-left px-3 py-1 hover:bg-slate-100" onClick={() => addField(f)}>Search <b>{label(f)}</b> for: <i>{text}</i></button></li>
             ))}
           </ul>
         )}
@@ -798,12 +1150,38 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
         {sm.groupBys.length > 0 && (
           <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => setMenu(menu === 'g' ? null : 'g')}><Layers size={12} /> Group By <ChevronDown size={12} /></button>
         )}
-        {menu && (
+        {model && (
+          <button type="button" className="inline-flex items-center gap-1 text-slate-700" onClick={() => setMenu(menu === 'v' ? null : 'v')}>★ Favorites <ChevronDown size={12} /></button>
+        )}
+        {menu === 'v' && (
+          <div className="absolute z-30 top-6 left-0 bg-white border shadow-lg rounded py-1 min-w-[260px]">
+            {favs.map((f) => (
+              <div key={f.id} className="flex items-center hover:bg-slate-100">
+                <button type="button" className="flex-1 text-left px-3 py-1 flex items-center gap-2"
+                  onClick={() => setFacets((fs) => (fs.some((x) => x.kind === 'favorite' && x.fav.id === f.id) ? fs.filter((x) => !(x.kind === 'favorite' && x.fav.id === f.id)) : [{ kind: 'favorite', fav: f }]))}>
+                  <span className="w-3">{facets.some((x) => x.kind === 'favorite' && x.fav.id === f.id) ? '✓' : ''}</span>{f.name}
+                </button>
+                <button type="button" title="Delete item" className="px-2 text-slate-400 hover:text-red-600" onClick={() => dropFav(f)}><Trash2 size={12} /></button>
+              </div>
+            ))}
+            {favs.length > 0 && <hr className="my-1" />}
+            <button type="button" className="w-full text-left px-3 py-1 hover:bg-slate-100" onClick={() => setSaveForm(saveForm ? null : { name: title || '', isDefault: false, shared: false })}>Save current search</button>
+            {saveForm && (
+              <div className="px-3 py-2 flex flex-col gap-1">
+                <input autoFocus className="border-b border-slate-300 py-0.5 outline-none" value={saveForm.name} onChange={(e) => setSaveForm({ ...saveForm, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && saveForm.name.trim()) saveFav(); }} />
+                <label className="inline-flex items-center gap-1"><input type="checkbox" checked={saveForm.isDefault} onChange={(e) => setSaveForm({ ...saveForm, isDefault: e.target.checked })} /> Use by default</label>
+                <label className="inline-flex items-center gap-1"><input type="checkbox" checked={saveForm.shared} onChange={(e) => setSaveForm({ ...saveForm, shared: e.target.checked })} /> Share with all users</label>
+                <button type="button" disabled={!saveForm.name.trim()} className="self-start mt-1 px-3 py-0.5 rounded bg-primary-600 text-white disabled:opacity-40" onClick={saveFav}>Save</button>
+              </div>
+            )}
+          </div>
+        )}
+        {(menu === 'f' || menu === 'g') && (
           <div className="absolute z-30 top-6 left-0 bg-white border shadow-lg rounded py-1 min-w-[220px]">
             {(menu === 'f' ? sm.filters : sm.groupBys).map((f, i, arr) => (
               <React.Fragment key={f.name || i}>
                 {i > 0 && arr[i - 1].group !== f.group && <hr className="my-1" />}
-                <button type="button" className="w-full text-left px-3 py-1 hover:bg-[#e9ecef] flex items-center gap-2" onClick={() => toggle(menu === 'f' ? 'filter' : 'groupby', f)}>
+                <button type="button" className="w-full text-left px-3 py-1 hover:bg-slate-100 flex items-center gap-2" onClick={() => toggle(menu === 'f' ? 'filter' : 'groupby', f)}>
                   <span className="w-3">{active(menu === 'f' ? 'filter' : 'groupby', f) ? '✓' : ''}</span>{f.string}
                 </button>
               </React.Fragment>
@@ -817,14 +1195,36 @@ export const SearchBar = ({ arch, fields, actionContext, onChange }) => {
 
 // ── List ─────────────────────────────────────────────────────────────────────
 export const ListView = ({
-  model, tv, sv, action, actionContext, baseDomain, onOpen, onCreate, title, onOpenAction, crumbs = null,
+  model, tv, sv, action, actionContext, baseDomain, onOpen, onCreate, title, onOpenAction, crumbs = null, noCreate = false, views = null,
 }) => {
+  // The action's views: it opens on its first one, then on the last one used.
+  const modes = useMemo(() => (views ? modesOf(action, views) : ['list']), [views, action]);
+  const modeKey = `cf.view.${model}.${action && action.id}`;
+  const [mode, setModeState] = useState(() => { const m = sessionStorage.getItem(modeKey); return modes.includes(m) ? m : modes[0]; });
+  const setMode = (m) => { sessionStorage.setItem(modeKey, m); setSelected([]); setModeState(m); };
   const root = useMemo(() => parseArch(tv.arch), [tv.arch]);
   // Upstream "Action" menu: server actions bound to the model (e.g. charge
   // lines > Create Invoice), run on the selected rows.
   const [selected, setSelected] = useState([]);
   const [bindings, setBindings] = useState([]);
   const [actMenu, setActMenu] = useState(false);
+  // The list's standard actions (instance: Export, Archive / Unarchive when
+  // the model has active, Delete unless the arch says delete="false").
+  const [modelFields, setModelFields] = useState(null);
+  const [exportDlg, setExportDlg] = useState(false);
+  const openActMenu = () => {
+    if (!modelFields) rpc(model, 'fields_get', []).then(setModelFields).catch(() => setModelFields({}));
+    setActMenu(!actMenu);
+  };
+  const bulk = (fn) => async () => { try { await fn(); setSelected([]); setTick((t) => t + 1); } catch (e) { toast.error(errMsg(e)); } };
+  const listActs = [
+    ['Export', () => setExportDlg(true)],
+    ...(modelFields && modelFields.active && modelFields.active.store !== false && archOn(root, 'archive') ? [
+      ['Archive', bulk(async () => { if (window.confirm('Are you sure that you want to archive all the selected records?')) await rpc(model, 'action_archive', [selected]); })],
+      ['Unarchive', bulk(() => rpc(model, 'action_unarchive', [selected]))],
+    ] : []),
+    ...(archOn(root, 'delete') ? [['Delete', bulk(async () => { if (window.confirm(selected.length > 1 ? 'Are you sure you want to delete these records?' : 'Are you sure you want to delete this record?')) await rpc(model, 'unlink', [selected]); })]] : []),
+  ];
   useEffect(() => {
     api.get(`${apiBase()}/bindings`, { params: { model } }).then((r) => setBindings(r.data.result || [])).catch(() => setBindings([]));
   }, [model]);
@@ -839,6 +1239,38 @@ export const ListView = ({
       else toast.success(b.name);
     } catch (e) { toast.error(errMsg(e)); }
   };
+  // The list js_class's control buttons (CargoFlo charge lists): they run a
+  // method of the list's model on the action's job (active_id) or on the
+  // selected rows, and may ask a question, return a file or open a screen.
+  const ctlButtons = listControls(root.getAttribute('js_class'), model);
+  const [ctlMenu, setCtlMenu] = useState(null);
+  const [listAsk, setListAsk] = useState(null);
+  const afterCall = (res, recIds, ctx) => {
+    if (res && res.type === 'cf.input') { setListAsk({ ...res, recIds, ctx }); return; }
+    if (res && res.type === 'cf.download') saveDownload(res.download);
+    else if (res && res.type === 'cf.notify') toast.success(res.message);
+    else if (res && res.type === 'cf.url') { if (res.newTab) window.open(res.url, '_blank', 'noopener'); else window.location.assign(res.url); }
+    else if (res && res.type && onOpenAction) onOpenAction(res, { active_ids: recIds, active_model: model });
+    setTick((t) => t + 1);
+  };
+  const runControl = async (b) => {
+    setCtlMenu(null);
+    const jobId = actionContext && actionContext.active_id;
+    const recIds = b.selection ? selected : (jobId ? [jobId] : []);
+    if (!recIds.length) { toast.error(b.selection ? 'Select the records first.' : 'Open this list from its job to use this button.'); return; }
+    const ctx = { ...(actionContext || {}), ...(b.context || {}) };
+    try { afterCall(await rpc(model, b.method, [recIds], { context: ctx }), recIds, ctx); } catch (e) { toast.error(errMsg(e)); }
+  };
+  const answerList = async (value) => {
+    const q = listAsk;
+    setListAsk(null);
+    try { afterCall(await rpc(model, q.method, [q.recIds], { value, context: q.ctx }), q.recIds, q.ctx); } catch (e) { toast.error(errMsg(e)); }
+  };
+  const cardButton = async (method, id) => {
+    try { afterCall(await rpc(model, method, [[id]], { context: actionContext }), [id], actionContext); } catch (e) { toast.error(errMsg(e)); }
+  };
+  // A pivot cell opens the records it counts.
+  const drill = (dom) => onOpenAction && onOpenAction({ type: 'ir.actions.act_window', id: `m:${model}`, res_model: model, name: title, views: [[false, 'tree'], [false, 'form']], domain: dom }, {});
   const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const fields = tv.fields || {};
   const cols = children(root).filter((n) => n.tagName === 'field' && n.getAttribute('invisible') !== '1' && !modifiersOf(n, {}).columnInvisible);
@@ -851,11 +1283,15 @@ export const ListView = ({
   const [loading, setLoading] = useState(true);
   const [optMenu, setOptMenu] = useState(false);
   const limit = (action && action.limit) || 80;
-  const fnames = cols.map((c) => c.getAttribute('name'));
+  // Every field of the arch is read: the hidden ones (document_mode...) decide
+  // what each row shows, as in Odoo.
+  const fnames = [...new Set(children(root).filter((n) => n.tagName === 'field').map((n) => n.getAttribute('name')))];
+  const [tick, setTick] = useState(0);
   const domain = useMemo(() => [...(baseDomain || []), ...search.domain], [baseDomain, search.domain]);
   const order = root.getAttribute('default_order') || null;
 
   useEffect(() => {
+    if (mode !== 'list') return undefined;
     let live = true;
     (async () => {
       setLoading(true);
@@ -872,7 +1308,17 @@ export const ListView = ({
     })();
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, JSON.stringify(domain), JSON.stringify(search.groupby), offset]);
+  }, [model, JSON.stringify(domain), JSON.stringify(search.groupby), offset, tick, mode]);
+
+  // list_activity: each row's next activity (clock coloured by state + summary).
+  const [rowActs, setRowActs] = useState({});
+  useEffect(() => {
+    if (!cols.some((c) => c.getAttribute('widget') === 'list_activity') || !data.records.length) return;
+    rpc('mail.activity', 'search_read', [[['res_model', '=', model], ['res_id', 'in', data.records.map((r) => r.id)]]])
+      .then((acts) => { const by = {}; for (const a of acts) if (!by[a.res_id]) by[a.res_id] = a; setRowActs(by); })
+      .catch(() => setRowActs({}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, model]);
 
   // many2many_tags columns show the tag names, as the instance's list does.
   const [tagNames, setTagNames] = useState({});
@@ -907,8 +1353,63 @@ export const ListView = ({
     return Object.entries(map).filter(([a]) => root.getAttribute(a) && pyExpr(root.getAttribute(a), rec)).map(([, c]) => c).join(' ');
   };
   const visible = cols.filter((c) => shown.has(c.getAttribute('name')));
+  const optionOf = (c, key) => (String(c.getAttribute('options') || '').match(new RegExp(`'${key}'\\s*:\\s*'([^']+)'`)) || [])[1];
+  // drag_and_drop / binary: upload a file into the row, or download it.
+  const upload = async (r, c, file) => {
+    if (!file) return;
+    try {
+      const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(file); });
+      const vals = { [c.getAttribute('name')]: b64 };
+      if (c.getAttribute('filename')) vals[c.getAttribute('filename')] = file.name;
+      await rpc(model, 'write', [[r.id], vals]);
+      toast.success(`${file.name} uploaded`);
+      setTick((t) => t + 1);
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  // web_preview: the document type's report, printed for the row's record.
+  const preview = async (r, c) => {
+    const resField = optionOf(c, 'res_id') || 'res_id';
+    const target = r[resField];
+    const resId = Array.isArray(target) ? target[0] : target;
+    const rep = r[c.getAttribute('name')];
+    const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    // The tab opens on the click itself; a later window.open is blocked as a popup.
+    const win = window.open('', '_blank');
+    try {
+      const list = (await api.get(`${apiBase()}/print/templates`, { params: { model: (fields[resField] || {}).relation } })).data.result || [];
+      const t = list.find((x) => Array.isArray(rep) && x.report_id === rep[0]) || list.find((x) => norm(x.name) === norm(Array.isArray(rep) ? rep[1] : ''));
+      if (!t) { if (win) win.close(); toast.error(`No layout for "${Array.isArray(rep) ? rep[1] : ''}" in this build`); return; }
+      const res = await api.get(`${apiBase()}/print/${t.id}`, { params: { res_id: resId }, responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      if (win) win.location.href = url; else window.open(url, '_blank');
+    } catch (e) {
+      if (win) win.close();
+      let msg = null;
+      try { msg = JSON.parse(await e.response.data.text()).message; } catch (x) { /* not JSON */ }
+      toast.error(msg || errMsg(e));
+    }
+  };
+  // widget="handle": drag a row to a new place; sequences follow the new order.
+  const handleCol = cols.find((c) => c.getAttribute('widget') === 'handle');
+  const [dragId, setDragId] = useState(null);
+  const reorder = async (overId) => {
+    if (!handleCol || !dragId || dragId === overId) return;
+    const ids = data.records.map((x) => x.id).filter((x) => x !== dragId);
+    ids.splice(ids.indexOf(overId) + (data.records.findIndex((x) => x.id === dragId) < data.records.findIndex((x) => x.id === overId) ? 1 : 0), 0, dragId);
+    const seq = handleCol.getAttribute('name');
+    const base = Math.min(...data.records.map((x) => Number(x[seq]) || 0));
+    try {
+      for (let i = 0; i < ids.length; i += 1) {
+        const rec = data.records.find((x) => x.id === ids[i]);
+        if (Number(rec[seq]) !== base + i) await rpc(model, 'write', [[ids[i]], { [seq]: base + i }]);
+      }
+      setTick((t) => t + 1);
+    } catch (e) { toast.error(errMsg(e)); }
+    setDragId(null);
+  };
   const row = (r) => (
-    <tr key={r.id} className={`border-b border-slate-100 hover:bg-[#f2f2f2] cursor-pointer ${decor(r)}`} onClick={() => onOpen(r.id, data.records.map((x) => x.id))}>
+    <tr key={r.id} className={`border-b border-slate-100 hover:bg-slate-50 cursor-pointer ${decor(r)}`} onClick={() => onOpen(r.id, data.records.map((x) => x.id))}
+      onDragOver={handleCol ? (e) => e.preventDefault() : undefined} onDrop={handleCol ? (e) => { e.preventDefault(); reorder(r.id); } : undefined}>
       <td className="px-2 w-6" onClick={(e) => e.stopPropagation()}>
         <input type="checkbox" checked={selected.includes(r.id)} onChange={() => toggle(r.id)} />
       </td>
@@ -917,11 +1418,54 @@ export const ListView = ({
         const f = fields[fname];
         const w = c.getAttribute('widget');
         let v = displayCell(f, r[fname]);
-        if ((w === 'badge' || w === 'label_selection') && v) v = <span className="px-2 py-0.5 rounded-full bg-[#e9ecef] text-[12px]">{v}</span>;
-        if (w === 'boolean_toggle') v = <span className={`inline-block w-6 h-3 rounded-full ${r[fname] ? 'bg-[#017e84]' : 'bg-slate-300'}`} />;
+        if ((w === 'badge' || w === 'label_selection') && v) v = <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[12px]">{v}</span>;
+        if (w === 'boolean_toggle') v = <span className={`inline-block w-6 h-3 rounded-full ${r[fname] ? 'bg-primary-600' : 'bg-slate-300'}`} />;
         if (w === 'many2many_tags' && f && f.type === 'many2many') {
-          v = (r[fname] || []).map((id) => <span key={id} className="mr-1 px-2 py-0.5 rounded-full bg-[#e9ecef] text-[12px]">{tagNames[`${f.relation}:${id}`] || ''}</span>);
+          v = (r[fname] || []).map((id) => <span key={id} className="mr-1 px-2 py-0.5 rounded-full bg-slate-100 text-[12px]">{tagNames[`${f.relation}:${id}`] || ''}</span>);
         }
+        const stop = (e) => e.stopPropagation();
+        if (w === 'do_action' && optionOf(c, 'action') && onOpenAction) {
+          v = <button type="button" className="text-primary-600 hover:underline" onClick={(e) => { stop(e); onOpenAction({ type: 'ir.actions.act_window', id: optionOf(c, 'action') }, { active_id: r.id, active_model: model }); }}>{v}</button>;
+        }
+        if (f && f.type === 'binary') {
+          const fnm = c.getAttribute('filename') && r[c.getAttribute('filename')];
+          v = (
+            <span className="inline-flex items-center gap-2" onClick={stop} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); upload(r, c, e.dataTransfer.files[0]); }}>
+              {r[fname] && <button type="button" className="text-primary-600 hover:underline" onClick={() => saveDownload({ filename: fnm || 'document', content: r[fname], encoding: 'base64' })}>{fnm || 'Download'}</button>}
+              <label className="cursor-pointer px-2 py-0.5 rounded border border-dashed border-slate-400 text-[12px] text-slate-600 hover:bg-slate-100">
+                {r[fname] ? 'Replace' : 'Upload'}
+                <input type="file" className="hidden" onChange={(e) => upload(r, c, e.target.files[0])} />
+              </label>
+            </span>
+          );
+        }
+        if (w === 'web_preview') {
+          v = r[fname] ? <button type="button" title="Preview" className="text-primary-600" onClick={(e) => { stop(e); preview(r, c); }}><Eye size={14} /></button> : null;
+        }
+        if (w === 'handle') {
+          v = <span draggable onDragStart={(e) => { stop(e); setDragId(r.id); }} onClick={stop} className="cursor-move text-slate-400"><GripVertical size={14} /></span>;
+        }
+        if (w === 'progressbar') {
+          const pct = Math.max(0, Math.min(100, Number(r[fname]) || 0));
+          v = <span className="inline-flex items-center gap-2"><span className="inline-block w-24 h-2 bg-slate-200 rounded"><span className="block h-2 bg-primary-600 rounded" style={{ width: `${pct}%` }} /></span>{`${Math.round(pct)}%`}</span>;
+        }
+        if (w === 'float_time' && r[fname] !== false && r[fname] != null) {
+          const h = Math.floor(Number(r[fname]) || 0);
+          v = `${String(h).padStart(2, '0')}:${String(Math.round(((Number(r[fname]) || 0) - h) * 60)).padStart(2, '0')}`;
+        }
+        if (w === 'remaining_days' && r[fname]) {
+          const days = Math.round((new Date(`${String(r[fname]).slice(0, 10)}T00:00:00`) - new Date(new Date().toDateString())) / 86400000);
+          const txt = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : days > 0 ? `In ${days} days` : `${-days} days ago`;
+          v = <span className={days < 0 ? 'text-red-600 font-semibold' : days === 0 ? 'text-amber-600 font-semibold' : ''}>{txt}</span>;
+        }
+        if (w === 'many2one_avatar_user' && Array.isArray(r[fname])) {
+          v = <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-primary-600 text-white text-[10px] flex items-center justify-center">{String(r[fname][1] || '?')[0]}</span>{r[fname][1]}</span>;
+        }
+        if (w === 'list_activity') {
+          const a = rowActs[r.id];
+          v = a ? <span className={`inline-flex items-center gap-1 ${{ overdue: 'text-red-600', today: 'text-amber-600', planned: 'text-emerald-700' }[a.state] || ''}`}><Clock size={13} />{a.summary || a.activity_type_id[1]}</span> : <Clock size={13} className="text-slate-300" />;
+        }
+        if (modifiersOf(c, r).invisible) v = null;
         return <td key={fname} className={`px-2 py-1.5 whitespace-nowrap ${f && ['integer', 'float', 'monetary'].includes(f.type) ? 'text-right tabular-nums' : ''}`}>{v}</td>;
       })}
     </tr>
@@ -931,21 +1475,39 @@ export const ListView = ({
 
   return (
     <div className="bg-white min-h-full">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-2 border-b">
+      {listAsk && <AskDialog ask={listAsk} onCancel={() => setListAsk(null)} onOk={answerList} />}
+      {exportDlg && <ExportDialog model={model} ids={selected} fields={modelFields || {}} initial={cols.map((c) => c.getAttribute('name'))} onClose={() => setExportDlg(false)} />}
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 border-b border-slate-200">
         <div>
-          <div className="text-[18px] text-slate-800 mb-1">{crumbs}{title}</div>
+          <div className="text-[20px] font-semibold tracking-tight text-slate-900 mb-1.5">{crumbs}{title}</div>
           <div className="flex items-center gap-2">
-            {root.getAttribute('create') !== 'false' && root.getAttribute('create') !== '0' && (
-              <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={onCreate}>Create</button>
+            {!noCreate && !['pivot', 'graph'].includes(mode) && root.getAttribute('create') !== 'false' && root.getAttribute('create') !== '0' && (
+              <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px]" onClick={onCreate}>Create</button>
             )}
-            {selected.length > 0 && bindings.length > 0 && (
+            {ctlButtons.map((b, i) => (b.menu ? (
+              <div key={b.label} className="relative">
+                <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px] inline-flex items-center gap-1" onClick={() => setCtlMenu(ctlMenu === i ? null : i)}>
+                  {b.label} <ChevronDown size={12} />
+                </button>
+                {ctlMenu === i && (
+                  <div className="absolute z-40 mt-1 bg-white border shadow-lg rounded py-1 min-w-[220px]">
+                    {b.menu.map((x) => <button key={x.label} type="button" className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-slate-100" onClick={() => runControl(x)}>{x.label}</button>)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button key={b.label} type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px]" onClick={() => runControl(b)}>{b.label}</button>
+            )))}
+            {/* Supplementary quote lists have no Action menu (CargoFlo). */}
+            {selected.length > 0 && !(actionContext && actionContext.supplementary_quote) && (
               <div className="relative">
-                <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px] inline-flex items-center gap-1" onClick={() => setActMenu(!actMenu)}>
-                  Action <ChevronDown size={12} />
+                <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px] inline-flex items-center gap-1" onClick={openActMenu}>
+                  <Settings size={12} /> Action <ChevronDown size={12} />
                 </button>
                 {actMenu && (
                   <div className="absolute z-40 mt-1 bg-white border shadow-lg rounded py-1 min-w-[200px]">
-                    {bindings.map((b) => <button key={b.method} type="button" className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-[#e9ecef]" onClick={() => runBinding(b)}>{b.name}</button>)}
+                    {listActs.map(([label, fn]) => <button key={label} type="button" className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-slate-100" onClick={() => { setActMenu(false); fn(); }}>{label}</button>)}
+                    {bindings.map((b) => <button key={b.method} type="button" className="block w-full text-left px-3 py-1.5 text-[13px] hover:bg-slate-100" onClick={() => runBinding(b)}>{b.name}</button>)}
                   </div>
                 )}
               </div>
@@ -953,28 +1515,33 @@ export const ListView = ({
             {selected.length > 0 && <span className="text-[12px] text-slate-500">{selected.length} selected</span>}
           </div>
         </div>
-        {sv && <SearchBar arch={sv.arch} fields={{ ...(sv.fields || {}), ...fields }} actionContext={actionContext} onChange={(s) => { setOffset(0); setSearch(s); }} />}
+        {sv && <SearchBar arch={sv.arch} fields={{ ...(sv.fields || {}), ...fields }} actionContext={actionContext} model={model} actionId={action && action.id} title={title} onChange={(s) => { setOffset(0); setSearch(s); }} />}
         <div className="flex items-center gap-2 text-[13px] text-slate-600">
-          {!groups && <span>{data.length ? `${offset + 1}-${Math.min(offset + limit, data.length)}` : 0} / {data.length}</span>}
-          {!groups && (
+          {mode === 'list' && !groups && <span>{data.length ? `${offset + 1}-${Math.min(offset + limit, data.length)}` : 0} / {data.length}</span>}
+          {mode === 'list' && !groups && (
             <>
               <button type="button" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - limit))} className="disabled:opacity-30"><ChevronLeft size={16} /></button>
               <button type="button" disabled={offset + limit >= data.length} onClick={() => setOffset(offset + limit)} className="disabled:opacity-30"><ChevronRight size={16} /></button>
             </>
           )}
+          <ViewSwitcher modes={modes} current={mode} onChange={setMode} />
         </div>
       </div>
-      <div className="overflow-x-auto">
+      {mode === 'kanban' && <KanbanBody model={model} view={views.kanban} domain={domain} groupby={search.groupby} context={actionContext} tick={tick} onOpen={onOpen} onButton={cardButton} />}
+      {mode === 'pivot' && <PivotBody model={model} view={views.pivot} domain={domain} groupby={search.groupby} context={actionContext} tick={tick} onDrill={drill} />}
+      {mode === 'graph' && <GraphBody model={model} view={views.graph} domain={domain} groupby={search.groupby} context={actionContext} tick={tick} />}
+      {mode === 'calendar' && <CalendarBody model={model} view={views.calendar} domain={domain} context={actionContext} tick={tick} onOpen={onOpen} />}
+      <div className={mode === 'list' ? 'overflow-x-auto' : 'hidden'}>
         <table className="w-full text-[13px]">
-          <thead className="bg-white">
-            <tr className="border-b-2 border-slate-300">
+          <thead className="bg-slate-50">
+            <tr className="border-b border-slate-200">
               <th className="px-2 w-6">
                 <input type="checkbox" checked={!!data.records.length && data.records.every((r) => selected.includes(r.id))}
                   onChange={(e) => setSelected(e.target.checked ? data.records.map((r) => r.id) : [])} />
               </th>
               {visible.map((c) => {
                 const f = fields[c.getAttribute('name')] || {};
-                return <th key={c.getAttribute('name')} className={`px-2 py-2 font-semibold text-slate-800 whitespace-nowrap ${['integer', 'float', 'monetary'].includes(f.type) ? 'text-right' : 'text-left'}`}>{c.getAttribute('string') || f.string}</th>;
+                return <th key={c.getAttribute('name')} className={`px-2 py-2.5 text-[12px] font-semibold text-slate-600 whitespace-nowrap ${['integer', 'float', 'monetary'].includes(f.type) && c.getAttribute('widget') !== 'handle' ? 'text-right' : 'text-left'}`}>{c.getAttribute('widget') === 'handle' ? '' : (c.getAttribute('string') || f.string)}</th>;
               })}
               <th className="w-6 relative">
                 {cols.some((c) => c.getAttribute('optional')) && (
@@ -985,7 +1552,7 @@ export const ListView = ({
                     {cols.filter((c) => c.getAttribute('optional')).map((c) => {
                       const n = c.getAttribute('name');
                       return (
-                        <label key={n} className="flex items-center gap-2 px-3 py-1 font-normal hover:bg-[#e9ecef]">
+                        <label key={n} className="flex items-center gap-2 px-3 py-1 font-normal hover:bg-slate-100">
                           <input type="checkbox" checked={shown.has(n)} onChange={() => setShown((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; })} />
                           {c.getAttribute('string') || (fields[n] || {}).string}
                         </label>
@@ -1003,7 +1570,7 @@ export const ListView = ({
               const label = displayCell(fields[gf] || (sv && sv.fields && sv.fields[gf]), g[gf]) || 'None';
               return (
                 <React.Fragment key={i}>
-                  <tr className="bg-[#f2f2f2] border-b cursor-pointer font-semibold" onClick={() => expand(i)}>
+                  <tr className="bg-slate-50 border-b cursor-pointer font-semibold" onClick={() => expand(i)}>
                     <td colSpan={visible.length + 2} className="px-2 py-1.5">{open[i] ? '▾' : '▸'} {label} ({g.__count})</td>
                   </tr>
                   {open[i] && open[i].map(row)}

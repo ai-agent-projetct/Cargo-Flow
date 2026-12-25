@@ -2,7 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+/* Surface roles, named as in Astryx. */
+:root {
+  --color-background-body: #edf1f5;
+  --color-background-surface: #ffffff;
+  --color-border: rgba(5, 54, 89, 0.1);
+  --color-accent: #0b5c73;
+}
+[data-theme='dark'] {
+  --color-background-body: #0b1318;
+  --color-background-surface: #131e25;
+  --color-border: rgba(242, 244, 246, 0.1);
+  --color-accent: #3fa3be;
+}
 
 * {
   box-sizing: border-box;
@@ -10,11 +22,12 @@
 
 body {
   margin: 0;
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f1f5f9;
-  color: #0f172a;
+  background-color: var(--color-background-body);
+  color: #0a1317;
+  text-rendering: optimizeLegibility;
 }
 
 /* Custom scrollbar */
@@ -23,14 +36,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #ccd3db;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #878d95;
 }
 
 /* Animations */
@@ -103,14 +116,14 @@ body {
   color-scheme: dark;
 }
 [data-theme='dark'] body {
-  background-color: #0f172a;
+  background-color: #0b1318;
   color: #e2e8f0;
 }
-[data-theme='dark'] .bg-white { background-color: #1e293b !important; }
+[data-theme='dark'] .bg-white { background-color: #131e25 !important; }
 [data-theme='dark'] .bg-gray-50,
-[data-theme='dark'] .bg-slate-50 { background-color: #172033 !important; }
+[data-theme='dark'] .bg-slate-50 { background-color: #18252d !important; }
 [data-theme='dark'] .bg-gray-100,
-[data-theme='dark'] .bg-slate-100 { background-color: #23324a !important; }
+[data-theme='dark'] .bg-slate-100 { background-color: #20303a !important; }
 
 [data-theme='dark'] .text-gray-900,
 [data-theme='dark'] .text-slate-900 { color: #f1f5f9 !important; }
@@ -121,23 +134,43 @@ body {
 [data-theme='dark'] .text-gray-600,
 [data-theme='dark'] .text-slate-600,
 [data-theme='dark'] .text-gray-500,
-[data-theme='dark'] .text-slate-500 { color: #94a3b8 !important; }
+[data-theme='dark'] .text-slate-500 { color: #a3b1bd !important; }
 
 [data-theme='dark'] .border-gray-100,
 [data-theme='dark'] .border-slate-100,
 [data-theme='dark'] .border-gray-200,
 [data-theme='dark'] .border-slate-200,
-[data-theme='dark'] .border-gray-300 { border-color: #334155 !important; }
+[data-theme='dark'] .border-gray-300 { border-color: #2c3d48 !important; }
 
 [data-theme='dark'] .divide-gray-100 > * + *,
-[data-theme='dark'] .divide-gray-50 > * + * { border-color: #334155 !important; }
+[data-theme='dark'] .divide-gray-50 > * + * { border-color: #2c3d48 !important; }
 
 [data-theme='dark'] input,
 [data-theme='dark'] select,
 [data-theme='dark'] textarea {
-  background-color: #0f172a;
+  background-color: #0b1318;
   color: #e2e8f0;
-  border-color: #334155;
+  border-color: #2c3d48;
 }
 [data-theme='dark'] .hover\:bg-gray-50:hover,
-[data-theme='dark'] .hover\:bg-slate-50:hover { background-color: #23324a !important; }
+[data-theme='dark'] .hover\:bg-slate-50:hover { background-color: #20303a !important; }
+[data-theme='dark'] .hover\:bg-slate-100:hover,
+[data-theme='dark'] .bg-slate-200 { background-color: #2c3d48 !important; }
+[data-theme='dark'] .text-primary-600,
+[data-theme='dark'] .text-blue-600,
+[data-theme='dark'] .text-blue-700,
+[data-theme='dark'] .text-primary-700 { color: #7fc4d8 !important; }
+[data-theme='dark'] .bg-blue-50,
+[data-theme='dark'] .bg-primary-50,
+[data-theme='dark'] .bg-blue-100,
+[data-theme='dark'] .bg-primary-100 { background-color: #12303b !important; }
+
+/* Keyboard focus is always visible; motion stops for those who ask. */
+:where(a, button, [role='button'], summary):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+input[type='checkbox'], input[type='radio'] { accent-color: var(--color-accent); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

@@ -11,7 +11,7 @@ import AgencyList from './AgencyList';
 import AgencyRecord from './AgencyRecord';
 import { loadOptions } from './fields';
 
-// Liner Agency / NVOCC - the SearatesERP "Agency" instance: Booking,
+// Liner Agency / NVOCC - the CargoFlo "Agency" instance: Booking,
 // Operations (Sea Export / Import, Consolidation, Manifest, container
 // tracking, EDI), Maintenance & Repair, the masters it needs and its reports.
 // Screens are generated from the backend's resource spec (GET /agency/meta).

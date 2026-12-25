@@ -52,13 +52,16 @@ const Login = () => {
   return (
     <div className="min-h-screen flex">
       {/* Left panel - branding */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-dark via-slate-900 to-primary-900 flex-col justify-between p-12 relative overflow-hidden">
-        {/* Background decoration */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary-700/20 rounded-full blur-3xl" />
-          <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-primary-600/15 rounded-full blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary-800/10 rounded-full blur-3xl" />
-        </div>
+      <div className="hidden lg:flex lg:w-1/2 bg-primary-900 flex-col justify-between p-12 relative overflow-hidden">
+        {/* A great-circle route over a chart grid */}
+        <svg aria-hidden="true" className="absolute inset-0 w-full h-full" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" fill="none">
+          <g stroke="#7fc4d8" strokeOpacity="0.12">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => <path key={`h${i}`} d={`M0 ${i * 110} Q400 ${i * 110 + 46} 800 ${i * 110}`} />)}
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <path key={`v${i}`} d={`M${i * 114} 0 V900`} />)}
+          </g>
+          <path d="M70 830 C330 800 640 640 735 215" stroke="#e8572f" strokeWidth="2.5" strokeDasharray="2 9" strokeLinecap="round" />
+          <circle cx="70" cy="830" r="6" fill="#e8572f" /><circle cx="735" cy="215" r="6" fill="#e8572f" /><circle cx="735" cy="215" r="15" stroke="#e8572f" strokeOpacity="0.5" />
+        </svg>
 
         {/* Logo */}
         <div className="relative flex items-center gap-3">
@@ -67,15 +70,15 @@ const Login = () => {
           </div>
           <div>
             <h1 className="text-white font-bold text-2xl leading-none">CargoFlo</h1>
-            <p className="text-slate-400 text-xs mt-0.5">Intelligent Cargo ERP</p>
+            <p className="text-primary-300 text-xs mt-0.5">Intelligent Cargo ERP</p>
           </div>
         </div>
 
         {/* Main message */}
         <div className="relative">
-          <h2 className="text-4xl font-bold text-white mb-6 leading-tight">
+          <h2 className="text-5xl font-bold text-white mb-6 leading-[1.08] tracking-tight">
             Streamline Your<br />
-            <span className="text-primary-400">Global Logistics</span><br />
+            Global Logistics<br />
             Operations
           </h2>
           <p className="text-slate-300 text-lg mb-8 leading-relaxed max-w-md">
@@ -93,23 +96,11 @@ const Login = () => {
           </div>
         </div>
 
-        {/* Bottom stats */}
-        <div className="relative grid grid-cols-3 gap-6">
-          {[
-            { label: 'Shipments', value: '10K+' },
-            { label: 'Routes', value: '150+' },
-            { label: 'Customers', value: '500+' },
-          ].map(({ label, value }) => (
-            <div key={label}>
-              <p className="text-2xl font-bold text-white">{value}</p>
-              <p className="text-slate-400 text-xs mt-0.5">{label}</p>
-            </div>
-          ))}
-        </div>
+        <div />
       </div>
 
       {/* Right panel - login form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-white">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-white text-slate-900">
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-3 mb-8">
@@ -221,7 +212,7 @@ const Login = () => {
           </div>
 
           <p className="text-center text-xs text-slate-400 mt-6">
-            © 2024 CargoFlo. All rights reserved.
+            © {new Date().getFullYear()} CargoFlo. All rights reserved.
           </p>
         </div>
       </div>

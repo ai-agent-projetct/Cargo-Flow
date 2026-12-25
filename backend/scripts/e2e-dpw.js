@@ -1,4 +1,4 @@
-// Smoke test for the DP World Event Logistics SearatesERP clone, through the
+// Smoke test for the CargoFlo Event Logistics clone, through the
 // main backend's /api/odoo-dpw proxy: node scripts/e2e-dpw.js
 const BASE = process.env.CARGOFLO_API || 'http://[::1]:5000/api';
 (async () => {

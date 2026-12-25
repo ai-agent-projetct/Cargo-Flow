@@ -363,4 +363,26 @@ registerCompute(MS, 'service_job_count', (r) => R.MODELS[JOB].count({ where: { p
 registerCompute(MAN, 'service_job_count', (r) => R.MODELS[JOB].count({ where: { job_manifest_id: String(r.id) } }));
 registerCompute(MR, 'repair_request_count', (r) => R.MODELS[RR].count({ where: { request_id: String(r.id) } }));
 
+// A company's address is its partner's (Odoo computes res.company.country_id
+// and the other address fields that way). The instance's companies keep the
+// address read from the instance (their partners are not cloned); otherwise
+// the partner's. House / quote country_id follow it.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const file = path.join(__dirname, '..', 'odoo-instances', R.INSTANCE, `${R.INSTANCE}-company-address.json`);
+  const ADDR = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const cf = R.fieldsOf('res.company');
+  for (const k of ['country_id', 'state_id', 'city', 'zip', 'street', 'street2', 'vat']) {
+    if (!cf[k] || cf[k].store !== false) continue;
+    registerCompute('res.company', k, async (r) => {
+      const a = ADDR[String(r.id)];
+      if (a && k in a) return a[k];
+      if (!r.partner_id) return false;
+      const [p] = await require('./partner').read([r.partner_id], [k]);
+      return (p && p[k]) || false;
+    });
+  }
+}
+
 module.exports = {};

@@ -1,12 +1,12 @@
-# DP World clone – freight forwarding QA report
+# CargoFlo clone – freight forwarding QA report
 
-Run 2026-12-17 17:38 on the DP World Event Logistics clone (CargoFlo › SearatesERP DP World), working company 16.
+Run 2026-12-25 19:02 on the CargoFlo Event Logistics clone (CargoFlo › Event Logistics ERP), working company 16.
 
 **Method.** Each scenario is entered as an operator would, through the same server calls the screens make (`scripts/qa-dpw-scenarios.js`). Scenarios 1, 4 and 15 were also driven on screen (see "On-screen walkthrough"). Where a button is missing, the operator workaround is used so the rest of the lifecycle is still tested, and the gap is logged.
 
 **Test data.** Every record name starts with `E2E-QA-` and is kept. VAT rule used: international transport and directly linked services are zero-rated (VAT 0%); domestic transport, customs clearance and local services are standard-rated (VAT 5%). Rates: 1 AED = 0.272 USD, 1 EUR = 1.075 USD (company 16 rates).
 
-**Result.** 24 scenarios, 1280/1280 checks passed: 24 PASS, 0 PARTIAL, 0 FAIL. 0 distinct defects.
+**Result.** 24 scenarios, 1281/1281 checks passed: 24 PASS, 0 PARTIAL, 0 FAIL. 0 distinct defects.
 
 ## Summary
 
@@ -35,7 +35,7 @@ Run 2026-12-17 17:38 on the DP World Event Logistics clone (CargoFlo › Searate
 | 21 | Split shipment (one booking, partial deliveries) | **PASS** | 75/75 | — |
 | 22 | Multi-currency billing (AED, USD, EUR) | **PASS** | 47/47 | — |
 | 23 | Cancelled or amended booking mid-transit | **PASS** | 43/43 | — |
-| 24 | Missing or wrong data (validations) | **PASS** | 9/9 | — |
+| 24 | Missing or wrong data (validations) | **PASS** | 10/10 | — |
 
 ## Top issues to fix first
 
@@ -47,7 +47,7 @@ Run 2026-12-17 17:38 on the DP World Event Logistics clone (CargoFlo › Searate
 
 ## Missing features
 
-- Carrier data from CargoesFlow (DP World's tracking platform): Submit / Sync to CargoesFlow need DP World's CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job's route legs (and master to houses), and Track opens the job's CargoesFlow link when one is set.
+- Carrier data from CargoesFlow (CargoFlo's tracking platform): Submit / Sync to CargoesFlow need CargoFlo's CargoesFlow API access and credentials, which this server does not have. They say so when clicked. Fetch Milestones builds the milestones from the job's route legs (and master to houses), and Track opens the job's CargoesFlow link when one is set.
 - Sending e-mail (documents, Opportunity Detail Report) needs the SMTP settings (SMTP_HOST / SMTP_USER / SMTP_PASS); until they are set those buttons say so.
 - Print layouts render with the Stimulsoft engine in trial mode (watermark) until a Stimulsoft license key (STIMULSOFT_LICENSE_KEY) is set.
 - Not on the instance either, so not cloned: warehousing operations and fleet management (only the Warehouse/Depot and truck masters exist there), EDI e-invoicing, online card payments, Azure Key Vault, incoming mail fetching.
@@ -56,7 +56,7 @@ Run 2026-12-17 17:38 on the DP World Event Logistics clone (CargoFlo › Searate
 
 ## On-screen walkthrough (scenarios 1, 4 and 15)
 
-Driven in the built frontend (http://localhost:3200 › SearatesERP DP World) as an operator, keying through the real widgets (dropdown search, pick, Save, tabs, smart buttons).
+Driven in the built frontend (http://localhost:3200 › Event Logistics ERP) as an operator, keying through the real widgets (dropdown search, pick, Save, tabs, smart buttons).
 
 ### What happened, in order
 
@@ -87,6 +87,28 @@ Driven in the built frontend (http://localhost:3200 › SearatesERP DP World) as
 | UI-08 | Low | Smart button › charge list | Opens under the Settings app menu, losing the Operations breadcrumb | Fixed (stays in the app it came from; breadcrumbs list › record › opened screen) |
 | UI-09 | Medium | Quotes list | Status column blank for every quote | Fixed (Status = `quote_rate_request_state`, kept in step with the quote state as on the instance) |
 | UI-10 | Low | Origin / Destination dropdowns | Locations cannot be found by UN/LOCODE (AEDXB); three "Dubai" entries look alike | Fixed: archived records are now left out of every search, list and dropdown (Odoo `active_test`), so "Dubai" returns the same 2 locations as the instance. Search by code returns nothing on the instance either (checked live) |
+| UI-11 | High | Every form › chatter | Only "Log note" and the change log: no Send message, Schedule activity, attachments or followers | Fixed: Send message (e-mailed to followers when SMTP is set), Log note, Schedule activity with the instance's activity types and their default delays (Quote Approval on quotes only), Mark Done with feedback (logged in the chatter), Edit, Cancel, attachments (upload, download, delete), Follow / Unfollow and the followers list; the creator and every poster follow the document |
+| UI-12 | High | House Shipment › create | A house refused for an invalid line (negative weight, leg without locations, charge without customer) was still saved, without its lines (5 such houses found) | Fixed: a refused create leaves nothing behind (`orm.js`); the QA harness now checks it |
+| UI-13 | Medium | House › Documents list | Upload / Preview cells blank; report names shown as ids | Fixed: Upload (inbound lines), eye Preview printing the line's layout (outbound lines), report names (`print.js`) |
+| UI-14 | Medium | House list | "List Containers Count" / "Truck Count" columns always 0 and not clickable | Fixed: counted as on the instance (packages with a container number; transport lines) and open the Containers / Trucks pop-up lists |
+| UI-15 | Medium | Many lists | Widgets drawn as plain values: drag handle, progress bar, HH:MM durations, "In N days" deadlines, user avatars, per-row hidden cells | Fixed (`views.jsx` list cells) |
+| UI-16 | Medium | Customer invoice › Invoice Lines | No "Add a section" / "Add a note"; section and note lines drawn as product lines | Fixed: the tree's own create controls, section / note rows span the line (totals unchanged) |
+| UI-17 | Low | Invoices list, Journal form | Activity column blank; "many2many_checkboxes" drawn as tags | Fixed (next activity coloured by state; checkbox list) |
+| UI-18 | Medium | House form | Country (and other company-related fields) empty | Fixed: stored related fields are kept in step on every save, and 19,147 empty values were filled from their source |
+| UI-19 | Medium | Quote / supplementary quote / air house / quote charge line | The instance's save checks were missing: supplementary confirm, "Payment Terms" (PP/CC) prompt on air, "Invalid Rate" on a negative rate, zero-rate confirm | Fixed: same messages, asked before the save |
+| UI-20 | Low | Charge lines, invoices | No ⚠ "Amount is Zero, Note kindly recheck." next to zero amounts; no "Save & New" in line dialogs | Fixed |
+| UI-21 | Medium | Contact form › save | A second contact with the same name and e-mail was saved without the instance's duplicate warning | Fixed: `check_duplicate` and the warning confirm |
+| UI-22 | High | House / master / service job › Revenue and Cost charges lists | Control buttons missing: Fetch From Quote, Fetch Tariff (Buy / Sell / Charge-Master), Download / Upload Charges (Excel), Vendor Bill Request | Fixed: the instance's buttons and context; Excel round-trips; a charge already requested for a vendor bill is refused |
+| UI-23 | Medium | Charges booked from a quote | `quote_line_id` was never set, so Fetch From Quote could not tell which quote lines a job already had | Fixed for new jobs; 1,215 existing charges linked to their quote line |
+| UI-24 | Medium | Sell / Buy Tariff › Add charges | Failed: the charge type and measurement basis were read from the variant instead of the product template | Fixed (301 charges added, each with its basis) |
+| UI-25 | High | Every form › Action menu | No Duplicate or Archive / Unarchive; Delete shown on the 76 forms where the instance has `delete="false"`; Edit / Create shown where the arch turns them off | Fixed: ⚙ Action menu as on the instance (Archive only when the form has `active`) |
+| UI-26 | High | Every list › Action menu (rows selected) | Only server actions: no Export, Archive, Unarchive or Delete | Fixed: Export dialog (fields, XLSX / CSV), Archive / Unarchive on models with `active`, Delete unless the list arch forbids it |
+| UI-27 | High | Lists of House Shipments, Organizations, Shipment Analysis, Invoice Analysis... | Only the list view existed; the instance opens some of these as kanban, pivot, graph or calendar | Fixed: kanban, calendar, pivot and graph views drawn from the instance's own view definitions, with the view switcher (`multiview.jsx`). The activity view is still missing |
+| UI-28 | Medium | Every list › search bar | No Favorites (save current search, default, shared) | Fixed (`filters.js`) |
+| UI-29 | High | Invoice / bill › journal items | Lines of a posted entry could be re-priced or deleted, leaving the ledger out of balance; two invoices were affected and repaired | Fixed: refused with the instance's messages (`accounting.js`) |
+| UI-30 | High | House › delete a charge | Deleting a charge also deleted its line on the customer invoice, posted ones included (the cause of UI-29) | Fixed (`orm.js`): refused when the invoice is posted, otherwise the invoice line stays and only loses its link |
+| UI-31 | Medium | Organizations | Grouping contacts (by Party Types, Country...) returned nothing or an error; Favorites refused | Fixed (`orm.js`, `filters.js`) |
+| UI-32 | Medium | Organizations | Deleted (archived) contacts stayed in lists and dropdowns; party types showed as ids in group headings | Fixed (`partner.js`, `orm.js`, `multiview.jsx`) |
 
 ### Re-check on screen, 2026-12-17
 
@@ -98,9 +120,13 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 - Quotes list: Status filled (Draft / Accepted), estimated revenue / cost / profit filled, Tags column shows tag names (blank when none) instead of "0 records".
 - Found and fixed during the re-check: record names in form breadcrumbs (was "#id"), raw HTML tables in forms losing their text, Quote › Duplicate (CargoFlo quotations) dropping the charge lines.
 
+### Redesign, 2026-12-26
+
+The whole frontend was restyled on Astryx's design tokens (colour roles, radii, elevation, easing) through `tailwind.config.js` and `src/index.css`: new shell, ERP app bar and launcher, sign-in page, dark theme and phone menu. Screens, menus and flows are unchanged. Astryx's React components are not used: they need React 19, the app is on React 18 / CRA 5.
+
 ## Setup
 
-- Working company DP WORLD EVENT LOGISTICS FZE (id 16), currency USD
+- Working company CARGOFLO EVENT LOGISTICS FZE (id 16), currency USD
 - Exchange rates (company 16): 1 AED = 0.272 USD, 1 EUR = 1.075 USD
 - Role user e2e-qa-ops@cargoflo.test in group "Operations / Operation Manager"
 - Role user e2e-qa-billing@cargoflo.test in group "Invoicing / Billing"
@@ -109,8 +135,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Check | Expected | Actual | Result |
 |---|---|---|---|
 | Customers and vendors created in Contacts and found again | 24 parties | 24 parties, e.g. E2E-QA-Gulf Trading LLC | PASS |
-| Real DP World taxes available | found | found | PASS |
-| Real DP World charge products available | found | found | PASS |
+| Real CargoFlo taxes available | found | found | PASS |
+| Real CargoFlo charge products available | found | found | PASS |
 
 ## Scenario details
 
@@ -127,22 +153,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→INNSA
-2. Enquiry logged as opportunity 193
-3. Quote saved: SGP-2026-00138 — 2 legs, 4 charge lines
+2. Enquiry logged as opportunity 355
+3. Quote saved: SGP-2026-00307 — 2 legs, 4 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 262 created
+6. Convert To Shipment: house 481 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Export declaration)
 13. 4 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00336 USD 3750; INV/2026/00337 AED 1867.5
-17. Customer paid invoice INV/2026/00336 in full (in_payment)
+16. Invoices posted: INV/2026/00624 USD 3750; INV/2026/00625 AED 1867.5
+17. Customer paid invoice INV/2026/00624 in full (in_payment)
 
 **Expected vs actual**
 
@@ -152,16 +178,16 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
 | Defaults | New shipment.quote prefills company / responsible / sales agent | prefilled | prefilled | PASS |
 | Defaults | New shipment.quote starts in its first status (draft) | draft | draft | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00138 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00307 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 4253.2 / 3053.6 / 1199.6 | 4253.2 / 3053.6 / 1199.6 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 262 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 481 | PASS |
 | Defaults | New freight.house.shipment prefills company / responsible / sales agent | prefilled | prefilled | PASS |
 | Defaults | New freight.house.shipment starts in its first status (created) | created | created | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00138-00171 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00307-00350 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pickup:ROA AEDXB-AEJEA \| main_carriage:SEA AEJEA-INNSA | pickup:[ROA] Road Freight Dubai, UAE-Jebel Ali \| main_carriage:[SEA] Sea Freight Jebel Ali-Jawaharlal N | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 24000 kg / 110 m3 | 24000 kg / 110 m3 | PASS |
@@ -169,7 +195,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hbl_generated | hbl_generated | hbl_generated | PASS |
 | Documents | House Bill of Lading prints as PDF | PDF from the instance template | "Bill Of Lading" printed, 1452 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-1-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 4 revenue / 3 cost | 4 / 3 | PASS |
@@ -179,11 +205,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 3 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00336 (USD) untaxed / VAT / total | 3750 / 0 / 3750 | 3750 / 0 / 3750 | PASS |
-| Invoice | Invoice INV/2026/00337 (AED) untaxed / VAT / total | 1850 / 17.5 / 1867.5 | 1850 / 17.5 / 1867.5 | PASS |
+| Invoice | Invoice INV/2026/00624 (USD) untaxed / VAT / total | 3750 / 0 / 3750 | 3750 / 0 / 3750 | PASS |
+| Invoice | Invoice INV/2026/00625 (AED) untaxed / VAT / total | 1850 / 17.5 / 1867.5 | 1850 / 17.5 / 1867.5 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 4257.96 | 4257.96 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 3750, 500001 Cr 150, 500001 Cr 3600; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -192,7 +218,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 1199.6 | 1199.6 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 3750 (paid invoice, ex VAT) | 3750 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",219,345518.5,256581.29,88937.21,226073.05,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",374,746504.56,557924.99,188579.57,486033.21,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -215,36 +241,36 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA DEHAM→AEJEA / ROA AEJEA→AEDXB
-2. Enquiry logged as opportunity 194
-3. Quote saved: SGP-2026-00139 — 2 legs, 4 charge lines
+2. Enquiry logged as opportunity 356
+3. Quote saved: SGP-2026-00308 — 2 legs, 4 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 263 created
+6. Convert To Shipment: house 482 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Import declaration (bill of entry))
 13. 4 revenue and 4 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → DSGVS → CUSREL → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00338 USD 2100; INV/2026/00339 AED 2002.5
-17. Customer paid invoice INV/2026/00338 in full (in_payment)
+16. Invoices posted: INV/2026/00626 USD 2100; INV/2026/00627 AED 2002.5
+17. Customer paid invoice INV/2026/00626 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00139 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00308 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 2630.4 / 2075.36 / 555.04 | 2630.4 / 2075.36 / 555.04 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 263 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00139-00172 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 482 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00308-00351 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA DEHAM-AEJEA \| delivery:ROA AEJEA-AEDXB | main_carriage:[SEA] Sea Freight Hamburg-Jebel Ali \| delivery:[ROA] Road Freight Jebel Ali-Dubai, UAE | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 18000 kg / 28 m3 | 18000 kg / 28 m3 | PASS |
@@ -252,7 +278,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hbl_generated | hbl_generated | hbl_generated | PASS |
 | Documents | House Bill of Lading prints as PDF | PDF from the instance template | "Bill Of Lading" printed, 1452 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-2-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 4 revenue / 4 cost | 4 / 4 | PASS |
@@ -265,8 +291,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00338 (USD) untaxed / VAT / total | 2100 / 0 / 2100 | 2100 / 0 / 2100 | PASS |
-| Invoice | Invoice INV/2026/00339 (AED) untaxed / VAT / total | 1950 / 52.5 / 2002.5 | 1950 / 52.5 / 2002.5 | PASS |
+| Invoice | Invoice INV/2026/00626 (USD) untaxed / VAT / total | 2100 / 0 / 2100 | 2100 / 0 / 2100 | PASS |
+| Invoice | Invoice INV/2026/00627 (AED) untaxed / VAT / total | 1950 / 52.5 / 2002.5 | 1950 / 52.5 / 2002.5 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 2644.68 | 2644.68 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 2100, 500001 Cr 2100; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 4 bill(s) | 4 bill(s) | PASS |
@@ -275,7 +301,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 555.04 | 555.04 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 2100 (paid invoice, ex VAT) | 2100 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",220,348148.9,258656.65,89492.25,229823.05,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",375,749134.96,560000.35,189134.61,489783.21,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -304,11 +330,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. House 1: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→SGSIN
-2. House 1: Enquiry logged as opportunity 195
-3. House 1: Quote saved: SGP-2026-00140 — 1 legs, 3 charge lines
+2. House 1: Enquiry logged as opportunity 357
+3. House 1: Quote saved: SGP-2026-00309 — 1 legs, 3 charge lines
 4. House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. House 1: Customer acceptance recorded with Change Status -> accept (accept)
-6. House 1: Convert To Shipment: house 264 created
+6. House 1: Convert To Shipment: house 483 created
 7. House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. House 1: Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. House 1: Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -316,24 +342,24 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 11. House 1: 2 revenue and 1 cost charges came from the quote on conversion
 12. House 1: Milestones recorded leg by leg: BKNGCONFM → CRGARVCFS → DPRORG → ARVDEST → CRGDLV
 13. House 1: Workaround: status set with Change Status to completed
-14. House 1: Invoices posted: INV/2026/00340 USD 885
-15. House 1: Customer paid invoice INV/2026/00340 in full (in_payment)
+14. House 1: Invoices posted: INV/2026/00628 USD 885
+15. House 1: Customer paid invoice INV/2026/00628 in full (in_payment)
 16. House 2: Customer E2E-QA-Desert Retail FZE; SEA AEJEA→SGSIN
-17. House 2: Enquiry logged as opportunity 196
-18. House 2: Quote saved: SGP-2026-00141 — 1 legs, 3 charge lines
+17. House 2: Enquiry logged as opportunity 358
+18. House 2: Quote saved: SGP-2026-00310 — 1 legs, 3 charge lines
 19. House 2: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 20. House 2: Customer acceptance recorded with Change Status -> accept (accept)
-21. House 2: Convert To Shipment: house 265 created
+21. House 2: Convert To Shipment: house 484 created
 22. House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
-23. Houses 264, 265 attached by setting the master on each house
+23. Houses 483, 484 attached by setting the master on each house
 24. House 2: Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 25. House 2: Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
 26. House 2: Print Packing list: "Packing List" printed, 3 KB PDF
 27. House 2: 2 revenue and 1 cost charges came from the quote on conversion
 28. House 2: Milestones recorded leg by leg: BKNGCONFM → CRGARVCFS → DPRORG → ARVDEST → CRGDLV
 29. House 2: Workaround: status set with Change Status to completed
-30. House 2: Invoices posted: INV/2026/00341 USD 385.95
-31. House 2: Customer paid invoice INV/2026/00341 in full (in_payment)
+30. House 2: Invoices posted: INV/2026/00629 USD 385.95
+31. House 2: Customer paid invoice INV/2026/00629 in full (in_payment)
 32. "Adjust to House" on the master cost: houses' cost 144, 55.28 -> 144, 1655.28
 
 **Expected vs actual**
@@ -341,15 +367,15 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | House 1: Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | House 1: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00140 | PASS |
+| Quotation | House 1: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00309 | PASS |
 | Quotation | House 1: Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | House 1: Quote estimated revenue / cost / profit (company currency) | 885 / 144 / 741 | 885 / 144 / 741 | PASS |
 | Quotation | House 1: Quote W/M = max(CBM, tonnes) | 18 | 18 | PASS |
 | Quotation | House 1: Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | House 1: Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | House 1: Quote reaches Accepted | accept | accept | PASS |
-| Booking | House 1: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 264 | PASS |
-| Job file | House 1: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00140-00173 | PASS |
+| Booking | House 1: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 483 | PASS |
+| Job file | House 1: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00309-00352 | PASS |
 | Legs | House 1: Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-SGSIN | main_carriage:[SEA] Sea Freight Jebel Ali-Singapore | PASS |
 | Legs | House 1: Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | House 1: Package volume from L x W x H x qty | 18 | 18 | PASS |
@@ -367,7 +393,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | House 1: Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | House 1: Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | House 1: Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | House 1: Invoice INV/2026/00340 (USD) untaxed / VAT / total | 885 / 0 / 885 | 885 / 0 / 885 | PASS |
+| Invoice | House 1: Invoice INV/2026/00628 (USD) untaxed / VAT / total | 885 / 0 / 885 | 885 / 0 / 885 | PASS |
 | Invoice | House 1: Invoices in company currency (USD) incl. VAT and conversion | 885 | 885 | PASS |
 | Ledger | House 1: Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 885, 500001 Cr 75, 500001 Cr 810; balance 0 | PASS |
 | Bills | House 1: Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -376,7 +402,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | House 1: Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 741 | 741 | PASS |
 | Payment | House 1: Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | House 1: Job received revenue after payment | 885 (paid invoice, ex VAT) | 885 | PASS |
-| Reports | House 1: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",221,349033.9,258800.65,90233.25,231923.05,0] | PASS |
+| Reports | House 1: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",376,750019.96,560144.35,189875.61,491883.21,0] | PASS |
 | Reports | House 1: Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | House 1: Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | House 1: Operation Manager can edit the job | allowed | allowed | PASS |
@@ -384,21 +410,21 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Roles | House 1: Billing user cannot change operational data | denied | denied | PASS |
 | Roles | House 1: Salesman can open the quote | allowed | allowed | PASS |
 | Enquiry | House 2: Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | House 2: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00141 | PASS |
+| Quotation | House 2: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00310 | PASS |
 | Quotation | House 2: Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | House 2: Quote estimated revenue / cost / profit (company currency) | 385.95 / 55.28 / 330.67 | 385.95 / 55.28 / 330.67 | PASS |
 | Quotation | House 2: Quote W/M = max(CBM, tonnes) | 6.912 | 6.912 | PASS |
 | Quotation | House 2: Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | House 2: Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | House 2: Quote reaches Accepted | accept | accept | PASS |
-| Booking | House 2: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 265 | PASS |
-| Job file | House 2: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00141-00174 | PASS |
+| Booking | House 2: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 484 | PASS |
+| Job file | House 2: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00310-00353 | PASS |
 | Legs | House 2: Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-SGSIN | main_carriage:[SEA] Sea Freight Jebel Ali-Singapore | PASS |
 | Legs | House 2: Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | House 2: Package volume from L x W x H x qty | 6.912 | 6.912 | PASS |
 | Weights | House 2: Job gross weight / volume rolled up from cargo lines | 2000 kg / 6.912 m3 | 2000 kg / 6.912 m3 | PASS |
 | Weights | House 2: Chargeable W/M = max(CBM, tonnes) | 6.912 | 6.912 | PASS |
-| Master | "Create Master Shipment" from the house | master created and house attached | master 23 | PASS |
+| Master | "Create Master Shipment" from the house | master created and house attached | master 41 | PASS |
 | Master | "Attach Houses" on the master | houses attached | ok | PASS |
 | Master | Master shows its houses and consolidated weight | 2 houses, 6500 kg | 2 linked, count 2, 6500 kg (houses hold 6500) | PASS |
 | Documents | House 2: Job moved to hbl_generated | hbl_generated | hbl_generated | PASS |
@@ -413,7 +439,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | House 2: Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | House 2: Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | House 2: Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | House 2: Invoice INV/2026/00341 (USD) untaxed / VAT / total | 385.95 / 0 / 385.95 | 385.95 / 0 / 385.95 | PASS |
+| Invoice | House 2: Invoice INV/2026/00629 (USD) untaxed / VAT / total | 385.95 / 0 / 385.95 | 385.95 / 0 / 385.95 | PASS |
 | Invoice | House 2: Invoices in company currency (USD) incl. VAT and conversion | 385.95 | 385.95 | PASS |
 | Ledger | House 2: Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 385.95, 500001 Cr 75, 500001 Cr 310.95; balance 0 | PASS |
 | Bills | House 2: Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -422,7 +448,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | House 2: Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 330.67 | 330.67 | PASS |
 | Payment | House 2: Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | House 2: Job received revenue after payment | 385.95 (paid invoice, ex VAT) | 385.95 | PASS |
-| Reports | House 2: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Desert Retail FZE",15,2914.32,5580.5,-2666.18,2528.37,0] | PASS |
+| Reports | House 2: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Desert Retail FZE",27,5948.1,16409.78,-10461.68,5562.15,0] | PASS |
 | Reports | House 2: Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | House 2: Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | House 2: Operation Manager can edit the job | allowed | allowed | PASS |
@@ -430,7 +456,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Roles | House 2: Billing user cannot change operational data | denied | denied | PASS |
 | Roles | House 2: Salesman can open the quote | allowed | allowed | PASS |
 | Master | Consolidation cost on the master | 1600 estimated cost | 1600 estimated, 1600 charges | PASS |
-| Master | Vendor bill from the master cost | bill posted | bill 1130 | PASS |
+| Master | Vendor bill from the master cost | bill posted | bill 2048 | PASS |
 | Master | Master cost apportioned to its houses ("Adjust to House") | houses carry 1600 more in total | 1600 added | PASS |
 
 **Defects:** none
@@ -448,53 +474,53 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AESHJ→AEDXB / AIR AEDXB→GBLHR
-2. Enquiry logged as opportunity 197
-3. Quote saved: SGP-2026-00142 — 2 legs, 4 charge lines
+2. Enquiry logged as opportunity 359
+3. Quote saved: SGP-2026-00311 — 2 legs, 4 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 266 created
+6. Convert To Shipment: house 485 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
-8. Houses 266 attached by setting the master on each house
-9. MAWB 176-96961955 assigned to the master
+8. Houses 485 attached by setting the master on each house
+9. MAWB 176-69044566 assigned to the master
 10. Change Status: booked → confirmed → hawb_generated (now hawb_generated)
 11. Print House Air Waybill (HAWB): "HAWB" printed, 1450 KB PDF
 12. Print Packing list: "Packing List" printed, 3 KB PDF
-13. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+13. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 14. Customs: 1 declaration(s) recorded (Export declaration)
 15. 4 revenue and 3 cost charges came from the quote on conversion
 16. Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → ARVDEST → CRGDLV
 17. Workaround: status set with Change Status to completed
-18. Invoices posted: INV/2026/00342 USD 1475; INV/2026/00343 AED 712.5
-19. Customer paid invoice INV/2026/00342 in full (in_payment)
+18. Invoices posted: INV/2026/00630 USD 1475; INV/2026/00631 AED 712.5
+19. Customer paid invoice INV/2026/00630 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00142 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00311 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 1665.4 / 1210.4 / 455 | 1665.4 / 1210.4 / 455 | PASS |
 | Quotation | Quote chargeable weight = max(gross, volume x 166.67) | 320 | 320 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 266 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00142-00175 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 485 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00311-00354 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pickup:ROA AESHJ-AEDXB \| main_carriage:AIR AEDXB-GBLHR | pickup:[ROA] Road Freight Sharjah-Dubai, UAE \| main_carriage:[AIR] Air Freight Dubai, UAE-Heathrow Apt | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Package volume from L x W x H x qty | 1.92 | 1.92 | PASS |
 | Weights | Volumetric weight at 1:6000 (cm) | 320 | 320 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 120 kg / 1.92 m3 | 120 kg / 1.92 m3 | PASS |
 | Weights | Chargeable weight = max(gross, volumetric) | 320 | 320 | PASS |
-| Master | "Create Master Shipment" from the house | master created and house attached | master 24 | PASS |
+| Master | "Create Master Shipment" from the house | master created and house attached | master 42 | PASS |
 | Master | "Attach Houses" on the master | houses attached | ok | PASS |
 | Master | Master shows its houses and consolidated weight | 1 houses, 120 kg | 1 linked, count 1, 120 kg (houses hold 120) | PASS |
-| MAWB | MAWB taken from stock and marked used on the master | MAWB number assigned, stock line used | Fetch MAWB Stocks: ok; picked 176-96961955: status used -> used, linked master 24 | PASS |
+| MAWB | MAWB taken from stock and marked used on the master | MAWB number assigned, stock line used | Fetch MAWB Stocks: ok; picked 176-69044566: status used -> used, linked master 42 | PASS |
 | Documents | Job moved to hawb_generated | hawb_generated | hawb_generated | PASS |
 | Documents | House Air Waybill (HAWB) prints as PDF | PDF from the instance template | "HAWB" printed, 1450 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-4-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 4 revenue / 3 cost | 4 / 3 | PASS |
@@ -504,11 +530,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 3 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00342 (USD) untaxed / VAT / total | 1475 / 0 / 1475 | 1475 / 0 / 1475 | PASS |
-| Invoice | Invoice INV/2026/00343 (AED) untaxed / VAT / total | 700 / 12.5 / 712.5 | 700 / 12.5 / 712.5 | PASS |
+| Invoice | Invoice INV/2026/00630 (USD) untaxed / VAT / total | 1475 / 0 / 1475 | 1475 / 0 / 1475 | PASS |
+| Invoice | Invoice INV/2026/00631 (AED) untaxed / VAT / total | 700 / 12.5 / 712.5 | 700 / 12.5 / 712.5 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 1668.8 | 1668.8 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 1475, 500001 Cr 35, 500001 Cr 1440; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -517,7 +543,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 455 | 455 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 1475 (paid invoice, ex VAT) | 1475 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",222,350699.3,260011.05,90688.25,232808.05,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",377,751685.36,561354.75,190330.61,492768.21,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -540,37 +566,37 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; AIR FRCDG→AEDXB / ROA AEDXB→AEJEA
-2. Enquiry logged as opportunity 198
-3. Quote saved: SGP-2026-00143 — 2 legs, 3 charge lines
+2. Enquiry logged as opportunity 360
+3. Quote saved: SGP-2026-00312 — 2 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 267 created
+6. Convert To Shipment: house 486 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hawb_generated (now hawb_generated)
 9. Print House Air Waybill (HAWB): "HAWB" printed, 1450 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Import declaration (bill of entry))
 13. 3 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00344 USD 1710; INV/2026/00345 AED 665
-17. Customer paid invoice INV/2026/00344 in full (in_payment)
+16. Invoices posted: INV/2026/00632 USD 1710; INV/2026/00633 AED 665
+17. Customer paid invoice INV/2026/00632 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00143 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00312 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 1886.8 / 1458.8 / 428 | 1886.8 / 1458.8 / 428 | PASS |
 | Quotation | Quote chargeable weight = max(gross, volume x 166.67) | 450 | 450 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 267 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00143-00176 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 486 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00312-00355 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:AIR FRCDG-AEDXB \| delivery:ROA AEDXB-AEJEA | main_carriage:[AIR] Air Freight Charles-de-G-Dubai, UAE \| delivery:[ROA] Road Freight Dubai, UAE-Jebel Ali | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Package volume from L x W x H x qty | 1.92 | 1.92 | PASS |
@@ -580,7 +606,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hawb_generated | hawb_generated | hawb_generated | PASS |
 | Documents | House Air Waybill (HAWB) prints as PDF | PDF from the instance template | "HAWB" printed, 1450 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-5-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 3 revenue / 3 cost | 3 / 3 | PASS |
@@ -593,8 +619,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00344 (USD) untaxed / VAT / total | 1710 / 0 / 1710 | 1710 / 0 / 1710 | PASS |
-| Invoice | Invoice INV/2026/00345 (AED) untaxed / VAT / total | 650 / 15 / 665 | 650 / 15 / 665 | PASS |
+| Invoice | Invoice INV/2026/00632 (USD) untaxed / VAT / total | 1710 / 0 / 1710 | 1710 / 0 / 1710 | PASS |
+| Invoice | Invoice INV/2026/00633 (AED) untaxed / VAT / total | 650 / 15 / 665 | 650 / 15 / 665 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 1890.88 | 1890.88 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 1710, 500001 Cr 1710; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -603,7 +629,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 428 | 428 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 1710 (paid invoice, ex VAT) | 1710 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",223,352586.1,261469.85,91116.25,234283.05,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",378,753572.16,562813.55,190758.61,494243.21,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -626,11 +652,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→AEAUH
-2. Enquiry logged as opportunity 199
-3. Quote saved: SGP-2026-00144 — 1 legs, 1 charge lines
+2. Enquiry logged as opportunity 361
+3. Quote saved: SGP-2026-00313 — 1 legs, 1 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 268 created
+6. Convert To Shipment: house 487 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. Change Status: booked → confirmed → hlr_generated (now hlr_generated)
 9. Print CMR / House Lorry Receipt: "CMR / Lorry Receipt" printed, 4 KB PDF
@@ -638,22 +664,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 11. 1 revenue and 1 cost charges came from the quote on conversion
 12. Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV
 13. Workaround: status set with Change Status to completed
-14. Invoices posted: INV/2026/00346 AED 1890
-15. Customer paid invoice INV/2026/00346 in full (in_payment)
+14. Invoices posted: INV/2026/00634 AED 1890
+15. Customer paid invoice INV/2026/00634 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00144 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00313 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 489.6 / 367.2 / 122.4 | 489.6 / 367.2 / 122.4 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 268 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00144-00177 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 487 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00313-00356 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:ROA AEJEA-AEAUH | main_carriage:[ROA] Road Freight Jebel Ali-Abu Dhabi | PASS |
 | Legs | Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | Package volume from L x W x H x qty | 34.56 | 34.56 | PASS |
@@ -670,7 +696,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | Invoice INV/2026/00346 (AED) untaxed / VAT / total | 1800 / 90 / 1890 | 1800 / 90 / 1890 | PASS |
+| Invoice | Invoice INV/2026/00634 (AED) untaxed / VAT / total | 1800 / 90 / 1890 | 1800 / 90 / 1890 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 514.08 | 514.08 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 514.08, 201017 Cr 24.48, 500001 Cr 489.6; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -679,7 +705,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 122.4 | 122.4 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 489.6 (paid invoice, ex VAT) | 489.6 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",224,353075.7,261837.05,91238.65,235993.05,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",379,754061.76,563180.75,190881.01,495953.21,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -706,11 +732,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. House 1: Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEAUH
-2. House 1: Enquiry logged as opportunity 200
-3. House 1: Quote saved: SGP-2026-00145 — 1 legs, 1 charge lines
+2. House 1: Enquiry logged as opportunity 362
+3. House 1: Quote saved: SGP-2026-00314 — 1 legs, 1 charge lines
 4. House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. House 1: Customer acceptance recorded with Change Status -> accept (accept)
-6. House 1: Convert To Shipment: house 269 created
+6. House 1: Convert To Shipment: house 488 created
 7. House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. House 1: Change Status: booked → confirmed → hlr_generated (now hlr_generated)
 9. House 1: Print CMR / House Lorry Receipt: "CMR / Lorry Receipt" printed, 4 KB PDF
@@ -718,24 +744,24 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 11. House 1: 1 revenue and 0 cost charges came from the quote on conversion
 12. House 1: Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV
 13. House 1: Workaround: status set with Change Status to completed
-14. House 1: Invoices posted: INV/2026/00347 AED 924
-15. House 1: Customer paid invoice INV/2026/00347 in full (in_payment)
+14. House 1: Invoices posted: INV/2026/00635 AED 924
+15. House 1: Customer paid invoice INV/2026/00635 in full (in_payment)
 16. House 2: Customer E2E-QA-Desert Retail FZE; ROA AESHJ→AEAUH
-17. House 2: Enquiry logged as opportunity 201
-18. House 2: Quote saved: SGP-2026-00146 — 1 legs, 1 charge lines
+17. House 2: Enquiry logged as opportunity 363
+18. House 2: Quote saved: SGP-2026-00315 — 1 legs, 1 charge lines
 19. House 2: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 20. House 2: Customer acceptance recorded with Change Status -> accept (accept)
-21. House 2: Convert To Shipment: house 270 created
+21. House 2: Convert To Shipment: house 489 created
 22. House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
-23. Houses 269, 270 attached by setting the master on each house
+23. Houses 488, 489 attached by setting the master on each house
 24. House 2: Change Status: booked → confirmed → hlr_generated (now hlr_generated)
 25. House 2: Print CMR / House Lorry Receipt: "CMR / Lorry Receipt" printed, 4 KB PDF
 26. House 2: Print Packing list: "Packing List" printed, 3 KB PDF
 27. House 2: 1 revenue and 0 cost charges came from the quote on conversion
 28. House 2: Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV
 29. House 2: Workaround: status set with Change Status to completed
-30. House 2: Invoices posted: INV/2026/00348 AED 462
-31. House 2: Customer paid invoice INV/2026/00348 in full (in_payment)
+30. House 2: Invoices posted: INV/2026/00636 AED 462
+31. House 2: Customer paid invoice INV/2026/00636 in full (in_payment)
 32. "Adjust to House" on the master cost: houses' cost 0, 0 -> 149.6, 149.6
 
 **Expected vs actual**
@@ -743,14 +769,14 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | House 1: Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | House 1: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00145 | PASS |
+| Quotation | House 1: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00314 | PASS |
 | Quotation | House 1: Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | House 1: Quote estimated revenue / cost / profit (company currency) | 239.36 / 0 / 239.36 | 239.36 / 0 / 239.36 | PASS |
 | Quotation | House 1: Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | House 1: Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | House 1: Quote reaches Accepted | accept | accept | PASS |
-| Booking | House 1: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 269 | PASS |
-| Job file | House 1: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00145-00178 | PASS |
+| Booking | House 1: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 488 | PASS |
+| Job file | House 1: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00314-00357 | PASS |
 | Legs | House 1: Every leg stored under the one job, in order, with its mode | main_carriage:ROA AEDXB-AEAUH | main_carriage:[ROA] Road Freight Dubai, UAE-Abu Dhabi | PASS |
 | Legs | House 1: Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | House 1: Package volume from L x W x H x qty | 4.8 | 4.8 | PASS |
@@ -767,12 +793,12 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | House 1: Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | House 1: Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | House 1: Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | House 1: Invoice INV/2026/00347 (AED) untaxed / VAT / total | 880 / 44 / 924 | 880 / 44 / 924 | PASS |
+| Invoice | House 1: Invoice INV/2026/00635 (AED) untaxed / VAT / total | 880 / 44 / 924 | 880 / 44 / 924 | PASS |
 | Invoice | House 1: Invoices in company currency (USD) incl. VAT and conversion | 251.33 | 251.33 | PASS |
 | Ledger | House 1: Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 251.33, 201017 Cr 11.97, 500001 Cr 239.36; balance 0 | PASS |
 | Payment | House 1: Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | House 1: Job received revenue after payment | 239.36 (paid invoice, ex VAT) | 239.36 | PASS |
-| Reports | House 1: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",225,353315.06,261837.05,91478.01,236482.65,0] | PASS |
+| Reports | House 1: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",380,754301.12,563180.75,191120.37,496442.81,0] | PASS |
 | Reports | House 1: Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | House 1: Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | House 1: Operation Manager can edit the job | allowed | allowed | PASS |
@@ -780,19 +806,19 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Roles | House 1: Billing user cannot change operational data | denied | denied | PASS |
 | Roles | House 1: Salesman can open the quote | allowed | allowed | PASS |
 | Enquiry | House 2: Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | House 2: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00146 | PASS |
+| Quotation | House 2: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00315 | PASS |
 | Quotation | House 2: Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | House 2: Quote estimated revenue / cost / profit (company currency) | 119.68 / 0 / 119.68 | 119.68 / 0 / 119.68 | PASS |
 | Quotation | House 2: Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | House 2: Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | House 2: Quote reaches Accepted | accept | accept | PASS |
-| Booking | House 2: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 270 | PASS |
-| Job file | House 2: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00146-00179 | PASS |
+| Booking | House 2: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 489 | PASS |
+| Job file | House 2: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00315-00358 | PASS |
 | Legs | House 2: Every leg stored under the one job, in order, with its mode | main_carriage:ROA AESHJ-AEAUH | main_carriage:[ROA] Road Freight Sharjah-Abu Dhabi | PASS |
 | Legs | House 2: Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | House 2: Package volume from L x W x H x qty | 2.4 | 2.4 | PASS |
 | Weights | House 2: Job gross weight / volume rolled up from cargo lines | 900 kg / 2.4 m3 | 900 kg / 2.4 m3 | PASS |
-| Master | "Create Master Shipment" from the house | master created and house attached | master 25 | PASS |
+| Master | "Create Master Shipment" from the house | master created and house attached | master 43 | PASS |
 | Master | "Attach Houses" on the master | houses attached | ok | PASS |
 | Master | Master shows its houses and consolidated weight | 2 houses, 2700 kg | 2 linked, count 2, 2700 kg (houses hold 2700) | PASS |
 | Documents | House 2: Job moved to hlr_generated | hlr_generated | hlr_generated | PASS |
@@ -807,12 +833,12 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | House 2: Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | House 2: Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | House 2: Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | House 2: Invoice INV/2026/00348 (AED) untaxed / VAT / total | 440 / 22 / 462 | 440 / 22 / 462 | PASS |
+| Invoice | House 2: Invoice INV/2026/00636 (AED) untaxed / VAT / total | 440 / 22 / 462 | 440 / 22 / 462 | PASS |
 | Invoice | House 2: Invoices in company currency (USD) incl. VAT and conversion | 125.66 | 125.66 | PASS |
 | Ledger | House 2: Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 125.66, 201017 Cr 5.98, 500001 Cr 119.68; balance 0 | PASS |
 | Payment | House 2: Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | House 2: Job received revenue after payment | 119.68 (paid invoice, ex VAT) | 119.68 | PASS |
-| Reports | House 2: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Desert Retail FZE",16,3034,7180.5,-4146.5,2914.32,0] | PASS |
+| Reports | House 2: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Desert Retail FZE",28,6067.78,18009.78,-11942,5948.1,0] | PASS |
 | Reports | House 2: Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | House 2: Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | House 2: Operation Manager can edit the job | allowed | allowed | PASS |
@@ -820,7 +846,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Roles | House 2: Billing user cannot change operational data | denied | denied | PASS |
 | Roles | House 2: Salesman can open the quote | allowed | allowed | PASS |
 | Master | Consolidation cost on the master | 299.2 estimated cost | 299.2 estimated, 299.2 charges | PASS |
-| Master | Vendor bill from the master cost | bill posted | bill 1150 | PASS |
+| Master | Vendor bill from the master cost | bill posted | bill 2068 | PASS |
 | Master | Master cost apportioned to its houses ("Adjust to House") | houses carry 299.2 more in total | 299.2 added | PASS |
 
 **Defects:** none
@@ -838,11 +864,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→SARUH
-2. Enquiry logged as opportunity 202
-3. Quote saved: SGP-2026-00147 — 1 legs, 3 charge lines
+2. Enquiry logged as opportunity 364
+3. Quote saved: SGP-2026-00316 — 1 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 271 created
+6. Convert To Shipment: house 490 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. Change Status: booked → confirmed → hlr_generated (now hlr_generated)
 9. Print CMR / House Lorry Receipt: "CMR / Lorry Receipt" printed, 4 KB PDF
@@ -851,22 +877,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 12. 3 revenue and 3 cost charges came from the quote on conversion
 13. Milestones recorded leg by leg: BKNGCONFM → DPRTK → CUSREL → CUSREL → CRGDLV
 14. Workaround: status set with Change Status to completed
-15. Invoices posted: INV/2026/00349 AED 5567.5; INV/2026/00350 USD 320
-16. Customer paid invoice INV/2026/00349 in full (in_payment)
+15. Invoices posted: INV/2026/00637 AED 5567.5; INV/2026/00638 USD 320
+16. Customer paid invoice INV/2026/00637 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00147 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00316 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 1829.6 / 1419.6 / 410 | 1829.6 / 1419.6 / 410 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 271 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00147-00180 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 490 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00316-00359 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:ROA AEJEA-SARUH | main_carriage:[ROA] Road Freight Jebel Ali-Riyadh | PASS |
 | Legs | Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | Package volume from L x W x H x qty | 36 | 36 | PASS |
@@ -885,8 +911,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (AED, USD) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00349 (AED) untaxed / VAT / total | 5550 / 17.5 / 5567.5 | 5550 / 17.5 / 5567.5 | PASS |
-| Invoice | Invoice INV/2026/00350 (USD) untaxed / VAT / total | 320 / 0 / 320 | 320 / 0 / 320 | PASS |
+| Invoice | Invoice INV/2026/00637 (AED) untaxed / VAT / total | 5550 / 17.5 / 5567.5 | 5550 / 17.5 / 5567.5 | PASS |
+| Invoice | Invoice INV/2026/00638 (USD) untaxed / VAT / total | 320 / 0 / 320 | 320 / 0 / 320 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 1834.36 | 1834.36 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 1514.36, 201017 Cr 4.76, 500001 Cr 95.2, 500001 Cr 1414.4; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -895,7 +921,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 410 | 410 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 1509.6 (paid invoice, ex VAT) | 1509.6 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",226,355144.66,263406.25,91738.41,236722.01,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",381,756130.72,564749.95,191380.77,496682.17,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -918,36 +944,36 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AEAUH→AEJEA / SEA AEJEA→NLRTM
-2. Enquiry logged as opportunity 203
-3. Quote saved: SGP-2026-00148 — 2 legs, 2 charge lines
+2. Enquiry logged as opportunity 365
+3. Quote saved: SGP-2026-00317 — 2 legs, 2 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 272 created
+6. Convert To Shipment: house 491 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Export declaration)
 13. 2 revenue and 2 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00351 AED 1200; INV/2026/00352 USD 2600
-17. Customer paid invoice INV/2026/00351 in full (in_payment)
+16. Invoices posted: INV/2026/00639 AED 1200; INV/2026/00640 USD 2600
+17. Customer paid invoice INV/2026/00639 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00148 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00317 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 2926.4 / 2244.8 / 681.6 | 2926.4 / 2244.8 / 681.6 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 272 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00148-00181 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 491 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00317-00360 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pre_carriage:ROA AEAUH-AEJEA \| main_carriage:SEA AEJEA-NLRTM | pre_carriage:[ROA] Road Freight Abu Dhabi-Jebel Ali \| main_carriage:[SEA] Sea Freight Jebel Ali-Rotterdam | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 15000 kg / 60 m3 | 15000 kg / 60 m3 | PASS |
@@ -955,7 +981,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hbl_generated | hbl_generated | hbl_generated | PASS |
 | Documents | House Bill of Lading prints as PDF | PDF from the instance template | "Bill Of Lading" printed, 1452 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-9-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 2 revenue / 2 cost | 2 / 2 | PASS |
@@ -965,11 +991,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 3 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (AED, USD) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00351 (AED) untaxed / VAT / total | 1200 / 0 / 1200 | 1200 / 0 / 1200 | PASS |
-| Invoice | Invoice INV/2026/00352 (USD) untaxed / VAT / total | 2600 / 0 / 2600 | 2600 / 0 / 2600 | PASS |
+| Invoice | Invoice INV/2026/00639 (AED) untaxed / VAT / total | 1200 / 0 / 1200 | 1200 / 0 / 1200 | PASS |
+| Invoice | Invoice INV/2026/00640 (USD) untaxed / VAT / total | 2600 / 0 / 2600 | 2600 / 0 / 2600 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 2926.4 | 2926.4 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 326.4, 500001 Cr 326.4; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 2 bill(s) | 2 bill(s) | PASS |
@@ -978,7 +1004,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 681.6 | 681.6 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 326.4 (paid invoice, ex VAT) | 326.4 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",227,358071.06,265651.05,92420.01,238231.61,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",382,759057.12,566994.75,192062.37,498191.77,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1001,36 +1027,36 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA CNSHA→AEJEA / ROA AEJEA→AEAUH
-2. Enquiry logged as opportunity 204
-3. Quote saved: SGP-2026-00149 — 2 legs, 3 charge lines
+2. Enquiry logged as opportunity 366
+3. Quote saved: SGP-2026-00318 — 2 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 273 created
+6. Convert To Shipment: house 492 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Import declaration (bill of entry))
 13. 3 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00353 USD 3000; INV/2026/00354 AED 1972.5
-17. Customer paid invoice INV/2026/00353 in full (in_payment)
+16. Invoices posted: INV/2026/00641 USD 3000; INV/2026/00642 AED 1972.5
+17. Customer paid invoice INV/2026/00641 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00149 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00318 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 3530.4 / 2667.2 / 863.2 | 3530.4 / 2667.2 / 863.2 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 273 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00149-00182 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 492 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00318-00361 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA CNSHA-AEJEA \| on_carriage:ROA AEJEA-AEAUH | main_carriage:[SEA] Sea Freight Shanghai Hon-Jebel Ali \| on_carriage:[ROA] Road Freight Jebel Ali-Abu Dhabi | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 30000 kg / 56 m3 | 30000 kg / 56 m3 | PASS |
@@ -1038,7 +1064,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hbl_generated | hbl_generated | hbl_generated | PASS |
 | Documents | House Bill of Lading prints as PDF | PDF from the instance template | "Bill Of Lading" printed, 1452 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-10-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 3 revenue / 3 cost | 3 / 3 | PASS |
@@ -1051,8 +1077,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00353 (USD) untaxed / VAT / total | 3000 / 0 / 3000 | 3000 / 0 / 3000 | PASS |
-| Invoice | Invoice INV/2026/00354 (AED) untaxed / VAT / total | 1950 / 22.5 / 1972.5 | 1950 / 22.5 / 1972.5 | PASS |
+| Invoice | Invoice INV/2026/00641 (USD) untaxed / VAT / total | 3000 / 0 / 3000 | 3000 / 0 / 3000 | PASS |
+| Invoice | Invoice INV/2026/00642 (AED) untaxed / VAT / total | 1950 / 22.5 / 1972.5 | 1950 / 22.5 / 1972.5 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 3536.52 | 3536.52 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 3000, 500001 Cr 3000; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -1061,7 +1087,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 863.2 | 863.2 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 3000 (paid invoice, ex VAT) | 3000 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",228,361601.46,268318.25,93283.21,238558.01,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",383,762587.52,569661.95,192925.57,498518.17,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1084,37 +1110,37 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Pharma Distribution LLC; ROA AEAUH→AEDXB / AIR AEDXB→GBLHR
-2. Enquiry logged as opportunity 205
-3. Quote saved: SGP-2026-00150 — 2 legs, 2 charge lines
+2. Enquiry logged as opportunity 367
+3. Quote saved: SGP-2026-00319 — 2 legs, 2 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 274 created
+6. Convert To Shipment: house 493 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hawb_generated (now hawb_generated)
 9. Print House Air Waybill (HAWB): "HAWB" printed, 1450 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Export declaration)
 13. 2 revenue and 2 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00355 AED 500; INV/2026/00356 USD 840
-17. Customer paid invoice INV/2026/00355 in full (in_payment)
+16. Invoices posted: INV/2026/00643 AED 500; INV/2026/00644 USD 840
+17. Customer paid invoice INV/2026/00643 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00150 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00319 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 976 / 715.2 / 260.8 | 976 / 715.2 / 260.8 | PASS |
 | Quotation | Quote chargeable weight = max(gross, volume x 166.67) | 200 | 200 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 274 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00150-00183 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 493 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00319-00362 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pre_carriage:ROA AEAUH-AEDXB \| main_carriage:AIR AEDXB-GBLHR | pre_carriage:[ROA] Road Freight Abu Dhabi-Dubai, UAE \| main_carriage:[AIR] Air Freight Dubai, UAE-Heathrow Apt | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Package volume from L x W x H x qty | 1.2 | 1.2 | PASS |
@@ -1124,7 +1150,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hawb_generated | hawb_generated | hawb_generated | PASS |
 | Documents | House Air Waybill (HAWB) prints as PDF | PDF from the instance template | "HAWB" printed, 1450 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-11-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 2 revenue / 2 cost | 2 / 2 | PASS |
@@ -1134,11 +1160,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 3 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (AED, USD) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00355 (AED) untaxed / VAT / total | 500 / 0 / 500 | 500 / 0 / 500 | PASS |
-| Invoice | Invoice INV/2026/00356 (USD) untaxed / VAT / total | 840 / 0 / 840 | 840 / 0 / 840 | PASS |
+| Invoice | Invoice INV/2026/00643 (AED) untaxed / VAT / total | 500 / 0 / 500 | 500 / 0 / 500 | PASS |
+| Invoice | Invoice INV/2026/00644 (USD) untaxed / VAT / total | 840 / 0 / 840 | 840 / 0 / 840 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 976 | 976 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 136, 500001 Cr 136; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 2 bill(s) | 2 bill(s) | PASS |
@@ -1147,7 +1173,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 260.8 | 260.8 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 136 (paid invoice, ex VAT) | 136 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Pharma Distribution LLC",15,8406.15,6131.3,2274.85,3230.15,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Pharma Distribution LLC",27,17322.15,12630.5,4691.65,7106.15,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1170,37 +1196,37 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; AIR FRCDG→AEDXB / ROA AEDXB→OMMCT
-2. Enquiry logged as opportunity 206
-3. Quote saved: SGP-2026-00151 — 2 legs, 3 charge lines
+2. Enquiry logged as opportunity 368
+3. Quote saved: SGP-2026-00320 — 2 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 275 created
+6. Convert To Shipment: house 494 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hawb_generated (now hawb_generated)
 9. Print House Air Waybill (HAWB): "HAWB" printed, 1450 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Transit declaration)
 13. 3 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → DPRTK → CUSREL → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00357 USD 3240; INV/2026/00358 AED 2530
-17. Customer paid invoice INV/2026/00357 in full (in_payment)
+16. Invoices posted: INV/2026/00645 USD 3240; INV/2026/00646 AED 2530
+17. Customer paid invoice INV/2026/00645 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00151 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00320 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 3920 / 3072.4 / 847.6 | 3920 / 3072.4 / 847.6 | PASS |
 | Quotation | Quote chargeable weight = max(gross, volume x 166.67) | 900 | 900 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 275 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00151-00184 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 494 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00320-00363 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:AIR FRCDG-AEDXB \| on_carriage:ROA AEDXB-OMMCT | main_carriage:[AIR] Air Freight Charles-de-G-Dubai, UAE \| on_carriage:[ROA] Road Freight Dubai, UAE-Muscat | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Package volume from L x W x H x qty | 4.32 | 4.32 | PASS |
@@ -1210,7 +1236,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hawb_generated | hawb_generated | hawb_generated | PASS |
 | Documents | House Air Waybill (HAWB) prints as PDF | PDF from the instance template | "HAWB" printed, 1450 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-12-DEC1 | PASS |
 | Charges | Picking AED on a charge fills the exchange rate | 0.272 | 0.272 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 3 revenue / 3 cost | 3 / 3 | PASS |
@@ -1223,8 +1249,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00357 (USD) untaxed / VAT / total | 3240 / 0 / 3240 | 3240 / 0 / 3240 | PASS |
-| Invoice | Invoice INV/2026/00358 (AED) untaxed / VAT / total | 2500 / 30 / 2530 | 2500 / 30 / 2530 | PASS |
+| Invoice | Invoice INV/2026/00645 (USD) untaxed / VAT / total | 3240 / 0 / 3240 | 3240 / 0 / 3240 | PASS |
+| Invoice | Invoice INV/2026/00646 (AED) untaxed / VAT / total | 2500 / 30 / 2530 | 2500 / 30 / 2530 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 3928.16 | 3928.16 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 3240, 500001 Cr 3240; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -1233,7 +1259,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 847.6 | 847.6 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 3240 (paid invoice, ex VAT) | 3240 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",229,365521.46,271390.65,94130.81,241558.01,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",384,766507.52,572734.35,193773.17,501518.17,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1256,11 +1282,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA CNSHA→AEJEA / ROA AEJEA→AEDXB / AIR AEDXB→GBLHR
-2. Enquiry logged as opportunity 207
-3. Quote saved: SGP-2026-00152 — 3 legs, 3 charge lines
+2. Enquiry logged as opportunity 369
+3. Quote saved: SGP-2026-00321 — 3 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 276 created
+6. Convert To Shipment: house 495 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1270,23 +1296,23 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 13. 3 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00359 USD 1264; INV/2026/00360 AED 400
-17. Customer paid invoice INV/2026/00359 in full (in_payment)
+16. Invoices posted: INV/2026/00647 USD 1264; INV/2026/00648 AED 400
+17. Customer paid invoice INV/2026/00647 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00152 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00321 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 1372.8 / 1004 / 368.8 | 1372.8 / 1004 / 368.8 | PASS |
 | Quotation | Quote W/M = max(CBM, tonnes) | 2.4 | 2.4 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2,3 | 1,2,3 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 276 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00152-00185 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 495 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00321-00364 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA CNSHA-AEJEA \| transshipment:ROA AEJEA-AEDXB \| on_carriage:AIR AEDXB-GBLHR | main_carriage:[SEA] Sea Freight Shanghai Hon-Jebel Ali \| transshipment:[ROA] Road Freight Jebel Ali-Dubai, UAE \| on_carriage:[AIR] Air Freight Dubai, UAE-Heathrow Apt | PASS |
 | Legs | Leg numbers 1..n | 1,2,3 | 1,2,3 | PASS |
 | Weights | Package volume from L x W x H x qty | 2.4 | 2.4 | PASS |
@@ -1306,11 +1332,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 5 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00359 (USD) untaxed / VAT / total | 1264 / 0 / 1264 | 1264 / 0 / 1264 | PASS |
-| Invoice | Invoice INV/2026/00360 (AED) untaxed / VAT / total | 400 / 0 / 400 | 400 / 0 / 400 | PASS |
+| Invoice | Invoice INV/2026/00647 (USD) untaxed / VAT / total | 1264 / 0 / 1264 | 1264 / 0 / 1264 | PASS |
+| Invoice | Invoice INV/2026/00648 (AED) untaxed / VAT / total | 400 / 0 / 400 | 400 / 0 / 400 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 1372.8 | 1372.8 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 1264, 500001 Cr 1120, 500001 Cr 144; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -1319,7 +1345,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 368.8 | 368.8 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 1264 (paid invoice, ex VAT) | 1264 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",230,366894.26,272394.65,94499.61,244798.01,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",385,767880.32,573738.35,194141.97,504758.17,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1342,11 +1368,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→NLRTM / ROA NLRTM→DEHAM
-2. Enquiry logged as opportunity 208
-3. Quote saved: SGP-2026-00153 — 3 legs, 3 charge lines
+2. Enquiry logged as opportunity 370
+3. Quote saved: SGP-2026-00322 — 3 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 277 created
+6. Convert To Shipment: house 496 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1356,22 +1382,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 13. 3 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → ARVDEST → CUSREL → DPRTK → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00361 AED 1300; INV/2026/00362 USD 2400; INV/2026/00363 EUR 950
-17. Customer paid invoice INV/2026/00361 in full (in_payment)
+16. Invoices posted: INV/2026/00649 AED 1300; INV/2026/00650 USD 2400; INV/2026/00651 EUR 950
+17. Customer paid invoice INV/2026/00649 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00153 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00322 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 3774.85 / 2882.4 / 892.45 | 3774.85 / 2882.4 / 892.45 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2,3 | 1,2,3 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 277 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00153-00186 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 496 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00322-00365 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pickup:ROA AEDXB-AEJEA \| main_carriage:SEA AEJEA-NLRTM \| delivery:ROA NLRTM-DEHAM | pickup:[ROA] Road Freight Dubai, UAE-Jebel Ali \| main_carriage:[SEA] Sea Freight Jebel Ali-Rotterdam \| delivery:[ROA] Road Freight Rotterdam-Hamburg | PASS |
 | Legs | Leg numbers 1..n | 1,2,3 | 1,2,3 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 20000 kg / 58 m3 | 20000 kg / 58 m3 | PASS |
@@ -1389,12 +1415,12 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 5 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 3 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 3 invoices (AED, USD, EUR) | 3 invoices | PASS |
-| Invoice | Invoice INV/2026/00361 (AED) untaxed / VAT / total | 1300 / 0 / 1300 | 1300 / 0 / 1300 | PASS |
-| Invoice | Invoice INV/2026/00362 (USD) untaxed / VAT / total | 2400 / 0 / 2400 | 2400 / 0 / 2400 | PASS |
-| Invoice | Invoice INV/2026/00363 (EUR) untaxed / VAT / total | 950 / 0 / 950 | 950 / 0 / 950 | PASS |
+| Invoice | Invoice INV/2026/00649 (AED) untaxed / VAT / total | 1300 / 0 / 1300 | 1300 / 0 / 1300 | PASS |
+| Invoice | Invoice INV/2026/00650 (USD) untaxed / VAT / total | 2400 / 0 / 2400 | 2400 / 0 / 2400 | PASS |
+| Invoice | Invoice INV/2026/00651 (EUR) untaxed / VAT / total | 950 / 0 / 950 | 950 / 0 / 950 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 3774.85 | 3774.85 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 353.6, 500001 Cr 353.6; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -1403,7 +1429,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 892.45 | 892.45 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 353.6 (paid invoice, ex VAT) | 353.6 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",231,370669.11,275277.05,95392.06,246062.01,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",386,771655.17,576620.75,195034.42,506022.17,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1426,11 +1452,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA SARUH→SADMM / SEA SADMM→AEJEA / ROA AEJEA→AEDXB / AIR AEDXB→GBLHR
-2. Enquiry logged as opportunity 209
-3. Quote saved: SGP-2026-00154 — 4 legs, 4 charge lines
+2. Enquiry logged as opportunity 371
+3. Quote saved: SGP-2026-00323 — 4 legs, 4 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 278 created
+6. Convert To Shipment: house 497 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 4 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1440,23 +1466,23 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 13. 4 revenue and 4 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00364 AED 3050; INV/2026/00365 USD 6820.8
-17. Customer paid invoice INV/2026/00364 in full (in_payment)
+16. Invoices posted: INV/2026/00652 AED 3050; INV/2026/00653 USD 6820.8
+17. Customer paid invoice INV/2026/00652 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00154 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00323 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 7650.4 / 5826.88 / 1823.52 | 7650.4 / 5826.88 / 1823.52 | PASS |
 | Quotation | Quote W/M = max(CBM, tonnes) | 10.56 | 10.56 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2,3,4 | 1,2,3,4 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 278 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00154-00187 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 497 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00323-00366 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pickup:ROA SARUH-SADMM \| main_carriage:SEA SADMM-AEJEA \| transshipment:ROA AEJEA-AEDXB \| on_carriage:AIR AEDXB-GBLHR | pickup:[ROA] Road Freight Riyadh-Ad Dammam \| main_carriage:[SEA] Sea Freight Ad Dammam-Jebel Ali \| transshipment:[ROA] Road Freight Jebel Ali-Dubai, UAE \| on_carriage:[AIR] Air Freight Dubai, UAE-Heathrow Apt | PASS |
 | Legs | Leg numbers 1..n | 1,2,3,4 | 1,2,3,4 | PASS |
 | Weights | Package volume from L x W x H x qty | 10.56 | 10.56 | PASS |
@@ -1476,11 +1502,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 8 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (AED, USD) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00364 (AED) untaxed / VAT / total | 3050 / 0 / 3050 | 3050 / 0 / 3050 | PASS |
-| Invoice | Invoice INV/2026/00365 (USD) untaxed / VAT / total | 6820.8 / 0 / 6820.8 | 6820.8 / 0 / 6820.8 | PASS |
+| Invoice | Invoice INV/2026/00652 (AED) untaxed / VAT / total | 3050 / 0 / 3050 | 3050 / 0 / 3050 | PASS |
+| Invoice | Invoice INV/2026/00653 (USD) untaxed / VAT / total | 6820.8 / 0 / 6820.8 | 6820.8 / 0 / 6820.8 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 7650.4 | 7650.4 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 829.6, 500001 Cr 122.4, 500001 Cr 707.2; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 4 bill(s) | 4 bill(s) | PASS |
@@ -1489,7 +1515,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 1823.52 | 1823.52 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 829.6 (paid invoice, ex VAT) | 829.6 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",232,378319.51,281103.93,97215.58,246415.61,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",387,779305.57,582447.63,196857.94,506375.77,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1512,11 +1538,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AESHJ→AEDXB / AIR AEDXB→SGSIN / SEA SGSIN→NLRTM / ROA NLRTM→DEHAM
-2. Enquiry logged as opportunity 210
-3. Quote saved: SGP-2026-00155 — 4 legs, 4 charge lines
+2. Enquiry logged as opportunity 372
+3. Quote saved: SGP-2026-00324 — 4 legs, 4 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 279 created
+6. Convert To Shipment: house 498 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 4 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1526,23 +1552,23 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 13. 4 revenue and 4 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00366 AED 400; INV/2026/00367 USD 3650; INV/2026/00368 EUR 480
-17. Customer paid invoice INV/2026/00366 in full (in_payment)
+16. Invoices posted: INV/2026/00654 AED 400; INV/2026/00655 USD 3650; INV/2026/00656 EUR 480
+17. Customer paid invoice INV/2026/00654 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00155 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00324 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 4274.8 / 3263.16 / 1011.64 | 4274.8 / 3263.16 / 1011.64 | PASS |
 | Quotation | Quote W/M = max(CBM, tonnes) | 5 | 5 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2,3,4 | 1,2,3,4 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 279 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00155-00188 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 498 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00324-00367 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pickup:ROA AESHJ-AEDXB \| pre_carriage:AIR AEDXB-SGSIN \| main_carriage:SEA SGSIN-NLRTM \| delivery:ROA NLRTM-DEHAM | pickup:[ROA] Road Freight Sharjah-Dubai, UAE \| pre_carriage:[AIR] Air Freight Dubai, UAE-Singapore \| main_carriage:[SEA] Sea Freight Singapore-Rotterdam \| delivery:[ROA] Road Freight Rotterdam-Hamburg | PASS |
 | Legs | Leg numbers 1..n | 1,2,3,4 | 1,2,3,4 | PASS |
 | Weights | Package volume from L x W x H x qty | 5 | 5 | PASS |
@@ -1562,12 +1588,12 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 8 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 7 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 3 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 3 invoices (AED, USD, EUR) | 3 invoices | PASS |
-| Invoice | Invoice INV/2026/00366 (AED) untaxed / VAT / total | 400 / 0 / 400 | 400 / 0 / 400 | PASS |
-| Invoice | Invoice INV/2026/00367 (USD) untaxed / VAT / total | 3650 / 0 / 3650 | 3650 / 0 / 3650 | PASS |
-| Invoice | Invoice INV/2026/00368 (EUR) untaxed / VAT / total | 480 / 0 / 480 | 480 / 0 / 480 | PASS |
+| Invoice | Invoice INV/2026/00654 (AED) untaxed / VAT / total | 400 / 0 / 400 | 400 / 0 / 400 | PASS |
+| Invoice | Invoice INV/2026/00655 (USD) untaxed / VAT / total | 3650 / 0 / 3650 | 3650 / 0 / 3650 | PASS |
+| Invoice | Invoice INV/2026/00656 (EUR) untaxed / VAT / total | 480 / 0 / 480 | 480 / 0 / 480 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 4274.8 | 4274.8 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 108.8, 500001 Cr 108.8; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 4 bill(s) | 4 bill(s) | PASS |
@@ -1576,7 +1602,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 1011.64 | 1011.64 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 108.8 (paid invoice, ex VAT) | 108.8 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",233,382594.31,284367.09,98227.22,247245.21,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",388,783580.37,585710.79,197869.58,507205.37,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1599,11 +1625,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; ROA AEDXB→AEJEA / SEA AEJEA→SGSIN / SEA SGSIN→CNSHA
-2. Enquiry logged as opportunity 211
-3. Quote saved: SGP-2026-00156 — 3 legs, 3 charge lines
+2. Enquiry logged as opportunity 373
+3. Quote saved: SGP-2026-00325 — 3 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 280 created
+6. Convert To Shipment: house 499 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 3 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1613,22 +1639,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 13. 3 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → CNPKUPTK → DPRORG → DSGVSTRN → DPRTRN → ARVDEST → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00369 AED 1300; INV/2026/00370 USD 2200
-17. Customer paid invoice INV/2026/00369 in full (in_payment)
+16. Invoices posted: INV/2026/00657 AED 1300; INV/2026/00658 USD 2200
+17. Customer paid invoice INV/2026/00657 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00156 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00325 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 2553.6 / 1928.4 / 625.2 | 2553.6 / 1928.4 / 625.2 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2,3 | 1,2,3 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 280 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00156-00189 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 499 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00325-00368 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | pickup:ROA AEDXB-AEJEA \| main_carriage:SEA AEJEA-SGSIN \| transshipment:SEA SGSIN-CNSHA | pickup:[ROA] Road Freight Dubai, UAE-Jebel Ali \| main_carriage:[SEA] Sea Freight Jebel Ali-Singapore \| transshipment:[SEA] Sea Freight Singapore-Shanghai Hon | PASS |
 | Legs | Leg numbers 1..n | 1,2,3 | 1,2,3 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 14000 kg / 62 m3 | 14000 kg / 62 m3 | PASS |
@@ -1646,11 +1672,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Arrival milestone puts the job Arrived | arrived | arrived | PASS |
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
-| Milestones | Fetch Milestones (from the route legs) | milestones built | 6 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
+| Milestones | Fetch Milestones (from the route legs) | milestones built | 5 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (AED, USD) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00369 (AED) untaxed / VAT / total | 1300 / 0 / 1300 | 1300 / 0 / 1300 | PASS |
-| Invoice | Invoice INV/2026/00370 (USD) untaxed / VAT / total | 2200 / 0 / 2200 | 2200 / 0 / 2200 | PASS |
+| Invoice | Invoice INV/2026/00657 (AED) untaxed / VAT / total | 1300 / 0 / 1300 | 1300 / 0 / 1300 | PASS |
+| Invoice | Invoice INV/2026/00658 (USD) untaxed / VAT / total | 2200 / 0 / 2200 | 2200 / 0 / 2200 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 2553.6 | 2553.6 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 353.6, 500001 Cr 353.6; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -1659,7 +1685,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 625.2 | 625.2 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 353.6 (paid invoice, ex VAT) | 353.6 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",234,385147.91,286295.49,98852.42,247354.01,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",389,786133.97,587639.19,198494.78,507314.17,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1693,11 +1719,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. [Sea] Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA
-2. [Sea] Enquiry logged as opportunity 212
-3. [Sea] Quote saved: SGP-2026-00157 — 1 legs, 2 charge lines
+2. [Sea] Enquiry logged as opportunity 374
+3. [Sea] Quote saved: SGP-2026-00326 — 1 legs, 2 charge lines
 4. [Sea] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. [Sea] Customer acceptance recorded with Change Status -> accept (accept)
-6. [Sea] Convert To Shipment: house 281 created
+6. [Sea] Convert To Shipment: house 500 created
 7. [Sea] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. [Sea] Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. [Sea] Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1705,14 +1731,14 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 11. [Sea] 2 revenue and 2 cost charges came from the quote on conversion
 12. [Sea] Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV
 13. [Sea] Workaround: status set with Change Status to completed
-14. [Sea] Invoices posted: INV/2026/00371 USD 1950
-15. [Sea] Customer paid invoice INV/2026/00371 in full (in_payment)
+14. [Sea] Invoices posted: INV/2026/00659 USD 1950
+15. [Sea] Customer paid invoice INV/2026/00659 in full (in_payment)
 16. [Air] Customer E2E-QA-Pharma Distribution LLC; AIR AEDXB→GBLHR
-17. [Air] Enquiry logged as opportunity 213
-18. [Air] Quote saved: SGP-2026-00158 — 1 legs, 2 charge lines
+17. [Air] Enquiry logged as opportunity 375
+18. [Air] Quote saved: SGP-2026-00327 — 1 legs, 2 charge lines
 19. [Air] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 20. [Air] Customer acceptance recorded with Change Status -> accept (accept)
-21. [Air] Convert To Shipment: house 282 created
+21. [Air] Convert To Shipment: house 501 created
 22. [Air] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 23. [Air] Change Status: booked → confirmed → hawb_generated (now hawb_generated)
 24. [Air] Print House Air Waybill (HAWB): "HAWB" printed, 1450 KB PDF
@@ -1720,14 +1746,14 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 26. [Air] 2 revenue and 2 cost charges came from the quote on conversion
 27. [Air] Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV
 28. [Air] Workaround: status set with Change Status to completed
-29. [Air] Invoices posted: INV/2026/00372 USD 510
-30. [Air] Customer paid invoice INV/2026/00372 in full (in_payment)
+29. [Air] Invoices posted: INV/2026/00660 USD 510
+30. [Air] Customer paid invoice INV/2026/00660 in full (in_payment)
 31. [Road] Customer E2E-QA-Gulf Trading LLC; ROA AEJEA→AEAUH
-32. [Road] Enquiry logged as opportunity 214
-33. [Road] Quote saved: SGP-2026-00159 — 1 legs, 2 charge lines
+32. [Road] Enquiry logged as opportunity 376
+33. [Road] Quote saved: SGP-2026-00328 — 1 legs, 2 charge lines
 34. [Road] Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 35. [Road] Customer acceptance recorded with Change Status -> accept (accept)
-36. [Road] Convert To Shipment: house 283 created
+36. [Road] Convert To Shipment: house 502 created
 37. [Road] Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 38. [Road] Change Status: booked → confirmed → hlr_generated (now hlr_generated)
 39. [Road] Print CMR / House Lorry Receipt: "CMR / Lorry Receipt" printed, 4 KB PDF
@@ -1735,22 +1761,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 41. [Road] 2 revenue and 1 cost charges came from the quote on conversion
 42. [Road] Milestones recorded leg by leg: BKNGCONFM → DPRTK → CRGDLV
 43. [Road] Workaround: status set with Change Status to completed
-44. [Road] Invoices posted: INV/2026/00373 AED 3045
-45. [Road] Customer paid invoice INV/2026/00373 in full (in_payment)
+44. [Road] Invoices posted: INV/2026/00661 AED 3045
+45. [Road] Customer paid invoice INV/2026/00661 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | [Sea] Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | [Sea] Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00157 | PASS |
+| Quotation | [Sea] Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00326 | PASS |
 | Quotation | [Sea] Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | [Sea] Quote estimated revenue / cost / profit (company currency) | 1950 / 1400 / 550 | 1950 / 1400 / 550 | PASS |
 | Quotation | [Sea] Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | [Sea] Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | [Sea] Quote reaches Accepted | accept | accept | PASS |
-| Booking | [Sea] Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 281 | PASS |
-| Job file | [Sea] Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00157-00190 | PASS |
+| Booking | [Sea] Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 500 | PASS |
+| Job file | [Sea] Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00326-00369 | PASS |
 | Legs | [Sea] Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-INNSA | main_carriage:[SEA] Sea Freight Jebel Ali-Jawaharlal N | PASS |
 | Legs | [Sea] Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | [Sea] Job gross weight / volume rolled up from cargo lines | 12000 kg / 25 m3 | 12000 kg / 25 m3 | PASS |
@@ -1767,7 +1793,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | [Sea] Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | [Sea] Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | [Sea] Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | [Sea] Invoice INV/2026/00371 (USD) untaxed / VAT / total | 1950 / 0 / 1950 | 1950 / 0 / 1950 | PASS |
+| Invoice | [Sea] Invoice INV/2026/00659 (USD) untaxed / VAT / total | 1950 / 0 / 1950 | 1950 / 0 / 1950 | PASS |
 | Invoice | [Sea] Invoices in company currency (USD) incl. VAT and conversion | 1950 | 1950 | PASS |
 | Ledger | [Sea] Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 1950, 500001 Cr 350, 500001 Cr 1600; balance 0 | PASS |
 | Bills | [Sea] Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -1776,7 +1802,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | [Sea] Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 550 | 550 | PASS |
 | Payment | [Sea] Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | [Sea] Job received revenue after payment | 1950 (paid invoice, ex VAT) | 1950 | PASS |
-| Reports | [Sea] Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",235,387097.91,287695.49,99402.42,247707.61,0] | PASS |
+| Reports | [Sea] Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",390,788083.97,589039.19,199044.78,507667.77,0] | PASS |
 | Reports | [Sea] Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | [Sea] Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | [Sea] Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1785,15 +1811,15 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Roles | [Sea] Salesman can open the quote | allowed | allowed | PASS |
 | Validation | [Sea] Hazardous job without UN number / class is rejected | rejected with a message | Dangerous goods: enter the UN number and the hazard class before saving. | PASS |
 | Enquiry | [Air] Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | [Air] Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00158 | PASS |
+| Quotation | [Air] Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00327 | PASS |
 | Quotation | [Air] Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | [Air] Quote estimated revenue / cost / profit (company currency) | 510 / 368 / 142 | 510 / 368 / 142 | PASS |
 | Quotation | [Air] Quote chargeable weight = max(gross, volume x 166.67) | 60 | 60 | PASS |
 | Quotation | [Air] Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | [Air] Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | [Air] Quote reaches Accepted | accept | accept | PASS |
-| Booking | [Air] Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 282 | PASS |
-| Job file | [Air] Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00158-00191 | PASS |
+| Booking | [Air] Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 501 | PASS |
+| Job file | [Air] Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | AIR-SGP-2026-00327-00370 | PASS |
 | Legs | [Air] Every leg stored under the one job, in order, with its mode | main_carriage:AIR AEDXB-GBLHR | main_carriage:[AIR] Air Freight Dubai, UAE-Heathrow Apt | PASS |
 | Legs | [Air] Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | [Air] Package volume from L x W x H x qty | 0.192 | 0.192 | PASS |
@@ -1812,7 +1838,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | [Air] Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | [Air] Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | [Air] Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | [Air] Invoice INV/2026/00372 (USD) untaxed / VAT / total | 510 / 0 / 510 | 510 / 0 / 510 | PASS |
+| Invoice | [Air] Invoice INV/2026/00660 (USD) untaxed / VAT / total | 510 / 0 / 510 | 510 / 0 / 510 | PASS |
 | Invoice | [Air] Invoices in company currency (USD) incl. VAT and conversion | 510 | 510 | PASS |
 | Ledger | [Air] Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 510, 500001 Cr 120, 500001 Cr 390; balance 0 | PASS |
 | Bills | [Air] Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -1821,7 +1847,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | [Air] Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 142 | 142 | PASS |
 | Payment | [Air] Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | [Air] Job received revenue after payment | 510 (paid invoice, ex VAT) | 510 | PASS |
-| Reports | [Air] Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Pharma Distribution LLC",16,8916.15,6499.3,2416.85,3366.15,0] | PASS |
+| Reports | [Air] Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Pharma Distribution LLC",28,17832.15,12998.5,4833.65,7242.15,0] | PASS |
 | Reports | [Air] Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | [Air] Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | [Air] Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1829,14 +1855,14 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Roles | [Air] Billing user cannot change operational data | denied | denied | PASS |
 | Roles | [Air] Salesman can open the quote | allowed | allowed | PASS |
 | Enquiry | [Road] Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | [Road] Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00159 | PASS |
+| Quotation | [Road] Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00328 | PASS |
 | Quotation | [Road] Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | [Road] Quote estimated revenue / cost / profit (company currency) | 788.8 / 489.6 / 299.2 | 788.8 / 489.6 / 299.2 | PASS |
 | Quotation | [Road] Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | [Road] Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | [Road] Quote reaches Accepted | accept | accept | PASS |
-| Booking | [Road] Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 283 | PASS |
-| Job file | [Road] Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00159-00192 | PASS |
+| Booking | [Road] Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 502 | PASS |
+| Job file | [Road] Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | ROA-SGP-2026-00328-00371 | PASS |
 | Legs | [Road] Every leg stored under the one job, in order, with its mode | main_carriage:ROA AEJEA-AEAUH | main_carriage:[ROA] Road Freight Jebel Ali-Abu Dhabi | PASS |
 | Legs | [Road] Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | [Road] Package volume from L x W x H x qty | 14.4 | 14.4 | PASS |
@@ -1853,7 +1879,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | [Road] Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | [Road] Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | [Road] Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | [Road] Invoice INV/2026/00373 (AED) untaxed / VAT / total | 2900 / 145 / 3045 | 2900 / 145 / 3045 | PASS |
+| Invoice | [Road] Invoice INV/2026/00661 (AED) untaxed / VAT / total | 2900 / 145 / 3045 | 2900 / 145 / 3045 | PASS |
 | Invoice | [Road] Invoices in company currency (USD) incl. VAT and conversion | 828.24 | 828.24 | PASS |
 | Ledger | [Road] Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 828.24, 201017 Cr 39.44, 500001 Cr 136, 500001 Cr 652.8; balance 0 | PASS |
 | Bills | [Road] Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -1862,7 +1888,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | [Road] Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 299.2 | 299.2 | PASS |
 | Payment | [Road] Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | [Road] Job received revenue after payment | 788.8 (paid invoice, ex VAT) | 788.8 | PASS |
-| Reports | [Road] Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",236,387886.71,288185.09,99701.62,249657.61,0] | PASS |
+| Reports | [Road] Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",391,788872.77,589528.79,199343.98,509617.77,0] | PASS |
 | Reports | [Road] Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | [Road] Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | [Road] Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1885,11 +1911,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA NLRTM→AEJEA
-2. Enquiry logged as opportunity 215
-3. Quote saved: SGP-2026-00160 — 1 legs, 3 charge lines
+2. Enquiry logged as opportunity 377
+3. Quote saved: SGP-2026-00329 — 1 legs, 3 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 284 created
+6. Convert To Shipment: house 503 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1898,22 +1924,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 12. 3 revenue and 3 cost charges came from the quote on conversion
 13. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV
 14. Workaround: status set with Change Status to completed
-15. Invoices posted: INV/2026/00374 USD 3455; INV/2026/00375 AED 472.5
-16. Customer paid invoice INV/2026/00374 in full (in_payment)
+15. Invoices posted: INV/2026/00662 USD 3455; INV/2026/00663 AED 472.5
+16. Customer paid invoice INV/2026/00662 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00160 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00329 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 3577.4 / 2748 / 829.4 | 3577.4 / 2748 / 829.4 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 284 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00160-00193 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 503 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00329-00372 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA NLRTM-AEJEA | main_carriage:[SEA] Sea Freight Rotterdam-Jebel Ali | PASS |
 | Legs | Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 22000 kg / 58 m3 | 22000 kg / 58 m3 | PASS |
@@ -1933,8 +1959,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 2 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 2 invoices (USD, AED) | 2 invoices | PASS |
-| Invoice | Invoice INV/2026/00374 (USD) untaxed / VAT / total | 3455 / 0 / 3455 | 3455 / 0 / 3455 | PASS |
-| Invoice | Invoice INV/2026/00375 (AED) untaxed / VAT / total | 450 / 22.5 / 472.5 | 450 / 22.5 / 472.5 | PASS |
+| Invoice | Invoice INV/2026/00662 (USD) untaxed / VAT / total | 3455 / 0 / 3455 | 3455 / 0 / 3455 | PASS |
+| Invoice | Invoice INV/2026/00663 (AED) untaxed / VAT / total | 450 / 22.5 / 472.5 | 450 / 22.5 / 472.5 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 3583.52 | 3583.52 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 3455, 500001 Cr 255, 500001 Cr 3200; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 2 bill(s) | 2 bill(s) | PASS |
@@ -1943,7 +1969,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 829.4 | 829.4 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 3455 (paid invoice, ex VAT) | 3455 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",237,391464.11,290933.09,100531.02,250446.41,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",392,792450.17,592276.79,200173.38,510406.57,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -1968,11 +1994,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→DEHAM
-2. Enquiry logged as opportunity 216
-3. Quote saved: SGP-2026-00161 — 1 legs, 2 charge lines
+2. Enquiry logged as opportunity 378
+3. Quote saved: SGP-2026-00330 — 1 legs, 2 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 285 created
+6. Convert To Shipment: house 504 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -1981,22 +2007,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 12. 2 revenue and 2 cost charges came from the quote on conversion
 13. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV
 14. Workaround: status set with Change Status to completed
-15. Invoices posted: INV/2026/00376 USD 5700
-16. Customer paid invoice INV/2026/00376 in full (in_payment)
+15. Invoices posted: INV/2026/00664 USD 5700
+16. Customer paid invoice INV/2026/00664 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00161 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00330 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 5700 / 4350 / 1350 | 5700 / 4350 / 1350 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 285 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00161-00194 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 504 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00330-00373 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-DEHAM | main_carriage:[SEA] Sea Freight Jebel Ali-Hamburg | PASS |
 | Legs | Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 28000 kg / 40 m3 | 28000 kg / 40 m3 | PASS |
@@ -2014,7 +2040,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | Invoice INV/2026/00376 (USD) untaxed / VAT / total | 5700 / 0 / 5700 | 5700 / 0 / 5700 | PASS |
+| Invoice | Invoice INV/2026/00664 (USD) untaxed / VAT / total | 5700 / 0 / 5700 | 5700 / 0 / 5700 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 5700 | 5700 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 5700, 500001 Cr 900, 500001 Cr 4800; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -2023,7 +2049,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 1350 | 1350 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 5700 (paid invoice, ex VAT) | 5700 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",238,397164.11,295283.09,101881.02,253901.41,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",393,798150.17,596626.79,201523.38,513861.57,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 2 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -2053,11 +2079,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. House 1: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA
-2. House 1: Enquiry logged as opportunity 217
-3. House 1: Quote saved: SGP-2026-00162 — 1 legs, 1 charge lines
+2. House 1: Enquiry logged as opportunity 379
+3. House 1: Quote saved: SGP-2026-00331 — 1 legs, 1 charge lines
 4. House 1: Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. House 1: Customer acceptance recorded with Change Status -> accept (accept)
-6. House 1: Convert To Shipment: house 286 created
+6. House 1: Convert To Shipment: house 505 created
 7. House 1: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. House 1: Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. House 1: Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -2066,10 +2092,10 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 12. House 1: 1 revenue and 1 cost charges entered (cost per leg vendor: E2E-QA-Ocean Line LLC)
 13. House 1: Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV
 14. House 1: Workaround: status set with Change Status to completed
-15. House 1: Invoices posted: INV/2026/00377 USD 3600
-16. House 1: Customer paid invoice INV/2026/00377 in full (in_payment)
+15. House 1: Invoices posted: INV/2026/00665 USD 3600
+16. House 1: Customer paid invoice INV/2026/00665 in full (in_payment)
 17. House 2: Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA
-18. House 2: Convert To Shipment: house 287 created
+18. House 2: Convert To Shipment: house 506 created
 19. House 2: Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 20. House 2: Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 21. House 2: Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -2078,22 +2104,22 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 24. House 2: 1 revenue and 1 cost charges entered (cost per leg vendor: E2E-QA-Ocean Line LLC)
 25. House 2: Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CRGDLV
 26. House 2: Workaround: status set with Change Status to completed
-27. House 2: Invoices posted: INV/2026/00378 USD 3600
-28. House 2: Customer paid invoice INV/2026/00378 in full (in_payment)
+27. House 2: Invoices posted: INV/2026/00666 USD 3600
+28. House 2: Customer paid invoice INV/2026/00666 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | House 1: Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | House 1: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00162 | PASS |
+| Quotation | House 1: Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00331 | PASS |
 | Quotation | House 1: Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | House 1: Quote estimated revenue / cost / profit (company currency) | 7200 / 5400 / 1800 | 7200 / 5400 / 1800 | PASS |
 | Quotation | House 1: Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | House 1: Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | House 1: Quote reaches Accepted | accept | accept | PASS |
-| Booking | House 1: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 286 | PASS |
-| Job file | House 1: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00162-00195 | PASS |
+| Booking | House 1: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 505 | PASS |
+| Job file | House 1: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00331-00374 | PASS |
 | Legs | House 1: Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-INNSA | main_carriage:[SEA] Sea Freight Jebel Ali-Jawaharlal N | PASS |
 | Legs | House 1: Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | House 1: Job gross weight / volume rolled up from cargo lines | 24000 kg / 110 m3 | 24000 kg / 110 m3 | PASS |
@@ -2109,7 +2135,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | House 1: Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | House 1: Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | House 1: Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | House 1: Invoice INV/2026/00377 (USD) untaxed / VAT / total | 3600 / 0 / 3600 | 3600 / 0 / 3600 | PASS |
+| Invoice | House 1: Invoice INV/2026/00665 (USD) untaxed / VAT / total | 3600 / 0 / 3600 | 3600 / 0 / 3600 | PASS |
 | Invoice | House 1: Invoices in company currency (USD) incl. VAT and conversion | 3600 | 3600 | PASS |
 | Ledger | House 1: Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 3600, 500001 Cr 3600; balance 0 | PASS |
 | Bills | House 1: Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -2118,15 +2144,15 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | House 1: Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 900 | 900 | PASS |
 | Payment | House 1: Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | House 1: Job received revenue after payment | 3600 (paid invoice, ex VAT) | 3600 | PASS |
-| Reports | House 1: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",239,400764.11,297983.09,102781.02,259601.41,0] | PASS |
+| Reports | House 1: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",394,801750.17,599326.79,202423.38,519561.57,0] | PASS |
 | Reports | House 1: Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | House 1: Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | House 1: Operation Manager can edit the job | allowed | allowed | PASS |
 | Roles | House 1: Billing user can open the job (to invoice it) | allowed | allowed | PASS |
 | Roles | House 1: Billing user cannot change operational data | denied | denied | PASS |
 | Roles | House 1: Salesman can open the quote | allowed | allowed | PASS |
-| Booking | House 2: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 287 | PASS |
-| Job file | House 2: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00162-00196 | PASS |
+| Booking | House 2: Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 506 | PASS |
+| Job file | House 2: Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00331-00375 | PASS |
 | Legs | House 2: Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-INNSA | main_carriage:[SEA] Sea Freight Jebel Ali-Jawaharlal N | PASS |
 | Legs | House 2: Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | House 2: Job gross weight / volume rolled up from cargo lines | 24000 kg / 110 m3 | 24000 kg / 110 m3 | PASS |
@@ -2142,7 +2168,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | House 2: Delivery milestone completes the job | completed | completed | PASS |
 | Milestones | House 2: Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | House 2: Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | House 2: Invoice INV/2026/00378 (USD) untaxed / VAT / total | 3600 / 0 / 3600 | 3600 / 0 / 3600 | PASS |
+| Invoice | House 2: Invoice INV/2026/00666 (USD) untaxed / VAT / total | 3600 / 0 / 3600 | 3600 / 0 / 3600 | PASS |
 | Invoice | House 2: Invoices in company currency (USD) incl. VAT and conversion | 3600 | 3600 | PASS |
 | Ledger | House 2: Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 3600, 500001 Cr 3600; balance 0 | PASS |
 | Bills | House 2: Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -2151,7 +2177,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | House 2: Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 900 | 900 | PASS |
 | Payment | House 2: Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | House 2: Job received revenue after payment | 3600 (paid invoice, ex VAT) | 3600 | PASS |
-| Reports | House 2: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",240,404364.11,300683.09,103681.02,263201.41,0] | PASS |
+| Reports | House 2: Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",395,805350.17,602026.79,203323.38,523161.57,0] | PASS |
 | Reports | House 2: Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | House 2: Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | House 2: Operation Manager can edit the job | allowed | allowed | PASS |
@@ -2176,36 +2202,36 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA DEHAM→AEJEA / ROA AEJEA→AEDXB
-2. Enquiry logged as opportunity 218
-3. Quote saved: SGP-2026-00163 — 2 legs, 4 charge lines
+2. Enquiry logged as opportunity 380
+3. Quote saved: SGP-2026-00332 — 2 legs, 4 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 288 created
+6. Convert To Shipment: house 507 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 2 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
 10. Print Packing list: "Packing List" printed, 3 KB PDF
-11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 4 KB PDF
+11. Print Leg documents for multimodal legs (FCR / through B/L): "FCR / Multimodal Transport Document" printed, 5 KB PDF
 12. Customs: 1 declaration(s) recorded (Import declaration (bill of entry))
 13. 4 revenue and 3 cost charges came from the quote on conversion
 14. Milestones recorded leg by leg: BKNGCONFM → DPRORG → ARVDEST → CUSREL → CRGDLV
 15. Workaround: status set with Change Status to completed
-16. Invoices posted: INV/2026/00379 EUR 2200; INV/2026/00380 USD 300; INV/2026/00381 AED 1372.5
-17. Customer paid invoice INV/2026/00379 in full (in_payment)
+16. Invoices posted: INV/2026/00667 EUR 2200; INV/2026/00668 USD 300; INV/2026/00669 AED 1372.5
+17. Customer paid invoice INV/2026/00667 in full (in_payment)
 
 **Expected vs actual**
 
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00163 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00332 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 3032.2 / 2018.55 / 1013.65 | 3032.2 / 2018.55 / 1013.65 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1,2 | 1,2 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 288 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00163-00197 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 507 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00332-00376 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA DEHAM-AEJEA \| delivery:ROA AEJEA-AEDXB | main_carriage:[SEA] Sea Freight Hamburg-Jebel Ali \| delivery:[ROA] Road Freight Jebel Ali-Dubai, UAE | PASS |
 | Legs | Leg numbers 1..n | 1,2 | 1,2 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 16000 kg / 70 m3 | 16000 kg / 70 m3 | PASS |
@@ -2213,7 +2239,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Documents | Job moved to hbl_generated | hbl_generated | hbl_generated | PASS |
 | Documents | House Bill of Lading prints as PDF | PDF from the instance template | "Bill Of Lading" printed, 1452 KB PDF | PASS |
 | Documents | Packing list prints as PDF | PDF from the instance template | "Packing List" printed, 3 KB PDF | PASS |
-| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 4 KB PDF | PASS |
+| Documents | Leg documents for multimodal legs (FCR / through B/L) prints as PDF | PDF from the instance template | "FCR / Multimodal Transport Document" printed, 5 KB PDF | PASS |
 | Customs | Customs declaration and documents saved on the job | 1 document(s), DEC1 | 1 document(s), E2E-QA-22-DEC1 | PASS |
 | Charges | Picking EUR on a charge fills the exchange rate | 1.075 | 1.075 | PASS |
 | Charges | Convert To Shipment copies the quote charges | 4 revenue / 3 cost | 4 / 3 | PASS |
@@ -2226,9 +2252,9 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 4 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 3 invoice(s) | PASS |
 | Invoice | Charges in several currencies: one invoice per charge currency, as on the live instance | 3 invoices (EUR, USD, AED) | 3 invoices | PASS |
-| Invoice | Invoice INV/2026/00379 (EUR) untaxed / VAT / total | 2200 / 0 / 2200 | 2200 / 0 / 2200 | PASS |
-| Invoice | Invoice INV/2026/00380 (USD) untaxed / VAT / total | 300 / 0 / 300 | 300 / 0 / 300 | PASS |
-| Invoice | Invoice INV/2026/00381 (AED) untaxed / VAT / total | 1350 / 22.5 / 1372.5 | 1350 / 22.5 / 1372.5 | PASS |
+| Invoice | Invoice INV/2026/00667 (EUR) untaxed / VAT / total | 2200 / 0 / 2200 | 2200 / 0 / 2200 | PASS |
+| Invoice | Invoice INV/2026/00668 (USD) untaxed / VAT / total | 300 / 0 / 300 | 300 / 0 / 300 | PASS |
+| Invoice | Invoice INV/2026/00669 (AED) untaxed / VAT / total | 1350 / 22.5 / 1372.5 | 1350 / 22.5 / 1372.5 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 3038.32 | 3038.32 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 2365, 500001 Cr 2365; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 3 bill(s) | 3 bill(s) | PASS |
@@ -2237,7 +2263,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 1013.65 | 1013.65 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 2365 (paid invoice, ex VAT) | 2365 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",241,407396.31,302701.64,104694.67,266801.41,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",396,808382.37,604045.34,204337.03,526761.57,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
@@ -2260,11 +2286,11 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 **Steps performed**
 
 1. Customer E2E-QA-Gulf Trading LLC; SEA AEJEA→INNSA
-2. Enquiry logged as opportunity 219
-3. Quote saved: SGP-2026-00164 — 1 legs, 1 charge lines
+2. Enquiry logged as opportunity 381
+3. Quote saved: SGP-2026-00333 — 1 legs, 1 charge lines
 4. Approval buttons: action_send_quote_internal_approval ok; approve_quote_internal_team ok; action_option_publish_confirm_wizard ok
 5. Customer acceptance recorded with Change Status -> accept (accept)
-6. Convert To Shipment: house 289 created
+6. Convert To Shipment: house 508 created
 7. Converted job completed with shipper / consignee, cargo lines and dates; 1 legs came from the quote
 8. Change Status: booked → confirmed → hbl_generated (now hbl_generated)
 9. Print House Bill of Lading: "Bill Of Lading" printed, 1452 KB PDF
@@ -2272,8 +2298,8 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 11. 1 revenue and 1 cost charges came from the quote on conversion
 12. Milestones recorded leg by leg: BKNGCONFM → DPRORG
 13. Workaround: status set with Change Status to in_transit
-14. Invoices posted: INV/2026/00382 USD 1400
-15. Customer paid invoice INV/2026/00382 in full (in_payment)
+14. Invoices posted: INV/2026/00670 USD 1400
+15. Customer paid invoice INV/2026/00670 in full (in_payment)
 16. Amended mid-transit: vessel voyage 636W -> 638W (roll-over), ETA +4 days
 17. Cancel requested while in transit, with a posted invoice
 
@@ -2282,14 +2308,14 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Area | Check | Expected | Actual | Result |
 |---|---|---|---|---|
 | Enquiry | Create Quote from the opportunity | quote opened, prefilled from the enquiry | ok | PASS |
-| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00164 | PASS |
+| Quotation | Quote number assigned | e.g. QT/2026/00001 | SGP-2026-00333 | PASS |
 | Quotation | Charge line totals = quantity x rate | all lines | all lines | PASS |
 | Quotation | Quote estimated revenue / cost / profit (company currency) | 1400 / 1050 / 350 | 1400 / 1050 / 350 | PASS |
 | Quotation | Quote route legs numbered 1..n | 1 | 1 | PASS |
 | Quotation | Send for Approval / Approve / Publish Quote work | quote approved and sent | all ok | PASS |
 | Quotation | Quote reaches Accepted | accept | accept | PASS |
-| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 289 | PASS |
-| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00164-00198 | PASS |
+| Booking | Convert To Shipment creates the booking from the quote | house shipment linked to quote | house 508 | PASS |
+| Job file | Job / booking number assigned | e.g. HBL-SEA-EXP/2026/00001 | SEA-SGP-2026-00333-00377 | PASS |
 | Legs | Every leg stored under the one job, in order, with its mode | main_carriage:SEA AEJEA-INNSA | main_carriage:[SEA] Sea Freight Jebel Ali-Jawaharlal N | PASS |
 | Legs | Leg numbers 1..n | 1 | 1 | PASS |
 | Weights | Job gross weight / volume rolled up from cargo lines | 15000 kg / 26 m3 | 15000 kg / 26 m3 | PASS |
@@ -2304,7 +2330,7 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Milestones | Departure milestone puts the job In Transit | in_transit | in_transit | PASS |
 | Milestones | Fetch Milestones (from the route legs) | milestones built | 2 milestone(s) added or updated from the route legs and the master shipment. CargoesFlow (carrier tracking) is not connected on this server: carrier events are not pulled. | PASS |
 | Invoice | Customer invoice created from the job charges | draft invoice(s) | 1 invoice(s) | PASS |
-| Invoice | Invoice INV/2026/00382 (USD) untaxed / VAT / total | 1400 / 0 / 1400 | 1400 / 0 / 1400 | PASS |
+| Invoice | Invoice INV/2026/00670 (USD) untaxed / VAT / total | 1400 / 0 / 1400 | 1400 / 0 / 1400 | PASS |
 | Invoice | Invoices in company currency (USD) incl. VAT and conversion | 1400 | 1400 | PASS |
 | Ledger | Invoice entry: Dr receivable, Cr income, Cr VAT output; balanced | balanced; receivable + income (+ VAT) | 102011 Dr 1400, 500001 Cr 1400; balance 0 | PASS |
 | Bills | Vendor bills created per vendor and currency from the leg costs | 1 bill(s) | 1 bill(s) | PASS |
@@ -2313,16 +2339,16 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Profit | Profit in the books (invoices − bills, ex VAT) = revenue − all leg costs | 350 | 350 | PASS |
 | Payment | Full payment registered against the invoice | paid / in_payment, residual 0 | in_payment, residual 0 | PASS |
 | Profit | Job received revenue after payment | 1400 (paid invoice, ex VAT) | 1400 | PASS |
-| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",242,408796.31,303751.64,105044.67,269166.41,0] | PASS |
+| Reports | Shipment Dashboard shows the customer's revenue and margin | revenue > 0 | ["E2E-QA-Gulf Trading LLC",397,809782.37,605095.34,204687.03,529126.57,0] | PASS |
 | Reports | Shipment Profit Report (XLSX) for the period | file with the job | ok | PASS |
 | Reports | Invoice Analysis lists the invoice | ≥ 1 row | 1 | PASS |
 | Roles | Operation Manager can edit the job | allowed | allowed | PASS |
 | Roles | Billing user can open the job (to invoice it) | allowed | allowed | PASS |
 | Roles | Billing user cannot change operational data | denied | denied | PASS |
 | Roles | Salesman can open the quote | allowed | allowed | PASS |
-| Amend | Voyage and ETA amended mid-transit | 638W / new ETA | 638W / 2026-12-29 10:00:00 | PASS |
+| Amend | Voyage and ETA amended mid-transit | 638W / new ETA | 638W / 2027-01-07 10:00:00 | PASS |
 | Amend | Amendment logged on the job (who / when / old -> new) | change history entry | 6 messages | PASS |
-| Cancel | Cancelling an in-transit, invoiced job is blocked or needs credit note | rejected with a message | This job has posted customer invoices (INV/2026/00382). Issue a credit note before cancelling it. | PASS |
+| Cancel | Cancelling an in-transit, invoiced job is blocked or needs credit note | rejected with a message | This job has posted customer invoices (INV/2026/00670). Issue a credit note before cancelling it. | PASS |
 | Cancel | A booking not yet shipped can be cancelled | cancelled | cancelled | PASS |
 
 **Defects:** none
@@ -2355,5 +2381,6 @@ Driven again in the rebuilt frontend (localhost:3200, 1366 × 800) after the fix
 | Validation | Leg without from / to location is rejected | rejected | The following fields are invalid: From Location, To Location | PASS |
 | Validation | Quote charge with negative quantity is rejected | rejected | Charge quantity cannot be negative. | PASS |
 | Validation | Revenue charge without customer / measurement basis is rejected | rejected (both are required) | The following fields are invalid: Measurement Basis, Debtor | PASS |
+| Validation | A refused house leaves nothing behind | 454 houses | 454 houses | PASS |
 
 **Defects:** none

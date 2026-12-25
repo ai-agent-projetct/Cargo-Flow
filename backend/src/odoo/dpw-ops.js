@@ -1,4 +1,4 @@
-// DP World behaviour that lives in the instance's Python code, so the extract
+// CargoFlo behaviour that lives in the instance's Python code, so the extract
 // cannot carry it: job numbers, charge / cargo / profit roll-ups, quote
 // approval and conversion, consolidation (master) and MAWB stock, milestone
 // status, the checks the instance makes on save, and the profit report.
@@ -51,7 +51,7 @@ const CHARGES = {
   'service.job.charge.revenue': ['service_job_id', 'freight.service.job'],
   'service.job.charge.cost': ['service_job_id', 'freight.service.job'],
 };
-// The instance prefixes quote numbers with its mail domain (sgp.dpworld.com).
+// The instance prefixes quote numbers with its mail domain (sgp.cargoflo.com).
 const QUOTE_PREFIX = 'SGP';
 // shipment.type code -> the key the views test (shipment_type_key).
 const TYPE_KEY = { EXP: 'export', IMP: 'import', REXP: 're_export', CTD: 'cross', DOM: 'domestic_export', DMS: 'domestic_export' };
@@ -368,6 +368,9 @@ for (const jm of [HM, MM]) {
   for (const k of ['revenue_charge_state_info', 'cost_charge_state_info']) registerCompute(jm, k, async (r) => r[k] || `${await symbolOf(r.company_id)}0 (0)`);
 }
 
+// House list "Containers" / "Trucks": what their do_action links open.
+registerCompute(HM, 'list_containers_count', (r) => R.MODELS['freight.house.shipment.package'].count({ where: { shipment_id: String(r.id), container_number: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: '' }] } } }));
+if (R.MODELS['freight.shipment.transportation.details']) registerCompute(HM, 'truck_count', (r) => R.MODELS['freight.shipment.transportation.details'].count({ where: { house_shipment_id: String(r.id) } }));
 // Master smart buttons: the charges of its houses (not stored on the instance).
 const houseCharges = async (r, side) => {
   const hs = await rows(HM, { parent_id: String(r.id) });
@@ -643,7 +646,8 @@ if (own(QM)) {
     vals.package_ids = cargo.map((c) => [0, 0, { package_mode: 'package', package_type_id: S(c.pack_type_id), quantity: n(c.count) || 1, length: c.length, width: c.width, height: c.height, dimension_uom_id: S(c.lwh_uom_id), weight_unit: c.weight, weight_unit_uom_id: S(c.weight_uom_id), volume_unit: c.volume, volume_unit_uom_id: S(c.volume_uom_id) }]);
     vals.container_ids = boxes.map((b) => [0, 0, { package_mode: 'container', container_type_id: S(b.container_type_id), quantity: n(b.count) || 1 }]);
     const lines = await rows(QL, { quotation_id: String(q.id) });
-    const base = (l) => ({ product_id: S(l.product_id), charge_description: l.service_name, quantity: l.quantity, measurement_basis_id: S(l.measurement_basis_id), status: 'no' });
+    // Each charge keeps its quote line (quote_line_id), as on the instance.
+    const base = (l) => ({ quote_line_id: l.id, product_id: S(l.product_id), charge_description: l.service_name, quantity: l.quantity, measurement_basis_id: S(l.measurement_basis_id), status: 'no' });
     vals.revenue_charge_ids = lines.filter((l) => n(l.sell_amount_rate)).map((l) => [0, 0, { ...base(l), amount_currency_id: S(l.sell_currency_id), amount_conversion_rate: l.sell_conversion_rate, amount_rate: l.sell_amount_rate, partner_id: S(l.debtor_partner_id) || S(q.client_id), tax_ids: [[6, 0, list(l.tax_ids)]] }]);
     vals.cost_charge_ids = lines.filter((l) => n(l.cost_amount_rate)).map((l) => [0, 0, { ...base(l), amount_currency_id: S(l.cost_currency_id), amount_conversion_rate: l.cost_conversion_rate, amount_rate: l.cost_amount_rate, partner_id: S(l.creditor_partner_id), tax_ids: [[6, 0, list(l.supplier_tax_ids)]] }]);
     return vals;

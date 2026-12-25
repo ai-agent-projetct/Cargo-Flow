@@ -1,4 +1,4 @@
-// /api/odoo - the SearatesERP Agency clone, speaking Odoo's web-client
+// /api/odoo - the CargoFlo Agency clone, speaking Odoo's web-client
 // protocol (call_kw) so the upstream views render unchanged.
 const express = require('express');
 const { authenticate: auth } = require('../middleware/auth');
@@ -59,7 +59,7 @@ router.use(auth, attachPermissions);
 // Which CargoFlo ACL model guards each upstream model.
 const ACL_OF = (m) => {
   if (m === 'res.partner') return 'organization';
-  // DP World freight documents use CargoFlo's freight rights (house / master
+  // CargoFlo freight documents use CargoFlo's freight rights (house / master
   // shipment, quote, charge lines, CRM), not the Agency configuration right.
   if (R.INSTANCE === 'dpw') {
     if (/^(house|master)\.shipment\.charge|^service\.job\.charge/.test(m)) return 'charge.line';
@@ -84,10 +84,10 @@ const ACL_OF = (m) => {
   if (/^account\.|^wiz|^invoice\./.test(m)) return 'invoice';
   return 'nvocc.config';
 };
-const READS = new Set(['fields_get', 'fields_view_get', 'load_views', 'search_read', 'read', 'name_search', 'name_get', 'search_count', 'search', 'read_group', 'default_get', 'onchange', 'web_search_read']);
+const READS = new Set(['fields_get', 'fields_view_get', 'load_views', 'search_read', 'read', 'name_search', 'name_get', 'search_count', 'search', 'read_group', 'default_get', 'onchange', 'web_search_read', 'check_duplicate', 'cf_export']);
 const WRITES = { create: 'create', write: 'write', unlink: 'delete', copy: 'create' };
 
-// DP World masters (ports, carriers, charge codes...) are readable by anyone
+// CargoFlo masters (ports, carriers, charge codes...) are readable by anyone
 // who works a freight document, so their pickers fill.
 const DPW_WORK = ['house.shipment', 'master.shipment', 'quotation', 'charge.line', 'invoice', 'crm.prospect.opportunity'];
 const allowed = async (req, model, action) => {
@@ -158,12 +158,37 @@ const DISPATCH = {
   name_search: (m, args, kw) => orm.nameSearch(m, kw.name ?? args[0] ?? '', kw.args || args[1] || [], kw.operator || 'ilike', kw.limit ?? 8, kw.context),
   name_get: (m, args) => orm.nameGet(m, args[0] || []),
   default_get: (m, args, kw, ctx) => orm.defaultGet(m, args[0] || kw.fields_list || null, ctx),
-  read_group: (m, args, kw) => orm.readGroup(m, kw.domain || args[0] || [], kw.groupby || args[2] || [], kw.context),
+  read_group: (m, args, kw) => orm.readGroup(m, kw.domain || args[0] || [], kw.groupby || args[2] || [], kw.context, kw.fields || args[1] || [], kw.lazy !== false),
   create: (m, args, kw, ctx) => orm.create(m, args[0] || kw.vals || {}, ctx),
   write: (m, args, kw, ctx) => orm.write(m, idList(args[0]), args[1] || kw.vals || {}, ctx),
   unlink: (m, args, kw, ctx) => orm.unlink(m, idList(args[0]), ctx),
   onchange: (m, args, kw, ctx) => require('../odoo/methods').onchange(m, args[0] || {}, args[1], ctx),
-  message_post: (m, args, kw, ctx) => require('../odoo/chatter').post(m, idList(args[0]), { body: kw.body ?? args[1] }, ctx),
+  message_post: (m, args, kw, ctx) => require('../odoo/chatter').post(m, idList(args[0]), { body: kw.body ?? args[1], message_type: kw.message_type, subtype_xmlid: kw.subtype_xmlid }, ctx),
+  copy: (m, args, kw, ctx) => orm.copy(m, Number(Array.isArray(args[0]) ? args[0][0] : args[0]), kw.default || args[1] || {}, ctx),
+  // List Action > Export: the chosen fields of the selected records, as shown
+  // (names for links, labels for selections), in .xlsx or .csv.
+  cf_export: (m, args, kw) => (async () => {
+    const XLSX = require('xlsx');
+    const all = R.fieldsOf(m) || {};
+    const fields = (kw.fields || args[1] || []).filter((k) => all[k]);
+    if (!fields.length) throw orm.httpError(422, 'Choose the fields to export.');
+    const recs = await orm.read(m, idList(args[0]), fields);
+    const shown = async (f, v) => {
+      if (f.type === 'many2one') return v ? v[1] : '';
+      if (f.type === 'many2many' || f.type === 'one2many') return v && v.length && f.relation ? (await orm.nameGet(f.relation, v)).map((x) => x[1]).join(', ') : '';
+      if (f.type === 'selection') { const o = (f.selection || []).find(([k]) => k === v); return o ? o[1] : (v || ''); }
+      if (f.type === 'boolean') return v ? 'True' : 'False';
+      return v === false || v === null || v === undefined ? '' : v;
+    };
+    const body = [];
+    for (const r of recs) { const line = []; for (const k of fields) line.push(await shown(all[k], r[k])); body.push(line); }
+    const ws = XLSX.utils.aoa_to_sheet([fields.map((k) => all[k].string || k), ...body]);
+    const csv = (kw.format || args[2]) === 'csv';
+    if (csv) return { type: 'cf.download', download: { filename: `${m}.csv`, mime: 'text/csv', content: Buffer.from(XLSX.utils.sheet_to_csv(ws), 'utf8').toString('base64') } };
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    return { type: 'cf.download', download: { filename: `${m}.xlsx`, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', content: XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }) } };
+  })(),
 };
 
 router.post('/call', async (req, res, next) => {
@@ -179,9 +204,19 @@ router.post('/call', async (req, res, next) => {
       if (doc && !(await allowed(req, doc, 'read'))) return res.status(403).json({ success: false, message: `You are not allowed to read ${doc}` });
       return res.json({ success: true, result: await chatter.api[method](args, kwargs) });
     }
+    // Favorites (saved searches): per user, on lists the user can read.
+    if (model === 'ir.filters') {
+      const ctx = ctxOf(req, { ...(kwargs.context || {}), isAdmin: !!(req.user && ['super_admin', 'admin'].includes(req.user.role)) });
+      return res.json({ success: true, result: await require('../odoo/filters').call(method, args, kwargs, ctx, (m, need) => allowed(req, m, need)) });
+    }
+    // Activities, attachments and followers of a document: access follows it.
+    if (require('../odoo/chatter').CHATTER_MODELS.has(model)) {
+      const ctx = ctxOf(req, kwargs.context || {});
+      return res.json({ success: true, result: await require('../odoo/chatter').call(model, method, args, kwargs, ctx, (doc, need) => allowed(req, doc, need)) });
+    }
     // res.partner is served from CargoFlo's organizations (odoo/partner.js).
     if (!R.isOwn(model) && model !== 'res.partner' && !['name_search', 'name_get'].includes(method)) {
-      return res.status(404).json({ success: false, message: `Model ${model} is not part of the ${R.INSTANCE === 'dpw' ? 'DP World' : 'Agency'} clone` });
+      return res.status(404).json({ success: false, message: `Model ${model} is not part of the ${R.INSTANCE === 'dpw' ? 'CargoFlo' : 'Agency'} clone` });
     }
     const action = READS.has(method) ? 'read' : (WRITES[method] || 'write');
     if (!['name_search', 'name_get'].includes(method) && !(await allowed(req, model, action))) {
@@ -189,8 +224,9 @@ router.post('/call', async (req, res, next) => {
     }
     const ctx = ctxOf(req, kwargs.context || {});
     let result;
-    if (DISPATCH[method]) result = await DISPATCH[method](model, args, kwargs, ctx);
-    else result = await require('../odoo/methods').callButton(model, method, (args[0] || []).map(Number), kwargs, ctx);
+    if (model === 'res.partner' && method === 'check_duplicate') result = await require('../odoo/partner').checkDuplicate(args[0] || null, args[1], args[2]);
+    else if (DISPATCH[method]) result = await DISPATCH[method](model, args, kwargs, ctx);
+    else result = await require('../odoo/methods').callButton(model, method, (Array.isArray(args[0]) ? args[0] : (args[0] == null || args[0] === false ? [] : [args[0]])).map(Number), kwargs, ctx);
     return res.json({ success: true, result });
   } catch (e) {
     if (e.statusCode && e.statusCode < 500) return res.status(e.statusCode).json({ success: false, message: e.message });

@@ -4,7 +4,8 @@
 //
 // Contact tags (category_ids) are CargoFlo party types: upstream tag 25 is
 // "Principal" and 22 "Carrier Agent" (the action domains use those ids);
-// other party types get stable ids from 1001 up.
+// other party types get stable ids from 1001 up. An instance with its own
+// res.partner.type list uses that list's ids, the ones its forms offer.
 const { Op } = require('sequelize');
 const R = require('./registry');
 
@@ -13,16 +14,18 @@ const FIXED_TAGS = { 22: 'Carrier Agent', 25: 'Principal' };
 
 const tags = async () => {
   const rows = await Org().findAll({ attributes: ['partyTypes'], raw: true });
-  const names = new Set(Object.values(FIXED_TAGS));
+  const own = R.isOwn('res.partner.type') ? await R.MODELS['res.partner.type'].findAll({ attributes: ['id', 'name'], raw: true }) : [];
+  const fixed = own.length ? own.filter((t) => t.name).map((t) => [t.id, t.name]) : Object.entries(FIXED_TAGS);
+  const names = new Set(fixed.map(([, n]) => n));
   for (const r of rows) {
     const list = Array.isArray(r.partyTypes) ? r.partyTypes : (typeof r.partyTypes === 'string' ? JSON.parse(r.partyTypes || '[]') : []);
     list.forEach((t) => t && names.add(t));
   }
-  const byName = new Map(Object.entries(FIXED_TAGS).map(([id, n]) => [n.toLowerCase(), Number(id)]));
+  const byName = new Map(fixed.map(([id, n]) => [n.toLowerCase(), Number(id)]));
   let next = 1001;
   for (const n of [...names].sort()) if (!byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), next++);
   const out = new Map();
-  for (const n of names) out.set(byName.get(n.toLowerCase()), n);
+  for (const n of names) if (!out.has(byName.get(n.toLowerCase()))) out.set(byName.get(n.toLowerCase()), n);
   return out; // id -> name
 };
 
@@ -122,6 +125,13 @@ const whereOf = async (domain = [], tagMap) => {
     if (!Array.isArray(t) || t.length !== 3) continue;
     const [f, op, v] = t;
     const like = { [Op.like]: `%${v}%` };
+    // ('email', '!=', False) / ('vat', '=', False): set or empty, not the text "false".
+    const COL = { email: 'email', phone: 'phone', mobile: 'mobile', city: 'city', vat: 'vat', ref: 'customerCode', customer_code: 'customerCode', name: 'name', street: 'streetName', zip: 'zip', website: 'website' };
+    if (v === false && (op === '=' || op === '!=') && COL[f]) {
+      const empty = { [Op.or]: [{ [COL[f]]: null }, { [COL[f]]: '' }] };
+      and.push(op === '=' ? empty : { [Op.and]: [{ [COL[f]]: { [Op.ne]: null } }, { [COL[f]]: { [Op.ne]: '' } }] });
+      continue;
+    }
     if (['name', 'display_name', 'complete_name'].includes(f)) and.push({ [Op.or]: [{ name: like }, { companyName: like }, { customerCode: like }] });
     else if (f === 'email') and.push({ email: like });
     else if (f === 'phone_mobile_search' || f === 'phone') and.push({ [Op.or]: [{ phone: like }, { mobile: like }] });
@@ -146,12 +156,21 @@ const whereOf = async (domain = [], tagMap) => {
   return and.length ? { [Op.and]: and } : {};
 };
 
-const search = async (domain, { offset = 0, limit = null } = {}) => {
+// Archived contacts stay out of lists (Odoo's active_test), unless the domain
+// asks about `active` or names its records by id.
+const ACTIVE = { [Op.or]: [{ isActive: true }, { isActive: null }] };
+const listWhere = async (domain, tagMap, context) => {
+  const where = await whereOf(domain, tagMap);
+  const all = (context && context.active_test === false) || (domain || []).some((t) => Array.isArray(t) && ['active', 'id'].includes(t[0]));
+  return all ? where : { [Op.and]: [where, ACTIVE] };
+};
+
+const search = async (domain, { offset = 0, limit = null, context = null } = {}) => {
   const tagMap = await tags();
-  const rows = await Org().findAll({ where: await whereOf(domain, tagMap), attributes: ['id'], order: [['name', 'ASC']], offset, ...(limit ? { limit } : {}), raw: true });
+  const rows = await Org().findAll({ where: await listWhere(domain, tagMap, context), attributes: ['id'], order: [['name', 'ASC']], offset, ...(limit ? { limit } : {}), raw: true });
   return rows.map((r) => r.id);
 };
-const searchCount = async (domain) => Org().count({ where: await whereOf(domain, await tags()) });
+const searchCount = async (domain, context) => Org().count({ where: await listWhere(domain, await tags(), context) });
 const read = async (ids, fields) => {
   const tagMap = await tags();
   const rows = await Org().findAll({ where: { id: { [Op.in]: ids } }, raw: true });
@@ -179,4 +198,12 @@ const unlink = async (ids) => { await Org().update({ isActive: false }, { where:
 const categoryNames = async (ids) => { const t = await tags(); return ids.map((i) => [Number(i), t.get(Number(i)) || String(i)]); };
 const categorySearch = async (name) => [...(await tags())].filter(([, n]) => !name || n.toLowerCase().includes(String(name).toLowerCase())).map(([id, n]) => [id, n]);
 
-module.exports = { search, searchCount, read, create, write, unlink, categoryNames, categorySearch };
+// freight_base partner_form: another active contact with this name and e-mail?
+const checkDuplicate = async (id, name, email) => {
+  if (!name || !email) return false;
+  const where = { name: String(name).trim(), email: String(email).trim(), isActive: { [Op.ne]: false } };
+  if (id) where.id = { [Op.ne]: id };
+  return (await Org().count({ where })) > 0;
+};
+
+module.exports = { ACTIVE, search, searchCount, read, create, write, unlink, categoryNames, categorySearch, checkDuplicate };

@@ -173,8 +173,14 @@ const resolve = async (m, method, ids, kwargs = {}, ctx = {}) => {
     context: { ...(act && typeof act.context === 'object' ? act.context : {}), ...(link.buttonCtx || {}), ...(ctx.move_type ? { default_move_type: ctx.move_type } : {}) },
   };
   if (link.kind === 'm2o' && found.length) return { ...base, res_id: Number.isFinite(Number(found[0])) ? Number(found[0]) : found[0], views: [[false, 'form']] };
-  let domain = [['id', 'in', found.map((x) => (Number.isFinite(Number(x)) ? Number(x) : x))]];
   const more = extraDomain(link, ctx);
+  // Records pointing back at this one: the link itself, so records created
+  // from the list are linked (default_<link>) and show up (Odoo's actions).
+  if (!link.via && ['o2m', 'back'].includes(link.kind) && link.fk && rec.id && R.isOwn(link.target)) {
+    const rid = Number.isFinite(Number(rec.id)) ? Number(rec.id) : rec.id;
+    return { ...base, context: { ...base.context, [`default_${link.fk}`]: rid }, domain: [[link.fk, '=', rid], ...more] };
+  }
+  let domain = [['id', 'in', found.map((x) => (Number.isFinite(Number(x)) ? Number(x) : x))]];
   if (more.length && found.length) {
     const keep = await R.MODELS[link.target].findAll({ where: { id: { [Op.in]: found }, move_type: more[0][2] }, attributes: ['id'], raw: true });
     domain = [['id', 'in', keep.map((r) => r.id)]];

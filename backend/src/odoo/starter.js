@@ -35,7 +35,7 @@ const data = () => ({
     ['INR', '₹', 'before', 'Rupees'], ['SGD', '$', 'before', 'Dollars'], ['CNY', '¥', 'before', 'Yuan'], ['SAR', 'SR', 'after', 'Riyals'],
   ].map(([name, symbol, position, unit], i) => ({ id: i + 1, name, symbol, position, currency_unit_label: unit, rounding: 0.01, decimal_places: 2, active: true })),
   'res.company': [{
-    id: COMPANY, name: 'DP World Event Logistics', currency_id: '1', sequence: 10,
+    id: COMPANY, name: 'CargoFlo Event Logistics', currency_id: '1', sequence: 10,
     account_journal_payment_debit_account_id: ACC['101403'], account_journal_payment_credit_account_id: ACC['101404'], account_journal_suspense_account_id: ACC['101402'],
     income_currency_exchange_account_id: ACC['441000'], expense_currency_exchange_account_id: ACC['641000'], transfer_account_id: ACC['101701'], currency_exchange_journal_id: '4',
   }],

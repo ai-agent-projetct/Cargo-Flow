@@ -1,6 +1,6 @@
 # Reference spec — upstream demo ERP (staging)
 
-Source: `https://www-staging.dpweventlogistics.tech` (Odoo 15/16 based, product title "SearatesERP").
+Source: `https://www-staging.cargoflo.tech` (Odoo 15/16 based, product title "CargoFlo").
 Captured 2026-11-05 via `/web/dataset/call_kw` introspection of `ir.ui.menu`,
 `ir.actions.act_window` and `fields_get`.
 
@@ -563,7 +563,7 @@ ETL: `etl.model.mapper`, `etl.data.mapping.create`, `etl.data.operation`,
 
 ## Agency instance (unifeeder-shipping-staging) — Liner Agency / NVOCC
 
-Source: `https://unifeeder-shipping-staging.searates.tech` (SearatesERP - Agency,
+Source: `https://unifeeder-shipping-staging.cargoflo.tech` (CargoFlo - Agency,
 Odoo 15), read 2026-11-19 through `ir.ui.menu`, `fields_get` and
 `fields_view_get`. Built in CargoFlo as the **Liner Agency** module
 (`/admin/agency`), additive: no existing screen, table or flow changed.

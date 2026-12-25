@@ -1,4 +1,4 @@
-// Model registry for the SearatesERP "Agency" clone.
+// Model registry for the CargoFlo "Agency" clone.
 //
 // Every model, field and view comes from the instance itself
 // (agency/upstream/agency-upstream.json: fields_get + fields_view_get of 127
@@ -17,10 +17,10 @@ const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 
 // One process serves one upstream instance. The default is the Agency
-// instance; ODOO_INSTANCE=dpw serves the DP World Event Logistics instance
-// (www-staging.dpweventlogistics.tech) from its own files and tables.
+// instance; ODOO_INSTANCE=dpw serves the CargoFlo Event Logistics instance
+// (www-staging.cargoflo.tech) from its own files and tables.
 const INSTANCE = process.env.ODOO_INSTANCE || 'agency';
-// external: upstream models served from CargoFlo's own records. The DP World
+// external: upstream models served from CargoFlo's own records. The CargoFlo
 // clone keeps its invoices, bills and payments in its own tables (dw_*), with
 // the instance's accounting behaviour (accounting.js).
 const INSTANCES = {

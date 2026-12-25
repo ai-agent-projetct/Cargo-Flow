@@ -1,4 +1,4 @@
-// DP World form buttons the first pass left out: tracking (milestones from
+// CargoFlo form buttons the first pass left out: tracking (milestones from
 // the route legs, voyage / flight lookup), consolidation helpers (fetch
 // packages, containers and transport from the houses, assign containers),
 // quote tools (revise, service job, tariffs, grouping, sailing schedules),
@@ -25,7 +25,15 @@ const input = (title, method, inp) => ({ type: 'cf.input', title, method, input:
 const notify = (message) => ({ type: 'cf.notify', message });
 // Values the target model has a stored column for.
 const only = (m, vals) => Object.fromEntries(Object.entries(vals).filter(([k, v]) => F(m)[k] && F(m)[k].store !== false && v !== undefined));
-const nameOf = async (m, id) => { const r = await row(m, id); return r ? (r.name || r.code || `#${r.id}`) : ''; };
+const nameOf = async (m, id) => {
+  // Contacts are CargoFlo organizations, not clone rows.
+  // Contacts and models whose name lives elsewhere (product.product): name_get.
+  if (m === 'res.partner' || (own(m) && !M(m).rawAttributes.name)) { if (!S(id)) return ''; const [p] = await orm().nameGet(m, [/^\d+$/.test(S(id)) ? Number(S(id)) : S(id)]); return p ? p[1] : ''; }
+  const r = await row(m, id);
+  return r ? (r.name || r.code || `#${r.id}`) : '';
+};
+// A charge's default measurement basis (product.product has it as a related field).
+const basisOf = async (pid) => { const [p] = await orm().read('product.product', [Number(pid)], ['measurement_basis_id']); return p ? S(p.measurement_basis_id) : null; };
 const need = (r, what) => { if (!r) throw err(404, `${what} not found.`); return r; };
 const day = (v) => (v ? String(v instanceof Date ? v.toISOString() : v).slice(0, 10) : '');
 
@@ -39,7 +47,7 @@ for (const m of ['house.shipment.charge.revenue', 'house.shipment.charge.cost', 
 }
 
 // ── Milestones from the route legs (+ the master's, on its houses) ───────────
-// The instance fills milestones from CargoesFlow (DP World's tracking
+// The instance fills milestones from CargoesFlow (CargoFlo's tracking
 // service). This server has no CargoesFlow access, so Fetch Milestones
 // builds them from the job's own legs: departure at each leg's origin
 // (ETD / ATD), arrival at its destination (ETA / ATA), with the instance's
@@ -123,11 +131,11 @@ if (own(MM)) {
     return notify(`${k} milestone(s) added or updated on the master and its houses. ${NOT_CONNECTED}: carrier events are not pulled.`);
   });
 }
-// Create / sync the CargoesFlow shipment: needs DP World's CargoesFlow API.
+// Create / sync the CargoesFlow shipment: needs CargoFlo's CargoesFlow API.
 for (const m of [HM, MM]) {
   if (!own(m)) continue;
   for (const b of ['action_submit_cargoflow_shipment', 'action_sync_cargoflow_shipment']) {
-    button(m, b, async () => { throw err(422, `${NOT_CONNECTED}. Ask DP World for CargoesFlow API access; until then use Fetch Milestones (built from the route legs) or enter milestones by hand.`); });
+    button(m, b, async () => { throw err(422, `${NOT_CONNECTED}. Ask CargoFlo for CargoesFlow API access; until then use Fetch Milestones (built from the route legs) or enter milestones by hand.`); });
   }
   button(m, 'action_track_air_shipment', async (ids) => {
     const r = need(await row(m, ids[0]), 'Shipment');
@@ -209,6 +217,14 @@ if (own(HM)) {
 const byName = async (m, name) => {
   if (!name || !own(m)) return null;
   const s = String(name).trim();
+  // No name column (product.product: the name is on its template): name_search,
+  // exact name first ("[CODE] Name" as name_get writes it is accepted).
+  if (!M(m).rawAttributes.name) {
+    const bare = s.replace(/^\[[^\]]*\]\s*/, '');
+    const found = await orm().nameSearch(m, bare, [], 'ilike', 10);
+    const hit = found.find(([, nm]) => [s.toLowerCase(), bare.toLowerCase()].includes(String(nm).toLowerCase().replace(/^\[[^\]]*\]\s*/, '')) || String(nm).toLowerCase() === s.toLowerCase()) || (found.length === 1 ? found[0] : null);
+    return hit ? row(m, hit[0]) : null;
+  }
   return M(m).findOne({ where: { [Op.or]: [{ name: s }, ...(M(m).rawAttributes.code ? [{ code: s }] : [])] }, raw: true });
 };
 const readSheet = (b64) => {
@@ -440,7 +456,7 @@ if (own(QM)) {
       if (q.state !== 'accept') throw err(422, 'Convert To Service Job is only possible on an accepted quote.');
       if (q.shipment_count === 'single' && (await rows(SJ, { service_job_quote_id: String(q.id) })).some((j) => j.state !== 'cancelled')) throw err(422, 'This quote is already converted to a service job.');
       const lines = await quoteLines(q.id);
-      const base = (l) => ({ product_id: S(l.product_id), charge_description: l.service_name, quantity: l.quantity, measurement_basis_id: S(l.measurement_basis_id), status: 'no' });
+      const base = (l) => ({ quote_line_id: l.id, product_id: S(l.product_id), charge_description: l.service_name, quantity: l.quantity, measurement_basis_id: S(l.measurement_basis_id), status: 'no' });
       const vals = {
         ...await orm().defaultGet(SJ, null, ctx), ...sameFields(QM, SJ, q), service_job_quote_id: q.id, service_job_type_id: S(q.service_job_type_id) && Number(q.service_job_type_id), date: orm().today(), state: 'created',
         revenue_charge_ids: lines.filter((l) => n(l.sell_amount_rate)).map((l) => [0, 0, only('service.job.charge.revenue', { ...base(l), amount_currency_id: S(l.sell_currency_id), amount_conversion_rate: l.sell_conversion_rate, amount_rate: l.sell_amount_rate, partner_id: S(l.debtor_partner_id) || S(q.client_id), tax_ids: [[6, 0, list(l.tax_ids)]] })]),
@@ -565,6 +581,178 @@ if (own(QM)) {
     if (!added && !updated) throw err(422, `No active ${kinds.join(' / ')} tariff fits this quote (transport mode, cargo type, shipment type, ports${kinds.includes('sell') ? ', customer' : ''}).`);
     return notify(`${added} charge(s) added, ${updated} updated from the ${kinds.join(' and ')} tariffs.`);
   });
+
+  // ── Charge list buttons (list js_class shipment_charge_additional_button /
+  // service_job_charge_additional_button). The instance calls them on the
+  // charge model with the list's job (the action's active_id) as argument.
+  const SJM = 'freight.service.job';
+  const CHARGE_LISTS = {
+    'house.shipment.charge.revenue': { job: HM, link: 'house_shipment_id', side: 'revenue' },
+    'house.shipment.charge.cost': { job: HM, link: 'house_shipment_id', side: 'cost' },
+    'master.shipment.charge.revenue': { job: MM, link: 'master_shipment_id', side: 'revenue' },
+    'master.shipment.charge.cost': { job: MM, link: 'master_shipment_id', side: 'cost' },
+    'service.job.charge.revenue': { job: SJM, link: 'service_job_id', side: 'revenue' },
+    'service.job.charge.cost': { job: SJM, link: 'service_job_id', side: 'cost' },
+  };
+  const partnerByName = async (name) => {
+    const s = String(name || '').trim();
+    if (!s) return null;
+    const found = await orm().nameSearch('res.partner', s, [], 'ilike', 5);
+    const exact = found.find(([, nm]) => String(nm).toLowerCase() === s.toLowerCase()) || found[0];
+    return exact ? exact[0] : null;
+  };
+  for (const [cm, c] of Object.entries(CHARGE_LISTS)) {
+    if (!own(cm) || !own(c.job)) continue;
+    const rev = c.side === 'revenue';
+    const party = rev ? 'Customer' : 'Vendor';
+    const COLS = ['Charge', 'Description', 'Measurement Basis', 'Quantity', 'Currency', 'Rate', party];
+    const jobOf = async (ids, ctx) => need(await row(c.job, ids[0] || (ctx && ctx.active_id)), 'Job');
+    const jobName = (j) => j.booking_nomination_no || j.name || j.id;
+    const lineVals = async (j, v) => {
+      const cur = S(v.amount_currency_id);
+      return only(cm, { [c.link]: j.id, status: 'no', quantity: 1, ...v, amount_conversion_rate: v.amount_conversion_rate || (cur && (await rateOf(cur, S(j.company_id)))) || 1 });
+    };
+    // Fetch From Quote (house / service job): the quote's charges of this
+    // side that the job does not have yet (by charge).
+    if (c.job !== MM) {
+      button(cm, rev ? 'update_revenue_charge_ids' : 'update_cost_charge_ids', async (ids, kw, ctx) => {
+        const j = await jobOf(ids, ctx);
+        const q = await row(QM, c.job === HM ? j.shipment_quote_id : j.service_job_quote_id);
+        if (!q) throw err(422, c.job === HM ? 'This job was not booked from a quote.' : 'This service job was not created from a quote.');
+        const got = new Set((await rows(cm, { [c.link]: String(j.id) })).map((x) => S(x.product_id)));
+        let added = 0;
+        if (c.job === HM) {
+          // The same lines Convert To Shipment makes.
+          const v = await D.quoteHouseVals(q, ctx);
+          const add = (v[rev ? 'revenue_charge_ids' : 'cost_charge_ids'] || []).filter(([, , x]) => !got.has(S(x.product_id)));
+          if (add.length) await orm().write(HM, [j.id], { [rev ? 'revenue_charge_ids' : 'cost_charge_ids']: add }, ctx);
+          added = add.length;
+        } else {
+          for (const l of await quoteLines(q.id)) {
+            if (!n(rev ? l.sell_amount_rate : l.cost_amount_rate) || got.has(S(l.product_id))) continue;
+            await orm().create(cm, await lineVals(j, {
+              quote_line_id: l.id, product_id: S(l.product_id), charge_description: l.service_name, quantity: l.quantity, measurement_basis_id: S(l.measurement_basis_id),
+              ...(rev ? { amount_currency_id: S(l.sell_currency_id), amount_conversion_rate: l.sell_conversion_rate, amount_rate: l.sell_amount_rate, partner_id: S(l.debtor_partner_id) || S(q.client_id), tax_ids: [[6, 0, list(l.tax_ids)]] }
+                : { amount_currency_id: S(l.cost_currency_id), amount_conversion_rate: l.cost_conversion_rate, amount_rate: l.cost_amount_rate, partner_id: S(l.creditor_partner_id), tax_ids: [[6, 0, list(l.supplier_tax_ids)]] }),
+            }), ctx);
+            got.add(S(l.product_id));
+            added += 1;
+          }
+        }
+        return notify(added ? `${added} ${c.side} charge(s) fetched from quote ${q.name}.` : `The job already has every ${c.side} charge of quote ${q.name}.`);
+      });
+    }
+    // Download Charges (Excel) / Upload Charges (Excel): the same columns both ways.
+    button(cm, 'action_charges_download', async (ids, kw, ctx) => {
+      const j = await jobOf(ids, ctx);
+      const body = [];
+      for (const x of await rows(cm, { [c.link]: String(j.id) })) {
+        body.push([await nameOf('product.product', x.product_id), x.charge_description || '', await nameOf('freight.measurement.basis', x.measurement_basis_id), n(x.quantity), await nameOf('res.currency', x.amount_currency_id), n(x.amount_rate), await nameOf('res.partner', x.partner_id)]);
+      }
+      return download(`${rev ? 'Revenue' : 'Cost'}_Charges_${jobName(j)}.xlsx`, XLSX_MIME, sheet('Charges', COLS, body));
+    });
+    button(cm, 'action_charges_upload', async (ids, kw, ctx) => {
+      await jobOf(ids, ctx);
+      return input('Upload Charges (Excel)', 'cf_charges_upload', { kind: 'file', accept: '.xlsx', label: `Charges file (.xlsx with the columns ${COLS.join(', ')})` });
+    });
+    button(cm, 'cf_charges_upload', async (ids, kw, ctx) => {
+      const j = await jobOf(ids, ctx);
+      let data;
+      try { data = readSheet(kw.value); } catch (e) { throw err(422, 'The file could not be read: upload an .xlsx file made with Download Charges (Excel).'); }
+      let made = 0;
+      const bad = [];
+      for (const [i, x] of data.entries()) {
+        const ln = i + 2;
+        if (!String(x.Charge || '').trim()) continue;
+        const p = await byName('product.product', x.Charge);
+        if (!p) { bad.push(`row ${ln}: unknown charge "${x.Charge}"`); continue; }
+        const mb = await byName('freight.measurement.basis', x['Measurement Basis']) || ((await basisOf(p.id)) ? { id: await basisOf(p.id) } : null);
+        const cur = await byName('res.currency', x.Currency) || (S(j.currency_id) ? { id: j.currency_id } : null);
+        const who = await partnerByName(x[party]);
+        if (String(x[party] || '').trim() && !who) { bad.push(`row ${ln}: unknown ${party.toLowerCase()} "${x[party]}"`); continue; }
+        try {
+          await orm().create(cm, await lineVals(j, {
+            product_id: p.id, charge_description: String(x.Description || '').trim() || await nameOf('product.product', p.id), measurement_basis_id: mb && mb.id, quantity: n(x.Quantity) || 1,
+            amount_currency_id: cur && cur.id, amount_rate: n(x.Rate), partner_id: who || (rev ? S(j.client_id) : undefined),
+          }), ctx);
+          made += 1;
+        } catch (e) { bad.push(`row ${ln}: ${e.message}`); }
+      }
+      return notify(`${made} charge(s) imported.${bad.length ? ` Skipped: ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? '…' : ''}` : ''}`);
+    });
+    // Fetch Buy / Sell Tariff: the side's active tariffs that fit the job;
+    // a charge already on the job gets the tariff rate. Fetch from
+    // Charge-Master: pick charges from the charge master (rate to fill in).
+    button(cm, 'action_tariff_services_wizard', async (ids, kw, ctx) => {
+      const j = await jobOf(ids, ctx);
+      if ((ctx && ctx.tariff_type) === 'charge_master') {
+        return input('Fetch from Charge-Master', 'cf_add_master_charges', { kind: 'records', model: 'product.product', domain: [], label: 'Charges' });
+      }
+      const kind = rev ? 'sell' : 'buy';
+      const asQuote = { ...j, port_of_loading_id: j.origin_port_un_location_id, port_of_discharge_id: j.destination_port_un_location_id, carrier_id: j.shipping_line_id };
+      const have = await rows(cm, { [c.link]: String(j.id) });
+      let added = 0;
+      let updated = 0;
+      for (const { t, l } of await tariffRows(kind, asQuote)) {
+        const prod = S(l.charge_type_id);
+        if (!prod) continue;
+        const cur = S(l.currency_id) || S(t.currency_id);
+        const side = { amount_currency_id: cur, amount_rate: n(l.unit_price), amount_conversion_rate: (cur && (await rateOf(cur, S(j.company_id)))) || 1 };
+        const same = have.find((x) => S(x.product_id) === prod && S(x.measurement_basis_id) === S(l.measurement_basis_id));
+        if (same) { await orm().write(cm, [same.id], only(cm, side), ctx); updated += 1; continue; }
+        const vals = await lineVals(j, { product_id: prod, charge_description: await nameOf('product.product', prod), measurement_basis_id: S(l.measurement_basis_id), ...side, partner_id: rev ? S(j.client_id) : S(t.vendor_id) });
+        await orm().create(cm, vals, ctx);
+        have.push({ ...vals, product_id: prod, measurement_basis_id: S(l.measurement_basis_id) });
+        added += 1;
+      }
+      if (!added && !updated) throw err(422, `No active ${kind} tariff fits this job (transport mode, cargo type, shipment type, ports${rev ? ', customer' : ''}).`);
+      return notify(`${added} charge(s) added, ${updated} updated from the ${kind} tariffs.`);
+    });
+    button(cm, 'cf_add_master_charges', async (ids, kw, ctx) => {
+      const j = await jobOf(ids, ctx);
+      const pick = (Array.isArray(kw.value) ? kw.value : []).map(Number).filter(Boolean);
+      if (!pick.length) throw err(422, 'Choose at least one charge.');
+      const cur = S(j.currency_id) || S((await row('res.company', j.company_id) || {}).currency_id);
+      let made = 0;
+      for (const pid of pick) {
+        const p = await row('product.product', pid);
+        if (!p) continue;
+        await orm().create(cm, await lineVals(j, { product_id: p.id, charge_description: await nameOf('product.product', p.id), measurement_basis_id: await basisOf(p.id), amount_currency_id: cur, amount_rate: 0, partner_id: rev ? S(j.client_id) : undefined }), ctx);
+        made += 1;
+      }
+      return notify(`${made} charge(s) added from the charge master: fill in their rates.`);
+    });
+  }
+  // Vendor Bill Request (house cost charges): one request per vendor for the
+  // selected charges, opened for the operator.
+  if (own('vendor.invoice.request') && own('house.shipment.charge.cost')) {
+    const VR = 'vendor.invoice.request';
+    button('house.shipment.charge.cost', 'action_vendor_invoice_request_from_charges', async (ids, kw, ctx) => {
+      const cs = await rows('house.shipment.charge.cost', { id: { [Op.in]: (ids || []).map(String) } });
+      if (!cs.length) throw err(422, 'Select the cost charges to request a vendor bill for.');
+      const hs = [...new Set(cs.map((x) => S(x.house_shipment_id)))];
+      if (hs.length > 1) throw err(422, 'Select cost charges of one house shipment.');
+      const noVendor = cs.filter((x) => !S(x.partner_id));
+      if (noVendor.length) throw err(422, `Set the vendor on: ${noVendor.map((x) => x.charge_description || x.id).join(', ')}.`);
+      const open = new Set();
+      for (const r of await rows(VR, { house_shipment_id: hs[0] })) if (r.status !== 'rejected') for (const cid of list(r.charge_ids)) open.add(String(cid));
+      const dup = cs.filter((x) => open.has(String(x.id)));
+      if (dup.length) throw err(422, `A vendor bill is already requested for: ${dup.map((x) => x.charge_description || x.id).join(', ')}.`);
+      const h = await row(HM, hs[0]);
+      const byVendor = new Map();
+      for (const x of cs) byVendor.set(S(x.partner_id), [...(byVendor.get(S(x.partner_id)) || []), x]);
+      const made = [];
+      for (const [v, xs] of byVendor) {
+        const [p] = await require('./partner').read([/^\d+$/.test(v) ? Number(v) : v], ['email']);
+        made.push(await orm().create(VR, only(VR, {
+          agent_id: v, house_shipment_id: Number(hs[0]), charge_ids: [[6, 0, xs.map((x) => x.id)]], status: 'pending', request_date: orm().today(),
+          company_id: h && S(h.company_id), currency_id: S(xs[0].amount_currency_id), email: (p && p.email) || false,
+        }), ctx));
+      }
+      return made.length === 1 ? act(VR, made[0], { name: 'Vendor Bill Request' })
+        : { type: 'ir.actions.act_window', name: 'Vendor Bill Requests', res_model: VR, views: [[false, 'list'], [false, 'form']], domain: [['id', 'in', made]] };
+    });
+  }
 }
 if (own(QL)) {
   button(QL, 'action_open_duplicate_charge_wizard', async (ids, kw, ctx) => {
@@ -583,8 +771,10 @@ for (const kind of ['sell', 'buy']) {
   button(TM, 'action_import_charges', async (ids, kw, ctx) => {
     const t = need(await row(TM, ids[0]), 'Tariff');
     const got = new Set((await rows(TL, { [link]: String(t.id) })).map((l) => S(l.charge_type_id)));
-    const prods = (await M('product.product').findAll({ where: { charge_type: { [Op.ne]: null }, active: { [Op.not]: false } }, raw: true })).filter((p) => !got.has(String(p.id)));
-    for (const p of prods) await orm().create(TL, only(TL, { [link]: t.id, charge_type_id: p.id, unit_price: 0, currency_id: S(t.currency_id) && Number(t.currency_id), measurement_basis_id: S(p.measurement_basis_id) && Number(p.measurement_basis_id), transport_mode_id: S(t.transport_mode_id) && Number(t.transport_mode_id), is_active_charge: true }), ctx);
+    // charge_type / measurement basis live on the product template.
+    const tmpl = new Map((await M('product.template').findAll({ where: { charge_type: { [Op.ne]: null }, active: { [Op.not]: false } }, raw: true })).map((x) => [String(x.id), x]));
+    const prods = (await M('product.product').findAll({ where: { product_tmpl_id: { [Op.in]: [...tmpl.keys()] }, active: { [Op.not]: false } }, raw: true })).filter((p) => !got.has(String(p.id)));
+    for (const p of prods) await orm().create(TL, only(TL, { [link]: t.id, charge_type_id: p.id, unit_price: 0, currency_id: S(t.currency_id) && Number(t.currency_id), measurement_basis_id: S(tmpl.get(String(p.product_tmpl_id)).measurement_basis_id) && Number(tmpl.get(String(p.product_tmpl_id)).measurement_basis_id), transport_mode_id: S(t.transport_mode_id) && Number(t.transport_mode_id), is_active_charge: true }), ctx);
     return notify(`${prods.length} charge(s) added from the charge master.`);
   });
   button(TM, 'action_remove_charges', async (ids, kw, ctx) => {

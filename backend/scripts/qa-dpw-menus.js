@@ -1,4 +1,4 @@
-// Section sweep for the DP World clone: opens every menu the way the web
+// Section sweep for the CargoFlo clone: opens every menu the way the web
 // client does (action, list, form of the first record, new-record defaults and
 // onchange, the report behind report menus) and lists what fails, by section.
 //   node scripts/qa-dpw-menus.js            (main backend on :5000)

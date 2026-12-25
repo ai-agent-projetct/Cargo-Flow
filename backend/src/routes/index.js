@@ -131,7 +131,7 @@ const registerRoutes = (app, io) => {
   app.use('/api/crm', crmRoutes);
   app.use('/api/agency', require('./agency'));
   app.use('/api/odoo', require('./odoo'));
-  // The DP World Event Logistics SearatesERP clone runs in its own process
+  // The CargoFlo Event Logistics clone runs in its own process
   // (odoo-instance.js, ODOO_INSTANCE=dpw); its calls are forwarded there.
   app.use('/api/odoo-dpw', (req, res) => {
     const http = require('http');
@@ -147,7 +147,7 @@ const registerRoutes = (app, io) => {
       r.pipe(res);
     });
     upstream.on('error', () => {
-      if (!res.headersSent) res.status(502).json({ success: false, message: 'The SearatesERP (DP World) clone service is not running' });
+      if (!res.headersSent) res.status(502).json({ success: false, message: 'The CargoFlo (CargoFlo) clone service is not running' });
     });
     if (body) upstream.write(body);
     upstream.end();

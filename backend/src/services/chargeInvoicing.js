@@ -68,7 +68,7 @@ const resolveParents = async (models, kind, refs) => {
   const agency = models.AgencyJob ? await models.AgencyJob.findAll({
     where: { [Op.or]: [{ id: { [Op.in]: list } }, { name: { [Op.in]: list } }, { hblNumber: { [Op.in]: list } }] },
   }) : [];
-  // SearatesERP Agency clone jobs (og_nvocc_service_job), by job no or BL.
+  // CargoFlo Agency clone jobs (og_nvocc_service_job), by job no or BL.
   const OgJob = require('../odoo/registry').MODELS['nvocc.service.job'];
   const og = OgJob ? await OgJob.findAll({
     where: { [Op.or]: [{ name: { [Op.in]: list } }, { hbl_number: { [Op.in]: list } }] }, raw: true,

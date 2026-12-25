@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Routes, Route, useNavigate, useParams, useLocation, Link,
 } from 'react-router-dom';
-import { LayoutGrid, ChevronDown, X } from 'lucide-react';
+import {
+  BarChart2, Boxes, CalendarDays, ChevronDown, FileText, Landmark, LayoutGrid, Settings, Shield, Ship, Tag, Users, Warehouse, Wrench, X,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
 import {
@@ -11,7 +13,7 @@ import {
 import { FormView, ListView, ArchBody, withNames } from './views';
 import ReportView from './reports';
 
-// SearatesERP "Agency" - the clone of unifeeder-shipping-staging. Menus,
+// CargoFlo "Agency" - the liner agency ERP. Menus,
 // actions and views are the instance's own (backend/src/agency/upstream);
 // this shell only routes between them the way the Odoo web client does.
 
@@ -96,10 +98,46 @@ const WizardDialog = ({ action, onClose, onDone }) => {
         <div className="flex gap-2 px-4 py-2 border-t">
           {footer ? children(footer).filter((b) => b.tagName === 'button' && !modifiersOf(b, values).invisible).map((b, i) => (
             <button key={i} type="button" disabled={busy} onClick={() => run(b)}
-              className={`px-3 py-1 rounded text-[13px] ${/oe_highlight|btn-primary/.test(b.getAttribute('class') || '') ? 'bg-[#714B67] text-white' : 'border border-slate-300'}`}>
+              className={`px-3 py-1 rounded text-[13px] ${/oe_highlight|btn-primary/.test(b.getAttribute('class') || '') ? 'bg-primary-600 text-white' : 'border border-slate-300'}`}>
               {b.getAttribute('string')}
             </button>
-          )) : <button type="button" className="px-3 py-1 rounded bg-[#714B67] text-white text-[13px]" onClick={() => run({ getAttribute: (a) => (a === 'special' ? 'save' : null) })}>Save</button>}
+          )) : <button type="button" className="px-3 py-1 rounded bg-primary-600 text-white text-[13px]" onClick={() => run({ getAttribute: (a) => (a === 'special' ? 'save' : null) })}>Save</button>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** A target="new" list action (Containers / Trucks of a house): the list in a dialog. */
+const isListAction = (a) => !a.res_id && Array.isArray(a.views) && a.views.length > 0 && ['list', 'tree'].includes(a.views[0][1]);
+const ListDialog = ({ action, onClose, onOpenAction }) => {
+  const fv = useViews(action);
+  if (!fv || !fv.tree) return null;
+  const env = { uid: 1, active_id: action.env && action.env.active_id, active_ids: action.env && action.env.active_id ? [action.env.active_id] : [] };
+  const ctx = typeof action.context === 'string' ? ctxEval(action.context, env) : (action.context || {});
+  const domain = (typeof action.domain === 'string' ? pyEval(action.domain, env) : action.domain) || [];
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-16 px-4">
+      <div className="bg-white rounded shadow-xl w-full max-w-4xl max-h-[85vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-4 py-2 border-b">
+          <h3 className="text-base">{action.name}</h3>
+          <button type="button" onClick={onClose}><X size={16} /></button>
+        </div>
+        <ListView
+          model={action.res_model}
+          tv={fv.tree}
+          sv={null}
+          action={action}
+          title=""
+          noCreate
+          actionContext={ctx}
+          baseDomain={domain}
+          onOpen={(id) => { onClose(); onOpenAction({ type: 'ir.actions.act_window', id: `m:${action.res_model}`, res_model: action.res_model, res_id: id, name: action.name, views: [[false, 'form']] }, action.env || {}); }}
+          onCreate={() => {}}
+          onOpenAction={onOpenAction}
+        />
+        <div className="flex gap-2 px-4 py-2 border-t">
+          <button type="button" className="px-3 py-1 rounded border border-slate-300 text-[13px]" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>
@@ -124,8 +162,11 @@ const ActionView = ({ actionsById, openAction }) => {
   }, [location.search]);
   const fv = useViews(action);
   if (!action || !fv) return <div className="p-6 text-[13px] text-slate-400">Loading…</div>;
+  if (extra.name && action.name !== extra.name) { ACTION_NAMES[actionId] = extra.name; }
+  const title = extra.name || action.name;
   const env = { uid: 1, active_id: extra.active_id, active_ids: extra.active_id ? [extra.active_id] : [], context: extra };
-  const actionContext = { ...ctxEval(action.context, env), ...(extra.context || {}) };
+  // Opened from a record's button: the action knows that record (Odoo's active_id).
+  const actionContext = { ...(extra.active_id ? { active_id: extra.active_id, active_ids: [extra.active_id], ...(extra.active_model ? { active_model: extra.active_model } : {}) } : {}), ...ctxEval(action.context, env), ...(extra.context || {}) };
   // The action's own domain, plus one a button returned (records it found).
   const baseDomain = [...((typeof action.domain === 'string' ? pyEval(action.domain, env) : action.domain) || []), ...(extra.domain || [])];
   const base = `${BASE}/action/${actionId}`;
@@ -135,7 +176,7 @@ const ActionView = ({ actionsById, openAction }) => {
   const trail = (location.state && location.state.crumbs) || [];
   const crumbs = trail.length ? trail.map((c, i) => (
     <React.Fragment key={i}>
-      <Link to={c.to} state={{ app: location.state.app, crumbs: trail.slice(0, i) }} className="text-[#017e84] hover:underline">{c.label}</Link>
+      <Link to={c.to} state={{ app: location.state.app, crumbs: trail.slice(0, i) }} className="text-primary-600 hover:underline">{c.label}</Link>
       <span className="text-slate-500"> / </span>
     </React.Fragment>
   )) : null;
@@ -147,7 +188,7 @@ const ActionView = ({ actionsById, openAction }) => {
         model={action.res_model}
         id={recordId === 'new' ? null : recordId}
         fv={fv.form}
-        title={action.name}
+        title={title}
         crumbs={crumbs}
         actionContext={actionContext}
         onBack={() => navigate(`${base}${qs}`, keep)}
@@ -156,17 +197,19 @@ const ActionView = ({ actionsById, openAction }) => {
       />
     );
   }
-  if (!fv.tree) {
-    return <FormView model={action.res_model} id={null} fv={fv.form} title={action.name} crumbs={crumbs} actionContext={actionContext} onBack={() => navigate(BASE)} onCreated={(newId) => newId && navigate(`${base}/${newId}${qs}`, keep)} onOpenAction={openAction} />;
+  const shown = fv.tree || fv.kanban || fv.pivot || fv.graph || fv.calendar;
+  if (!shown) {
+    return <FormView model={action.res_model} id={null} fv={fv.form} title={title} crumbs={crumbs} actionContext={actionContext} onBack={() => navigate(BASE)} onCreated={(newId) => newId && navigate(`${base}/${newId}${qs}`, keep)} onOpenAction={openAction} />;
   }
   return (
     <ListView
       key={`${actionId}${qs}`}
       model={action.res_model}
-      tv={fv.tree}
+      tv={fv.tree || { arch: '<tree/>', fields: {} }}
+      views={fv}
       sv={fv.search}
       action={action}
-      title={action.name}
+      title={title}
       crumbs={crumbs}
       actionContext={actionContext}
       baseDomain={baseDomain}
@@ -177,20 +220,48 @@ const ActionView = ({ actionsById, openAction }) => {
   );
 };
 
-const Home = ({ apps }) => (
-  <div className="p-10 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6 max-w-5xl mx-auto">
-    {apps.map((a) => (
-      <Link key={a.name} to={a.first} className="flex flex-col items-center gap-2 p-4 rounded-lg hover:bg-white/70">
-        <span className="w-16 h-16 rounded-xl bg-[#714B67] text-white flex items-center justify-center text-2xl font-semibold">{a.name[0]}</span>
-        <span className="text-[13px] text-slate-700">{a.name}</span>
-      </Link>
-    ))}
+// One menu per first level ("Reporting"), its deeper levels as headings inside.
+const menusOf = (app) => {
+  const top = new Map();
+  for (const [section, items] of app.sections) {
+    const [head, ...rest] = section.split(' / ');
+    if (!top.has(head)) top.set(head, []);
+    top.get(head).push([rest.join(' / '), items]);
+  }
+  return [...top.entries()];
+};
+
+// An icon that says what the app is about, by its name.
+const APP_ICONS = [
+  [/book|quot|sale|crm/i, FileText], [/operat|freight|ship/i, Ship], [/mainten|repair/i, Wrench], [/sched|calend/i, CalendarDays], [/contact|organi|partner/i, Users],
+  [/account|invoic/i, Landmark], [/config|setting/i, Settings], [/report|dashboard|analy/i, BarChart2], [/admin/i, Shield], [/tariff|rate|price/i, Tag], [/warehouse|cfs|inventor/i, Warehouse],
+];
+const iconOf = (name) => (APP_ICONS.find(([re]) => re.test(name)) || [null, Boxes])[1];
+
+const Home = ({ apps, title }) => (
+  <div className="px-5 py-10 max-w-6xl mx-auto">
+    <h1 className="text-[28px] font-bold tracking-tight text-slate-900 mb-6">{title.replace(/^CargoFlo - /, '')}</h1>
+    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
+      {apps.map((a) => {
+        const Icon = iconOf(a.name);
+        const n = [...a.sections.values()].flat().length;
+        return (
+          <Link key={a.name} to={a.first} className="group flex items-center gap-4 p-4 bg-white border border-slate-200 rounded-xl shadow-sm transition-shadow hover:shadow-lg">
+            <span className="w-12 h-12 shrink-0 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center transition-colors group-hover:bg-primary-600 group-hover:text-white"><Icon size={22} /></span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-semibold text-slate-900 truncate">{a.name}</span>
+              <span className="block text-[12.5px] text-slate-500">{n} {n === 1 ? 'screen' : 'screens'}</span>
+            </span>
+          </Link>
+        );
+      })}
+    </div>
   </div>
 );
 
-// base: route prefix; api: '/odoo' (Agency) or '/odoo-dpw' (DP World);
+// base: route prefix; api: '/odoo' (Agency) or '/odoo-dpw' (CargoFlo);
 // title: name shown before an app is opened.
-const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title = 'SearatesERP - Agency' }) => {
+const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title = 'CargoFlo - Agency' }) => {
   BASE = base;
   setApiBase(apiPath);
   const [menus, setMenus] = useState(null);
@@ -244,7 +315,9 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
       const ctx = typeof action.context === 'string' ? ctxEval(action.context, env) : (action.context || {});
       // A list a button computed ([('id', 'in', ...)]) travels with the URL.
       const domain = Array.isArray(act.domain) ? act.domain : undefined;
-      const q = `?ctx=${encodeURIComponent(JSON.stringify({ active_id: env.active_id, context: ctx, domain }))}`;
+      // A screen with no window action of its own keeps the name the button gave it.
+      const name = !action.id || String(action.id).startsWith('m:') ? action.name : undefined;
+      const q = `?ctx=${encodeURIComponent(JSON.stringify({ active_id: env.active_id, active_model: env.active_model, context: ctx, domain, name }))}`;
       // Breadcrumbs as in Odoo: the list, the record, then the opened screen.
       const prev = (location.state && location.state.crumbs) || [];
       const here = [];
@@ -268,36 +341,45 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
     } catch (e) { toast.error(errMsg(e)); }
   };
 
+  // The menu entry of the screen on show.
+  const here = (it) => location.pathname === it.to || location.pathname.startsWith(`${it.to}/`);
+
   if (!menus) return <div className="p-6 text-[13px] text-slate-400">Loading {title}…</div>;
 
   return (
-    <div className="-m-4 md:-m-6 min-h-[calc(100vh-4rem)] bg-[#f9fafb] text-slate-800" style={{ fontFamily: 'Roboto, "Segoe UI", sans-serif' }}>
-      {/* Odoo navbar */}
-      <nav className="flex items-center h-[46px] bg-[#714B67] text-white px-2 gap-1 relative" onMouseLeave={() => setOpenMenu(null)}>
-        <Link to={BASE} className="p-2 hover:bg-white/10 rounded" title="Home menu"><LayoutGrid size={18} /></Link>
-        <span className="text-[16px] font-medium px-2">{currentApp ? currentApp.name : title}</span>
-        {currentApp && [...currentApp.sections.entries()].map(([section, items]) => (section === '' ? items.map((it) => (
-          <Link key={it.id} to={it.to} className="px-3 py-3 text-[14px] hover:bg-white/10">{it.name}</Link>
+    <div className="-m-4 lg:-m-6 min-h-[calc(100vh-3.5rem)] bg-slate-50 text-slate-800">
+      {/* App bar */}
+      <nav className="flex flex-wrap items-center min-h-[48px] bg-white border-b border-slate-200 text-slate-600 px-3 gap-0.5 relative" onMouseLeave={() => setOpenMenu(null)}>
+        <Link to={BASE} className="p-2 text-primary-600 hover:bg-slate-100 rounded-lg" title="Home menu" aria-label="Home menu"><LayoutGrid size={18} /></Link>
+        <span className="text-[15px] font-bold tracking-tight text-slate-900 pl-1 pr-3">{currentApp ? currentApp.name : title}</span>
+        {currentApp && menusOf(currentApp).map(([section, groups]) => (section === '' ? groups[0][1].map((it) => (
+          <Link key={it.id} to={it.to} className={`px-3 py-1.5 rounded-lg text-[13.5px] hover:bg-slate-100 hover:text-slate-900 ${here(it) ? 'bg-primary-50 text-primary-700 font-semibold' : 'font-medium'}`}>{it.name}</Link>
         )) : (
           <div key={section} className="relative">
-            <button type="button" className="px-3 py-3 text-[14px] hover:bg-white/10 inline-flex items-center gap-1" onClick={() => setOpenMenu(openMenu === section ? null : section)}>
+            <button type="button" aria-expanded={openMenu === section} className={`px-3 py-1.5 rounded-lg text-[13.5px] hover:bg-slate-100 hover:text-slate-900 inline-flex items-center gap-1 ${groups.some(([, items]) => items.some(here)) ? 'bg-primary-50 text-primary-700 font-semibold' : 'font-medium'}`} onClick={() => setOpenMenu(openMenu === section ? null : section)}>
               {section} <ChevronDown size={12} />
             </button>
             {openMenu === section && (
-              <div className="absolute left-0 top-full z-40 bg-white text-slate-800 shadow-lg rounded-b py-1 min-w-[220px]">
-                {items.map((it) => <Link key={it.id} to={it.to} onClick={() => setOpenMenu(null)} className="block px-4 py-1.5 text-[14px] hover:bg-[#e9ecef]">{it.name}</Link>)}
+              <div className="absolute left-0 top-full z-40 bg-white text-slate-800 border border-slate-200 shadow-lg rounded-xl p-1 min-w-[230px] max-h-[70vh] overflow-y-auto">
+                {groups.map(([sub, items]) => (
+                  <React.Fragment key={sub}>
+                    {sub && <div className="px-3 pt-2.5 pb-1 text-[12px] font-semibold text-slate-500">{sub}</div>}
+                    {items.map((it) => <Link key={it.id} to={it.to} onClick={() => setOpenMenu(null)} className={`block px-3 py-1.5 rounded-lg text-[13.5px] hover:bg-slate-100 ${here(it) ? 'text-primary-700 font-semibold' : ''}`}>{it.name}</Link>)}
+                  </React.Fragment>
+                ))}
               </div>
             )}
           </div>
         )))}
       </nav>
       <Routes>
-        <Route index element={<Home apps={apps} />} />
+        <Route index element={<Home apps={apps} title={title} />} />
         <Route path="action/:actionId" element={<ActionView actionsById={actionsById} openAction={openAction} />} />
         <Route path="action/:actionId/:recordId" element={<ActionView actionsById={actionsById} openAction={openAction} />} />
         <Route path="report/:kind" element={<ReportView base={BASE} />} />
       </Routes>
-      {dialog && <WizardDialog action={dialog} onClose={() => setDialog(null)} onDone={(next) => { setDialog(null); if (next) openAction(next); else navigate(0); }} />}
+      {dialog && isListAction(dialog) && <ListDialog action={dialog} onClose={() => setDialog(null)} onOpenAction={openAction} />}
+      {dialog && !isListAction(dialog) && <WizardDialog action={dialog} onClose={() => setDialog(null)} onDone={(next) => { setDialog(null); if (next) openAction(next); else navigate(0); }} />}
     </div>
   );
 };

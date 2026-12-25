@@ -6,7 +6,7 @@
 // through another spec for links) or a Python snippet; snippets run unchanged
 // in py/spec_runner.py against a snapshot of the record and its links.
 //
-// DP World: the spec properties are not readable with the extracting
+// CargoFlo: the spec properties are not readable with the extracting
 // account, so the data follows the layout's own dictionary (its data
 // sources, columns and relations), each column filled from the same-named
 // field. Product-based templates pick the layout of the first freight
@@ -283,8 +283,20 @@ const layoutFor = async (t, resId) => {
 };
 
 // The instance's layouts, then the documents it has none for (docgen.js).
+// Names of the report actions (name_get on ir.actions.report): the
+// Stimulsoft ones from the print data, plus the QWeb ones the instance's
+// document types point to (read from the instance on 2026-12-17).
+const QWEB_REPORTS = R.INSTANCE === 'dpw' ? {
+  386: 'CAN', 387: 'Draft House Bill', 388: 'House Bill', 389: 'Packing List', 390: 'Shipping Instruction', 391: 'Transport Instruction', 392: 'Freight Manifest', 393: 'Cargo Manifest', 394: 'Nomination Form', 395: 'Line Order Delivery', 396: 'Clearance',
+} : {};
+const reportNames = (ids) => ids.map((id) => {
+  const r = (print().reports || []).find((x) => String(x.id) === String(id));
+  const n = r ? r.name : QWEB_REPORTS[id];
+  return n ? [Number(id), n] : null;
+}).filter(Boolean);
+
 const templatesFor = (model) => [
-  ...print().templates.filter((t) => t.model_name === model).map((t) => ({ id: t.id, name: t.name, output_type: t.output_type })),
+  ...print().templates.filter((t) => t.model_name === model).map((t) => ({ id: t.id, name: t.name, output_type: t.output_type, report_id: Array.isArray(t.report_id) ? t.report_id[0] : (t.report_id || null) })),
   ...require('./docgen').extraFor(model).map((d) => ({ id: d.id, name: d.name, output_type: 'pdf' })),
 ];
 
@@ -366,4 +378,4 @@ const renderPdf = async (templateId, resId, ctx) => {
 
 const modelOf = (templateId) => (require('./docgen').byId(templateId) || {}).model || (print().templates.find((x) => x.id === Number(templateId)) || {}).model_name || null;
 
-module.exports = { templatesFor, render, renderPdf, buildSpec, snapshot, modelOf };
+module.exports = { templatesFor, reportNames, render, renderPdf, buildSpec, snapshot, modelOf };

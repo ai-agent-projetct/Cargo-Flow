@@ -87,12 +87,13 @@ const Header = () => {
   const initials = (user?.name || user?.email || 'U')[0].toUpperCase();
 
   return (
-    <header className="bg-white border-b border-gray-200 px-4 lg:px-6 py-3 flex items-center justify-between h-14 flex-shrink-0">
+    <header className="px-2 sm:px-4 lg:px-6 py-3 flex items-center justify-between h-14 flex-shrink-0">
       {/* Left */}
       <div className="flex items-center gap-4">
         <button
           onClick={toggleSidebar}
-          className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-500"
+          aria-label="Toggle menu"
+          className="p-1.5 hover:bg-gray-200 rounded-lg transition-colors text-gray-500"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -131,7 +132,7 @@ const Header = () => {
           <div ref={companyRef} className="relative">
             <button
               onClick={() => setCompanyMenuOpen(!companyMenuOpen)}
-              className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors max-w-[16rem]"
+              className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-gray-300 transition-colors max-w-[8rem] sm:max-w-[16rem]"
             >
               <span className="text-sm font-medium text-gray-700 truncate">{companyLabel}</span>
               <ChevronDown className={`w-3.5 h-3.5 text-gray-400 flex-shrink-0 transition-transform ${companyMenuOpen ? 'rotate-180' : ''}`} />
@@ -169,7 +170,8 @@ const Header = () => {
           <div ref={notifRef} className="relative">
             <button
               onClick={() => { setNotifOpen(!notifOpen); if (!notifOpen) fetchNotifications(); }}
-              className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500"
+              aria-label="Notifications"
+              className="relative p-2 hover:bg-gray-200 rounded-lg transition-colors text-gray-500"
             >
               <Bell className="w-5 h-5" />
               {unreadCount > 0 && (
@@ -221,7 +223,7 @@ const Header = () => {
         <div ref={userMenuRef} className="relative">
           <button
             onClick={() => setUserMenuOpen(!userMenuOpen)}
-            className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+            className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-200 rounded-lg transition-colors"
           >
             <div className="w-7 h-7 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold uppercase">
               {initials}

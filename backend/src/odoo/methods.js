@@ -97,7 +97,40 @@ const beforeWrite = async (m, ids, vals, ctx) => {
   return v;
 };
 // Stored computed fields follow every write (compute.js).
+// Stored related fields (document_mode = document_type_id.document_mode...)
+// follow their source on every create / write, as in Odoo. A value the
+// caller sets itself is kept.
+// ponytail: forward only; a change on the source record (the document type)
+// does not flow back to rows already saved.
+const RELATED = new Map();
+const storedRelated = (m) => {
+  if (!RELATED.has(m)) {
+    const cols = (R.MODELS[m] && R.MODELS[m].rawAttributes) || {};
+    RELATED.set(m, Object.entries(R.fieldsOf(m)).filter(([k, f]) => f.related && f.store !== false && cols[k] && f.type !== 'one2many' && f.type !== 'many2many'));
+  }
+  return RELATED.get(m);
+};
+const syncRelated = async (m, ids, vals, created) => {
+  if (!R.isOwn(m)) return;
+  const todo = storedRelated(m).filter(([k, f]) => !(k in vals) && (created || f.related.split('.')[0] in vals));
+  if (!todo.length) return;
+  for (const id of ids) {
+    const row = await R.MODELS[m].findByPk(id, { raw: true });
+    if (!row) continue;
+    const upd = {};
+    for (const [k, f] of todo) {
+      let { raw } = await orm().relatedValue(m, row, f.related);
+      if (Array.isArray(raw)) [raw] = raw;
+      if (raw === undefined) continue;
+      const v = f.type === 'boolean' ? !!raw : (raw === null || raw === false ? null : (f.type === 'many2one' ? String(raw) : raw));
+      if (String(row[k] ?? '') !== String(v ?? '')) upd[k] = v;
+    }
+    if (Object.keys(upd).length) await R.MODELS[m].update(upd, { where: { id } });
+  }
+};
+
 const afterWrite = async (m, ids, vals, ctx, created) => {
+  await syncRelated(m, ids, vals || {}, created);
   await require('./compute').recompute(m, ids);
   for (const fn of HOOKS.afterWrite) await fn(m, ids, vals, ctx, created);
 };
@@ -139,6 +172,14 @@ const button = (m, name, fn) => { BUTTONS[m] = BUTTONS[m] || {}; BUTTONS[m][name
 const callButton = async (m, method, ids, kwargs, ctx) => {
   const fn = BUTTONS[m] && BUTTONS[m][method];
   if (!fn) {
+    // Archive / Unarchive (Action menu) on any model with an active field.
+    const af = (R.fieldsOf(m) || {}).active;
+    if (af && af.store !== false && ['action_archive', 'action_unarchive', 'toggle_active'].includes(method)) {
+      const orm = require('./orm');
+      if (method !== 'toggle_active') return orm.write(m, ids, { active: method === 'action_unarchive' }, ctx);
+      for (const r of await orm.read(m, ids, ['active'])) await orm.write(m, [r.id], { active: !r.active }, ctx);
+      return true;
+    }
     // Smart buttons (action_open_* / action_view_*): open the linked records.
     const smart = await require('./smart').resolve(m, method, ids, kwargs, ctx);
     if (smart) return smart;
@@ -149,6 +190,7 @@ const callButton = async (m, method, ids, kwargs, ctx) => {
 };
 
 module.exports = {
+  syncRelated,
   MENU_ROOTS, MENU_REPORTS, viewById, beforeCreate, beforeWrite, afterWrite, beforeUnlink, defaults, onchange,
   callButton, button, BUTTONS, nextNumber, hook, HOOKS,
 };
@@ -157,7 +199,7 @@ module.exports = {
 // they load last).
 require('./buttons');
 // Invoices, bills, payments and credit notes, when the instance's
-// account.move is a clone model (DP World).
+// account.move is a clone model (CargoFlo).
 if (R.INSTANCE === 'dpw') require('./dpw');
 if (R.isOwn('account.move')) {
   require('./accounting');
