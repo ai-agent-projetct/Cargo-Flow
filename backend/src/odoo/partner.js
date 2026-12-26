@@ -31,12 +31,17 @@ const tags = async () => {
 
 const refByName = async (model, name) => {
   if (!name) return false;
+  if (R.isOwn(model)) {
+    const own = await R.MODELS[model].findOne({ where: { [Op.or]: [{ name }, { x_display: name }] }, order: [['id', 'ASC']], raw: true });
+    return own ? [own.id, own.x_display || own.name] : false;
+  }
   const r = await R.OgRef.findOne({ where: { model, name: { [Op.like]: name } }, raw: true });
   return r ? [Number(r.ref_id), r.name] : false;
 };
 const refName = async (model, v) => {
   const id = Array.isArray(v) ? v[0] : v;
   if (!id) return null;
+  if (R.isOwn(model)) { const own = await R.MODELS[model].findByPk(id, { raw: true }); return own ? own.x_display || own.name : null; }
   const r = await R.OgRef.findOne({ where: { model, ref_id: String(id) }, raw: true });
   return r ? r.name : null;
 };

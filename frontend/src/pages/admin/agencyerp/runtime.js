@@ -9,7 +9,21 @@ let API_BASE = '/odoo';
 export const setApiBase = (b) => { API_BASE = b || '/odoo'; };
 export const apiBase = () => API_BASE;
 
-export const rpc = async (model, method, args = [], kwargs = {}) => {
+// The branch and financial year someone works in, chosen in the app bar of the
+// event logistics screens and kept in the browser.
+const BRANCH = 'cf-erp-branch';
+export const readBranch = () => { try { return JSON.parse(localStorage.getItem(BRANCH)) || {}; } catch (e) { return {}; } };
+export const saveBranch = (b) => { try { localStorage.setItem(BRANCH, JSON.stringify(b)); } catch (e) { /* private window */ } };
+const LISTS = ['search_read', 'search_count', 'read_group'];
+const inBranch = (method, kwargs) => {
+  if (API_BASE !== '/odoo-dpw') return kwargs;
+  const b = readBranch();
+  const more = LISTS.includes(method) ? { ...(b.company ? { cf_company: b.company } : {}), ...(b.year ? { cf_year: b.year } : {}) } : method === 'default_get' && b.company ? { default_company_id: Number(b.company) } : {};
+  return Object.keys(more).length ? { ...kwargs, context: { ...more, ...(kwargs.context || {}) } } : kwargs;
+};
+
+export const rpc = async (model, method, args = [], kw = {}) => {
+  const kwargs = inBranch(method, kw);
   const res = await api.post(`${API_BASE}/call`, { model, method, args, kwargs });
   return res.data.result;
 };

@@ -3,7 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ChevronRight, ChevronDown, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
-import { apiBase, saveDownload, fmtNumber } from './runtime';
+import { apiBase, saveDownload, fmtNumber, readBranch } from './runtime';
 
 // Accounting report and dashboard screens of the clone's client-action menus
 // (General Ledger, Trial Balance, P&L, ...), computed by the backend
@@ -99,13 +99,15 @@ const ReportView = ({ base }) => {
   const { kind } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const [opts, setOpts] = useState({ date_from: '', date_to: '', posted: '1' });
+  // The branch and financial year of the app bar are where a report starts.
+  const start = () => { const b = apiBase() === '/odoo-dpw' ? readBranch() : {}; const [a, z] = (b.year || '_').split('_'); return { date_from: a, date_to: z, posted: '1', company_id: b.company || '' }; };
+  const [opts, setOpts] = useState(start);
   const [rep, setRep] = useState(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setRep(null);
-    setOpts({ date_from: '', date_to: '', posted: '1' });
+    setOpts(start());
   }, [kind]);
   // Options that came with the link (the master shipment of a profitability view).
   const paramsOf = (o) => ({ ...Object.fromEntries(new URLSearchParams(location.search)), ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '')) });
@@ -155,6 +157,19 @@ const ReportView = ({ base }) => {
               </label>
             )}
           </>
+        )}
+        {Object.entries(rep.filters || {}).map(([k, [label, options]]) => (
+          <label key={k} className="text-[13px] text-slate-600 inline-flex items-center gap-1">{label}
+            <select className="border border-slate-300 rounded px-1 py-0.5 max-w-[180px]" value={opts[k] || ''} onChange={set(k)}>
+              <option value="">{k === 'currency_id' ? 'Company currency' : 'All'}</option>
+              {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        ))}
+        {rep.mine && (
+          <label className="text-[13px] text-slate-600 inline-flex items-center gap-1">
+            <input type="checkbox" checked={opts.mine === '1'} onChange={(e) => setOpts((o) => ({ ...o, mine: e.target.checked ? '1' : '' }))} /> Only mine
+          </label>
         )}
         <button type="button" onClick={exportXlsx} className="ml-auto inline-flex items-center gap-1 px-3 py-1 rounded border border-slate-300 bg-white text-[13px] hover:bg-slate-50">
           <Download size={13} /> XLSX

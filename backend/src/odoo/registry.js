@@ -71,12 +71,13 @@ if (!EXTERNAL['account.move']) {
 }
 
 // Screens the extract could not hold (mail servers, bank setup, BL upload...).
-if (INSTANCE === 'dpw') for (const [m, e] of Object.entries(require('./gap-models'))) if (!U.models[m]) U.models[m] = e;
+if (INSTANCE === 'dpw') for (const [m, e] of Object.entries({ ...require('./gap-models'), ...require('./plus-models').MODELS })) if (!U.models[m]) U.models[m] = e;
 // Links the extract does not name: the import job a re-export came from, and
 // where the pricing approval of an opportunity stands.
 if (INSTANCE === 'dpw') {
   const add = (m, k, f) => { if (U.models[m]) U.models[m].fields[k] = { name: k, store: true, readonly: true, required: false, searchable: true, sortable: true, ...f }; };
   add('freight.house.shipment', 're_export_source_id', { type: 'many2one', relation: 'freight.house.shipment', string: 'Re-exported From' });
+  for (const [m, fields] of Object.entries(require('./plus-models').EXTRA)) for (const [k, f] of Object.entries(fields)) if (U.models[m] && !U.models[m].fields[k]) add(m, k, f);
   add('crm.prospect.opportunity', 'pricing_state', { type: 'selection', string: 'Pricing Approval', selection: [['pending', 'Waiting for Approval'], ['approved', 'Approved'], ['rejected', 'Rejected']] });
 }
 

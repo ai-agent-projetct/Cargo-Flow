@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ChevronLeft, ChevronRight, Search, Filter, Layers, X, Plus, Trash2, ChevronDown, Eye, GripVertical, Paperclip, Users, Clock, Settings,
 } from 'lucide-react';
@@ -814,6 +815,7 @@ export const FormView = ({
       </div>
 
       <div className="max-w-[1400px] mx-auto p-4">
+        {id && <WorkflowBar model={model} id={recordId(id)} stamp={record && record.write_date} />}
         {/* header: buttons + statusbar */}
         {header && (
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-b-0 border-slate-200 rounded-t-xl px-4 py-2.5">
@@ -868,14 +870,41 @@ export const FormView = ({
   );
 };
 
+/** The documents of the job this record belongs to, one click away. */
+const WorkflowBar = ({ model, id, stamp }) => {
+  const [steps, setSteps] = useState([]);
+  useEffect(() => {
+    if (apiBase() !== '/odoo-dpw' || !Number(id)) { setSteps([]); return undefined; }
+    let on = true;
+    api.get(`${apiBase()}/workflow`, { params: { model, res_id: id } }).then((r) => on && setSteps(r.data.result || [])).catch(() => on && setSteps([]));
+    return () => { on = false; };
+  }, [model, id, stamp]);
+  if (!steps.length) return null;
+  const base = window.location.pathname.split('/action/')[0];
+  return (
+    <nav aria-label="Documents of this job" className="flex flex-wrap items-stretch gap-x-5 gap-y-2 mb-3 px-4 py-2.5 bg-white border border-slate-200 rounded-xl">
+      {steps.map((s) => (
+        <div key={s.label} className="min-w-0">
+          <div className="text-[12px] text-slate-500">{s.label}</div>
+          {s.items.slice(0, 4).map((d) => (d.current
+            ? <span key={d.id} aria-current="page" className="block text-[13px] font-semibold text-slate-900">{d.name}</span>
+            : <Link key={d.id} to={`${base}/action/m:${s.model}/${d.id}`} title={d.state || ''} className="block text-[13px] font-medium text-primary-700 hover:underline">{d.name}{d.state ? <span className="font-normal text-slate-500"> · {d.state}</span> : null}</Link>
+          ))}
+          {s.items.length > 4 && <span className="text-[12px] text-slate-500">and {s.items.length - 4} more</span>}
+        </div>
+      ))}
+    </nav>
+  );
+};
+
 /** Print: the instance's Stimulsoft documents for this model, as PDF. */
 const PrintMenu = ({ model, id }) => {
   const [list, setList] = useState(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(null);
   useEffect(() => {
-    api.get(`${apiBase()}/print/templates`, { params: { model } }).then((r) => setList(r.data.result || [])).catch(() => setList([]));
-  }, [model]);
+    api.get(`${apiBase()}/print/templates`, { params: { model, res_id: id } }).then((r) => setList(r.data.result || [])).catch(() => setList([]));
+  }, [model, id]);
   if (!list || !list.length) return null;
   const run = async (t) => {
     setBusy(t.id);

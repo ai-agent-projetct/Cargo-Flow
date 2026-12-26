@@ -208,7 +208,13 @@ if (R.isOwn('account.move')) {
 }
 // Onboarding, vendor bill upload, bulk update, imports, mail (after
 // accounting: it extends some of its buttons).
-if (R.INSTANCE === 'dpw') { require('./dpw-gaps'); require('./dpw-flow'); }
+if (R.INSTANCE === 'dpw') {
+  require('./dpw-gaps');
+  require('./dpw-flow');
+  // The advanced features.
+  for (const part of ['core', 'ops', 'air', 'finance', 'country', 'links']) require(`./plus-${part}`);
+  require('./plus-core').finish();
+}
 require('./reports');
 // Change log and notes of documents with a chatter (last: logs after roll-ups).
 require('./chatter');

@@ -74,4 +74,4 @@ const send = async ({ to, subject, html, text, attachments = [] }) => {
   return true;
 };
 
-module.exports = { MS, MASK, NOT_SET, encrypt, saveSecret, transportOf, ready, send, addresses };
+module.exports = { MS, MASK, NOT_SET, encrypt, decrypt, saveSecret, transportOf, ready, send, addresses };

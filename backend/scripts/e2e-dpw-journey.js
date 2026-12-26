@@ -146,6 +146,10 @@ const ROLES = ['Super Admin', 'Company Admin', 'Sales Executive', 'Sales Manager
     ok('5 vendor page opens without sign-in', r.success && r.data.open && r.data.lines.length === 5, r);
     ok('5 a line of another request is refused', (await page(reqs[0], { validity_date: later, lines: [{ id: 999999999, rate: 1 }] })).status === 422);
     ok('5 an expired validity is refused', (await page(reqs[0], { validity_date: '2020-01-01', lines: [{ id: r.data.lines[0].id, rate: 1 }] })).status === 422);
+    const line1 = (await page(reqs[0])).data.lines[0].id;
+    r = await page(reqs[0], { save: true, lines: [{ id: line1, rate: 7, remarks: 'later' }, { id: 999999999, rate: 1 }] });
+    const kept = await page(reqs[0]);
+    ok('5 saved rates come back to the vendor and are not sent', r.success && kept.data.open && kept.data.saved && kept.data.lines[0].rate === 7 && !(await read1(RR, reqs[0], ['rate_total'])).rate_total, { r, kept });
     r = await quoteRates(reqs[0], 1.2);
     ok('5 vendor A sends rates', r.success, r);
     ok('5 rates are sent once', (await quoteRates(reqs[0], 1)).status === 409);

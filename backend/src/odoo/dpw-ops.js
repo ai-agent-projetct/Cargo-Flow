@@ -219,7 +219,8 @@ const cargoTotals = async (pm, id, rec, air) => {
   const pk = lines.filter((l) => l.package_mode === 'package');
   const ct = lines.filter((l) => l.package_mode === 'container');
   const out = { packages_count: sum(pk, 'quantity'), containers_count: sum(ct, 'quantity'), teu_total: sum(ct, 'no_of_teu') };
-  if (rec.auto_update_weight_volume && lines.length) {
+  // Also once the last package is removed: the totals go back to nothing.
+  if (rec.auto_update_weight_volume && (lines.length || n(rec.packages_count) + n(rec.containers_count) > 0)) {
     // ponytail: weights in kg and volumes in m3 (the instance's default units).
     Object.assign(out, {
       gross_weight_unit: r2(sum(lines, 'weight_unit')),
@@ -871,7 +872,16 @@ if (own(PR)) {
   });
 }
 
+/** A charge line made by the system: what the screen would have asked for. */
+const addCharge = async (cm, vals, ctx) => {
+  const v = { ...vals };
+  const f = R.fieldsOf(cm);
+  if (!S(v.measurement_basis_id)) v.measurement_basis_id = 1; // Shipment
+  if (f.uom_id && !S(v.uom_id)) { const p = await row('product.product', v.product_id); const t = p && !S(p.uom_id) ? await row('product.template', p.product_tmpl_id) : null; v.uom_id = Number(S((p || {}).uom_id) || S((t || {}).uom_id) || 1); }
+  if (cm === QL) for (const [side, other] of [['sell', 'cost'], ['cost', 'sell']]) if (!S(v[`${side}_currency_id`])) { v[`${side}_currency_id`] = v[`${other}_currency_id`]; v[`${side}_conversion_rate`] = v[`${other}_conversion_rate`]; }
+  return orm().create(cm, v, ctx);
+};
 module.exports = {
-  houseRoll, masterRoll, quoteRoll, chargeRoll, pdfTable, download, row, rows, save, act, sameFields, rateOf, companyOf, err,
+  addCharge, houseRoll, masterRoll, quoteRoll, chargeRoll, pdfTable, download, row, rows, save, act, sameFields, rateOf, companyOf, err,
   quoteHouseVals: (...a) => quoteHouseVals(...a), addDocLines, DOC_LINES, HM, MM, QM, QL, OPP, PKG, CHARGES, ROUTES,
 };

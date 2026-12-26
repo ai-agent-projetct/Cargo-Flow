@@ -5,6 +5,7 @@
 // operations dashboards computed from its shipments and quotes.
 // ponytail: layouts follow Odoo 15's account reports; the instance's own
 // report templates were not reachable when this was written (staging 500s).
+const { AsyncLocalStorage } = require('async_hooks');
 const { Op } = require('sequelize');
 const R = require('./registry');
 const { MENU_REPORTS } = require('./methods');
@@ -45,10 +46,38 @@ const accounts = async () => new Map((await M('account.account').findAll({ raw: 
 const accountTypes = async () => new Map((await M('account.account.type').findAll({ raw: true })).map((t) => [String(t.id), t]));
 const groupOf = (a, types) => a.internal_group || (types.get(String(a.user_type_id)) || {}).internal_group || 'off_balance';
 
+// The company, partner, account group and currency a report was asked for;
+// every report reads its journal items through lines(), so they hold for all.
+const SCOPE = new AsyncLocalStorage();
 const lines = async ({ from, to, posted = true, extra = {} }) => {
+  const q = SCOPE.getStore() || {};
   const where = { parent_state: posted ? 'posted' : { [Op.in]: ['posted', 'draft', 'sent'] }, display_type: { [Op.is]: null }, ...extra };
   if (from || to) where.date = { ...(from ? { [Op.gte]: from } : {}), ...(to ? { [Op.lte]: to } : {}) };
-  return M('account.move.line').findAll({ where, order: [['date', 'ASC'], ['id', 'ASC']], raw: true });
+  if (q.company_id) where.company_id = String(q.company_id);
+  if (q.partner_id) where.partner_id = String(q.partner_id);
+  if (q.account_group && !where.account_id) where.account_id = { [Op.in]: (await M('account.account').findAll({ where: { user_type_id: String(q.account_group) }, attributes: ['id'], raw: true })).map((a) => String(a.id)) };
+  const out = await M('account.move.line').findAll({ where, order: [['date', 'ASC'], ['id', 'ASC']], raw: true });
+  return q.currency_id ? inCurrency(out, String(q.currency_id)) : out;
+};
+/** Items valued in one currency: their own amount when booked in it, the
+ *  company amount at the rate of the entry's date otherwise. */
+const inCurrency = async (ls, cur) => {
+  const { toCompany, companyCurrency } = require('./accounting');
+  const rates = new Map();
+  const compCur = new Map();
+  for (const l of ls) {
+    if (String(l.currency_id) === cur) {
+      const a = num(l.amount_currency);
+      Object.assign(l, { balance: a, debit: a > 0 ? a : 0, credit: a < 0 ? -a : 0, amount_residual: num(l.amount_residual_currency) });
+      continue;
+    }
+    const co = String(l.company_id || '');
+    if (!compCur.has(co)) compCur.set(co, await companyCurrency(l.company_id));
+    const key = `${co}|${l.date}`;
+    if (!rates.has(key)) rates.set(key, await toCompany(cur, l.date, compCur.get(co), l.company_id));
+    for (const k of ['balance', 'debit', 'credit', 'amount_residual']) l[k] = num(l[k]) / rates.get(key);
+  }
+  return ls;
 };
 const partnerNames = async (ids) => new Map((await orm().nameGet('res.partner', [...new Set(ids.filter(Boolean))])).map(([id, n]) => [String(id), n]));
 const acctLabel = (a) => (a ? `${a.code || ''} ${a.name || ''}`.trim() : 'Undefined');
@@ -537,6 +566,17 @@ const KINDS = {
   custom_duty: { model: 'freight.house.shipment', run: customDuty },
 };
 
+// Accounting reports that can be narrowed, and the choices they offer.
+const SCOPED = new Set(['general_ledger', 'trial_balance', 'profit_loss', 'balance_sheet', 'tax_report', 'partner_ledger', 'aged_receivable', 'aged_payable', 'customer_statement', 'vendor_statement', 'outstanding_customer', 'outstanding_vendor']);
+const filters = async (kind) => {
+  const opts = async (m, where = {}) => (await M(m).findAll({ where, attributes: ['id', 'name'], order: [['name', 'ASC']], raw: true })).map((r) => [String(r.id), r.name]);
+  return {
+    company_id: ['Company', await opts('res.company')],
+    currency_id: ['Currency', await opts('res.currency', { active: true })],
+    ...(['general_ledger', 'trial_balance'].includes(kind) ? { account_group: ['Account group', await opts('account.account.type')] } : {}),
+  };
+};
+
 const run = async (kind, q = {}) => {
   const k = KINDS[kind];
   if (!k) throw Object.assign(new Error('Unknown report'), { statusCode: 404 });
@@ -545,7 +585,9 @@ const run = async (kind, q = {}) => {
   for (const d of [q.date_from, q.date_to]) if (d && !/^\d{4}-\d\d-\d\d$/.test(d)) throw Object.assign(new Error('Enter the dates as YYYY-MM-DD.'), { statusCode: 422 });
   // Dashboards show all time until a period is chosen.
   const range = q.date_from || q.date_to ? [q.date_from || '1900-01-01', q.date_to || '2999-12-31'] : null;
-  const out = await k.run({ from, to, posted: q.posted !== '0', range, q });
+  for (const f of ['company_id', 'account_group', 'currency_id']) if (q[f] && !/^\d+$/.test(q[f])) throw Object.assign(new Error('Choose a value from the list.'), { statusCode: 422 });
+  const out = await SCOPE.run(q, () => k.run({ from, to, posted: q.posted !== '0', range, q }));
+  if (SCOPED.has(kind)) out.filters = await filters(kind);
   return { kind, options: out.dashboard ? { date_from: q.date_from || '', date_to: q.date_to || '' } : { date_from: from, date_to: to, posted: q.posted !== '0' }, ...out };
 };
 
@@ -564,4 +606,4 @@ const toSheet = (rep) => {
   return { filename: `${rep.title.replace(/[^\w]+/g, '_')}.xlsx`, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', content: XLSX.write(wb, { type: 'base64', bookType: 'xlsx' }), encoding: 'base64' };
 };
 
-module.exports = { run, toSheet, KINDS };
+module.exports = { run, toSheet, KINDS, SCOPED, lines, accounts, accountTypes, groupOf, acctLabel, partnerNames };

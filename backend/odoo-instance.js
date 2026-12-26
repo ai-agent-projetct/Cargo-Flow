@@ -27,7 +27,14 @@ app.use((err, req, res, next) => {
   const { ensureOdooTables, seedOdooMasters } = require('./src/odoo/seed');
   await ensureOdooTables(sequelize);
   await seedOdooMasters();
-  app.listen(PORT, '127.0.0.1', () => console.log(`Clone instance '${process.env.ODOO_INSTANCE}' on 127.0.0.1:${PORT}`));
+  app.listen(PORT, '127.0.0.1', () => {
+    console.log(`Clone instance '${process.env.ODOO_INSTANCE}' on 127.0.0.1:${PORT}`);
+    if (process.env.ODOO_INSTANCE !== 'dpw') return;
+    // Alerts, scheduled reports, messages to other systems.
+    const { tick } = require('./src/odoo/plus-core');
+    setTimeout(tick, 60 * 1000).unref();
+    setInterval(tick, 5 * 60 * 1000).unref();
+  });
 })().catch((e) => {
   console.error('Clone instance failed to start:', e.stack || e.message);
   process.exit(1);

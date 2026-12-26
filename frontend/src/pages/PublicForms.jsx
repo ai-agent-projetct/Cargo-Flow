@@ -16,13 +16,14 @@ const usePage = (page) => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState('');
   useEffect(() => { publicPageAPI.get(page, token).then((r) => setData(r.data.data)).catch((e) => setError(errMsg(e))); }, [page, token]);
   const submit = async (body) => {
     setBusy(true); setProblem('');
-    try { await publicPageAPI.submit(page, token, body); setDone(true); window.scrollTo(0, 0); } catch (e) { setProblem(errMsg(e)); } finally { setBusy(false); }
+    try { await publicPageAPI.submit(page, token, body); if (body.save) setSaved(true); else { setDone(true); window.scrollTo(0, 0); } } catch (e) { setProblem(errMsg(e)); } finally { setBusy(false); }
   };
-  return { data, error, busy, done, problem, setProblem, submit };
+  return { data, error, busy, done, saved, problem, setProblem, submit };
 };
 const Shell = ({ company, title, children }) => (
   <div className="min-h-screen bg-slate-50 py-8 px-4 text-slate-800">
@@ -148,7 +149,7 @@ export const VendorBillPage = () => {
 };
 
 export const VendorRatePage = () => {
-  const { data, error, busy, done, problem, submit } = usePage('vendor-rate');
+  const { data, error, busy, done, saved, problem, submit } = usePage('vendor-rate');
   const [lines, setLines] = useState([]);
   const [valid, setValid] = useState('');
   useEffect(() => { if (data) { setLines(data.lines); setValid(data.validity_date || ''); } }, [data]);
@@ -186,6 +187,8 @@ export const VendorRatePage = () => {
         <Problem text={problem} />
         <div className="flex flex-wrap gap-3 mt-4">
           <button type="submit" className={button} disabled={busy}>{busy ? 'Sending…' : 'Send rates'}</button>
+          <button type="button" className="px-5 py-2.5 rounded-lg border border-slate-300 text-[14px] font-semibold" disabled={busy} onClick={() => submit({ save: true, validity_date: valid, lines: lines.map(({ id, rate, remarks }) => ({ id, rate, remarks })) })}>Save for later</button>
+          {saved && <p role="status" className="self-center text-[14px] text-emerald-700">Saved. Your rates are sent only when you press Send rates.</p>}
           {data.renegotiate && <button type="button" className="px-5 py-2.5 rounded-lg border border-slate-300 text-[14px] font-semibold" disabled={busy} onClick={() => submit({ decline: true })}>Keep my first offer</button>}
         </div>
       </form>

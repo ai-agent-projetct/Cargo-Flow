@@ -7,15 +7,34 @@
 // what they mean upstream.
 const R = require('./registry');
 
+// InnoDB keeps a row's short columns within 8126 bytes. Links to the clone's
+// own records are integers in 40 characters: 20 are plenty and make room.
+// Strict mode refuses the change rather than cut a value.
+const narrowLinks = async (sequelize, m, cols) => {
+  const links = Object.entries(R.fieldsOf(m)).filter(([k, f]) => f.type === 'many2one' && R.isOwn(f.relation) && cols[k] && /VARCHAR\(40\)/i.test(cols[k].type)).map(([k]) => k);
+  if (!links.length) return;
+  console.log(`  ${m}: making room in the table (${links.length} link columns)`);
+  await sequelize.query(`ALTER TABLE \`${R.tableOf(m)}\` ${links.map((k) => `MODIFY \`${k}\` VARCHAR(20) CHARACTER SET ascii COLLATE ascii_general_ci NULL`).join(', ')}`);
+};
+
 const ensureOdooTables = async (sequelize) => {
   const qi = sequelize.getQueryInterface();
+  const tables = new Set((await qi.showAllTables()).map((t) => t.tableName || t));
   for (const [m, Model] of Object.entries(R.MODELS)) {
-    await Model.sync();
+    // A table that is there gets its new columns before sync adds their indexes.
+    const there = tables.has(R.tableOf(m));
+    if (!there) await Model.sync();
     const cols = await qi.describeTable(R.tableOf(m));
     for (const [name, attr] of Object.entries(Model.rawAttributes)) {
       if (cols[name]) continue;
-      await qi.addColumn(R.tableOf(m), name, { type: attr.type, allowNull: true });
+      const add = () => qi.addColumn(R.tableOf(m), name, { type: attr.type, allowNull: true });
+      await add().catch(async (e) => {
+        if (!/Row size too large/i.test(`${e.message} ${(e.parent || {}).sqlMessage}`)) throw e;
+        await narrowLinks(sequelize, m, cols);
+        await add();
+      });
     }
+    if (there) await Model.sync();
   }
   await R.OgRef.sync();
   console.log(`  Agency clone tables ready (${Object.keys(R.MODELS).length} models)`);
@@ -76,7 +95,7 @@ const seedOdooMasters = async () => {
   }
   console.log(`  Agency clone masters: ${own} records, ${refs} reference rows`);
 
-  if (R.INSTANCE === 'dpw') { require('./methods'); await require('./dpw-gaps').seedGaps(); }
+  if (R.INSTANCE === 'dpw') { require('./methods'); await require('./dpw-gaps').seedGaps(); await require('./plus-core').seedPlus(); }
 
   // The company record carries the logo and address the printed documents use.
   if (R.COMPANY) {

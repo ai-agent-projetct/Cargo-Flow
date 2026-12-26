@@ -178,6 +178,7 @@ button(RR, 'cf_renegotiate', async (ids, kw, ctx) => {
   const lines = await rows(RL, { rate_id: String(r.id) });
   if (!lines.some((l) => n(l.counter_rate) > 0)) throw err(422, 'Enter a counter rate on at least one charge first.');
   await orm().write(RR, [r.id], { is_renegotiate: true, renegotiate_status: 'pending', vendor_rate_status: 'renegotiate_pending', quote_status: 'renegotiate' }, ctx);
+  await M(RR).update({ vendor_draft: null }, { where: { id: r.id } });
   await quoteRates(r, 'vendor_rate_renegotiate_requested');
   return true;
 });
@@ -307,22 +308,33 @@ gaps.publicApi['vendor-rate'] = {
     const r = await gaps.byToken(RR, t);
     const [rec] = await orm().read(RR, [r.id], ['transport_mode_id', 'cargo_type_id', 'port_of_loading_id', 'port_of_discharge_id', 'shipment_due_date', 'currency_id']);
     const lab = (v) => (Array.isArray(v) ? v[1] : v || '');
+    const saved = JSON.parse(r.vendor_draft || '{}');
+    const mine = new Map((saved.lines || []).map((l) => [String(l.id), l]));
     const basis = await namesOf('freight.measurement.basis', (await rows(RL, { rate_id: String(r.id) })).map((l) => l.measurement_basis_id));
     return {
       company: await gaps.companyName(r.company_id), vendor: await nameOf('res.partner', r.agent_id), request: r.name, open: r.quote_status !== 'cancel' && OPEN_RATE.includes(r.vendor_rate_status), renegotiate: r.vendor_rate_status === 'renegotiate_pending',
-      mode: lab(rec.transport_mode_id), cargo: lab(rec.cargo_type_id), from: lab(rec.port_of_loading_id), to: lab(rec.port_of_discharge_id), due: lab(rec.shipment_due_date), currency: lab(rec.currency_id), validity_date: r.validity_date || '',
-      lines: (await rows(RL, { rate_id: String(r.id) })).map((l) => ({ id: l.id, description: l.charge_description || '', basis: basis.get(S(l.measurement_basis_id)) || '', quantity: n(l.quantity), rate: n(l.buy_rate) || '', counter_rate: n(l.counter_rate) || null, remarks: l.remarks || '' })),
+      mode: lab(rec.transport_mode_id), cargo: lab(rec.cargo_type_id), from: lab(rec.port_of_loading_id), to: lab(rec.port_of_discharge_id), due: lab(rec.shipment_due_date), currency: lab(rec.currency_id), validity_date: saved.validity_date || r.validity_date || '', saved: !!r.vendor_draft,
+      lines: (await rows(RL, { rate_id: String(r.id) })).map((l) => ({ id: l.id, description: l.charge_description || '', basis: basis.get(S(l.measurement_basis_id)) || '', quantity: n(l.quantity), rate: n(l.buy_rate) || '', counter_rate: n(l.counter_rate) || null, remarks: l.remarks || '', ...(mine.get(String(l.id)) || {}) })),
     };
   },
   post: async (t, body) => {
     const r = await gaps.byToken(RR, t);
     if (r.quote_status === 'cancel' || !OPEN_RATE.includes(r.vendor_rate_status)) throw err(409, 'This request is closed.');
     if (body.decline === true && r.vendor_rate_status === 'renegotiate_pending') {
-      const [done] = await M(RR).update({ vendor_rate_status: 'renegotiate_rejected', renegotiate_status: 'rejected', submitted_on: now() }, { where: { id: r.id, vendor_rate_status: 'renegotiate_pending' } });
+      const [done] = await M(RR).update({ vendor_rate_status: 'renegotiate_rejected', renegotiate_status: 'rejected', submitted_on: now(), vendor_draft: null }, { where: { id: r.id, vendor_rate_status: 'renegotiate_pending' } });
       if (!done) throw err(409, 'This request was already answered.');
       await quoteRates(r, 'vendor_rate_renegotiate_submitted');
       await gaps.log(RR, r.id, 'Vendor kept the first rates', { userName: 'Vendor' });
       return { status: 'renegotiate_rejected' };
+    }
+    // Saved to go on later: kept aside, so nobody here takes it for an answer.
+    if (body.save === true) {
+      const ids = new Set((await rows(RL, { rate_id: String(r.id) })).map((l) => String(l.id)));
+      const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 200).filter((l) => l && ids.has(String(l.id)))
+        .map((l) => ({ id: Number(l.id), rate: Number(l.rate) >= 0 && l.rate !== '' && l.rate !== null ? Math.min(Number(l.rate), 1e9) : '', remarks: String(l.remarks || '').slice(0, 500) }));
+      const until = /^\d{4}-\d\d-\d\d$/.test(String(body.validity_date || '')) ? body.validity_date : '';
+      await M(RR).update({ vendor_draft: JSON.stringify({ validity_date: until, lines }) }, { where: { id: r.id } });
+      return { status: 'saved' };
     }
     const date = String(body.validity_date || '');
     if (!/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date))) throw err(422, 'Enter until when the rates are valid.');
@@ -338,7 +350,7 @@ gaps.publicApi['vendor-rate'] = {
     if (!put.some(([, v]) => v.buy_rate > 0)) throw err(422, 'Enter the rate of at least one charge.');
     await received(r, 'email');
     for (const [id, v] of put) await M(RL).update(v, { where: { id } });
-    await M(RR).update({ validity_date: date }, { where: { id: r.id } });
+    await M(RR).update({ validity_date: date, vendor_draft: null }, { where: { id: r.id } });
     const total = await rateTotal(r.id);
     await gaps.log(RR, r.id, `Vendor sent rates, total ${total.toFixed(2)}`, { userName: 'Vendor' });
     return { status: 'submitted' };
@@ -618,4 +630,6 @@ const decide = async (partnerId, id, body, ctx) => {
   return { state: body.decision };
 };
 
-module.exports = { portal, decide, openPoints, rateUrl };
+module.exports = {
+  portal, decide, openPoints, rateUrl, jobCharges, housesOf, ui: { attr, editForm, btn, showWhen, carry, before, notify, ask, open, only, keyOf, namesOf, nameOf, stateLabel, now, n, r2, S, list },
+};

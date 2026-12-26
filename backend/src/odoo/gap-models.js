@@ -71,3 +71,5 @@ const ticket = model('Support Tickets', {
 });
 
 module.exports = { 'ir.mail_server': mailServer, 'account.setup.bank.manual.config': bankSetup, 'house.bl.upload': blUpload, 'support.ticket': ticket };
+// The builders, for the other hand-written model files (not a model itself).
+Object.defineProperty(module.exports, 'build', { value: { esc, fld, F, model, REQ }, enumerable: false });

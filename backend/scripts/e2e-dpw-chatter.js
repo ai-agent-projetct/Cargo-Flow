@@ -108,7 +108,7 @@ const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? '
   const RC = 'house.shipment.charge.revenue';
   const CC = 'house.shipment.charge.cost';
   let qh = null;
-  for (const h of await call(HM, 'search_read', [], { domain: [['shipment_quote_id', '!=', false]], fields: ['id'], limit: 200, count: false })) {
+  for (const h of await call(HM, 'search_read', [], { domain: [['shipment_quote_id', '!=', false]], fields: ['id'], limit: 2000, count: false })) {
     const ids = await call(RC, 'search', [[['house_shipment_id', '=', h.id], ['quote_line_id', '!=', false]]]);
     if (ids.length && !(await call('account.move.line', 'search_count', [[['house_shipment_charge_revenue_id', 'in', ids]]]))) { qh = h; break; }
   }

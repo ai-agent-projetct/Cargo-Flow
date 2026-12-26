@@ -78,6 +78,9 @@ const publicPage = (step) => async (req, res, next) => {
 router.get('/public/:page/:token', publicPage('get'));
 router.post('/public/:page/:token', publicPage('post'));
 
+// The open API for other systems: its own keys, not a user's login.
+if (R.INSTANCE === 'dpw') { require('../odoo/methods'); router.use('/v1', require('../odoo/plus-links').publicRouter()); }
+
 router.use(auth, attachPermissions);
 
 // Portal logins (customers, vendors): their own records through this list, and
@@ -99,6 +102,14 @@ router.post('/portal/quote/:id', portalRoute((req, partner) => {
   if (!permissions.can(req.permissions, 'portal.customer', 'write')) throw Object.assign(new Error('This login cannot answer quotes.'), { statusCode: 403 });
   return require('../odoo/dpw-flow').decide(partner, req.params.id, req.body || {}, ctxOf(req));
 }));
+// A shipment, its papers and its invoices, for the customer it belongs to.
+const forCustomer = (fn) => portalRoute((req, partner) => {
+  if (!permissions.can(req.permissions, 'portal.customer', 'read')) throw Object.assign(new Error('This login has no customer access.'), { statusCode: 403 });
+  return fn(partner, req);
+});
+router.get('/portal/shipment/:id', forCustomer((partner, req) => require('../odoo/plus-portal').shipment(partner, req.params.id)));
+router.get('/portal/emissions', forCustomer((partner) => require('../odoo/plus-portal').emissions(partner)));
+router.get('/portal/document/:kind/:id/:doc', forCustomer((partner, req) => require('../odoo/plus-portal').document(partner, req.params.kind, req.params.id, req.params.doc, ctxOf(req))));
 router.use((req, res, next) => {
   const p = req.permissions || {};
   if (!p.superuser && (p.portal || !(p.groups || []).length)) return res.status(403).json({ success: false, message: 'This login has no access to the ERP.' });
@@ -112,6 +123,8 @@ const ACL_OF = (m) => {
   // shipment, quote, charge lines, CRM), not the Agency configuration right.
   if (R.INSTANCE === 'dpw') {
     if (m === 'audit.log') return m;
+    const { ACL } = require('../odoo/plus-models');
+    if (Object.prototype.hasOwnProperty.call(ACL, m)) return ACL[m];
     if (/customs\.document$/.test(m)) return 'customs.document';
     if (/^crm\.prospect\.(lead|opportunity)\.stage$|^lead\.source$/.test(m)) return 'crm.stage';
     if (m === 'crm.prospect.team') return 'crm.team';
@@ -182,6 +195,10 @@ const GATES = [
   ['account.bank.statement', ['button_validate', 'button_validate_or_action'], null, 'finance.approval', 'validate bank statements'],
   ['accounting.lock.dates', ['action_save_lock_date'], null, 'finance.approval', 'lock accounting periods'],
   ...['freight.house.shipment', 'freight.master.shipment', 'freight.service.job'].map((m) => [m, ['cf_close_job'], 'job_close', 'job.closure', 'close jobs']),
+  ...['freight.house.shipment', 'freight.master.shipment', 'freight.service.job'].map((m) => [m, ['cf_reopen_job', 'cf_reopen'], null, 'job.revoke', 'open a closed job again']),
+  ['freight.house.shipment', ['cf_credit_override', 'cf_credit_release'], null, 'credit.override', 'allow a booking over the credit limit'],
+  ['freight.house.shipment', ['action_gen_reexport_shipment'], null, 'reexport', 'create re-export shipments'],
+  ['exchange.transfer', ['cf_post', 'cf_cancel'], null, 'finance.approval', 'post exchange transfers'],
 ];
 const CUSTOMS_KEYS = /^(has_customs|customs_|boe_)/;
 // Turning one document into the next takes the right to create the next one,
@@ -315,6 +332,28 @@ const DISPATCH = {
   })(),
 };
 
+/** Fields only the buttons set are dropped from what a user saves. */
+const unlock = (model, vals) => {
+  if (!vals || typeof vals !== 'object') return;
+  if (Array.isArray(vals)) { vals.forEach((v) => unlock(model, v)); return; }
+  for (const k of require('../odoo/plus-models').LOCKED[model] || []) delete vals[k];
+  const fields = R.fieldsOf(model) || {};
+  for (const [k, v] of Object.entries(vals)) if (Array.isArray(v) && fields[k] && fields[k].type === 'one2many') v.forEach((c) => Array.isArray(c) && unlock(fields[k].relation, c[2]));
+};
+// The branch and financial year chosen at the top of the screen narrow the
+// lists of documents to it.
+const BY_BRANCH = new Set(['shipment.quote', 'freight.house.shipment', 'freight.master.shipment', 'freight.service.job', 'pro.forma.invoice', 'account.move', 'account.move.line', 'account.payment', 'nonjob.voucher', 'air.waybill', 'einvoice.document', 'cass.statement']);
+const BY_YEAR = new Set(['account.move', 'account.move.line', 'account.payment', 'nonjob.voucher']);
+const inBranch = (model, method, args, kwargs) => {
+  const at = { search_read: 0, web_search_read: 0, search: 0, search_count: 0, read_group: 0 }[method];
+  const { cf_company: company, cf_year: year } = kwargs.context || {};
+  if (at === undefined || !BY_BRANCH.has(model) || !(company || year)) return;
+  const f = R.fieldsOf(model);
+  const more = [];
+  if (Number(company) && f.company_id) more.push('|', ['company_id', '=', Number(company)], ['company_id', '=', false]);
+  if (/^\d{4}-\d\d-\d\d_\d{4}-\d\d-\d\d$/.test(year || '') && BY_YEAR.has(model) && f.date) more.push(['date', '>=', year.slice(0, 10)], ['date', '<=', year.slice(11)]);
+  if (kwargs.domain) kwargs.domain = [...more, ...kwargs.domain]; else args[at] = [...more, ...(args[at] || [])];
+};
 router.post('/call', async (req, res, next) => {
   const { model, method, args = [], kwargs = {} } = req.body || {};
   try {
@@ -348,9 +387,19 @@ router.post('/call', async (req, res, next) => {
     }
     // Approving a vendor's bill creates it: that takes the invoicing right.
     if (model === 'vendor.invoice.request' && method === 'action_approve' && !(await allowed(req, 'account.move', 'create'))) return res.status(403).json({ success: false, message: 'You are not allowed to create vendor bills' });
+    // The document reader makes a bill, or cargo lines of a shipment.
+    if (model === 'document.scan' && method === 'cf_make') {
+      const [scan] = await orm.read(model, idList(args[0]), ['kind']);
+      const [to, right] = scan && scan.kind === 'packing_list' ? ['freight.house.shipment', 'write'] : ['account.move', 'create'];
+      if (!(await allowed(req, to, right))) return res.status(403).json({ success: false, message: 'You are not allowed to create this document.' });
+    }
     const no = await refused(req, model, method, args, kwargs);
     if (no) return res.status(403).json({ success: false, message: no });
     const ctx = ctxOf(req, kwargs.context || {});
+    if (R.INSTANCE === 'dpw') {
+      if (method === 'create' || method === 'write') unlock(model, method === 'create' ? args[0] || kwargs.vals : args[1] || kwargs.vals);
+      inBranch(model, method, args, kwargs);
+    }
     let result;
     if (model === 'res.partner' && method === 'check_duplicate') result = await require('../odoo/partner').checkDuplicate(args[0] || null, args[1], args[2]);
     else if (DISPATCH[method]) result = await DISPATCH[method](model, args, kwargs, ctx);
@@ -364,8 +413,23 @@ router.post('/call', async (req, res, next) => {
 
 // Printed documents: the instance's Stimulsoft templates for a model, and one
 // template filled with a record's data.
-router.get('/print/templates', (req, res) => {
-  res.json({ success: true, result: require('../odoo/print').templatesFor(String(req.query.model || '')) });
+router.get('/print/templates', (req, res, next) => {
+    const model = String(req.query.model || '');
+  const id = Number(req.query.res_id) || 0;
+  Promise.resolve(id && R.INSTANCE === 'dpw' && R.isOwn(model) ? allowed(req, model, 'read').then((ok) => (ok ? require('../odoo/print').templatesOf(model, id) : [])) : require('../odoo/print').templatesFor(model))
+    .then((result) => res.json({ success: true, result })).catch(next);
+});
+// The documents of the job a record belongs to, for the bar above each form.
+router.get('/workflow', async (req, res, next) => {
+  try {
+    const model = String(req.query.model || '');
+    if (R.INSTANCE !== 'dpw' || !R.isOwn(model) || !(await allowed(req, model, 'read'))) return res.json({ success: true, result: [] });
+    const core = require('../odoo/plus-core');
+    if (!(await core.settings()).workflow_bar) return res.json({ success: true, result: [] });
+    const out = [];
+    for (const s of await core.workflow(model, Number(req.query.res_id) || 0)) if (await allowed(req, s.model, 'read')) out.push(s);
+    return res.json({ success: true, result: out });
+  } catch (e) { return next(e); }
 });
 router.get('/print/:templateId', async (req, res, next) => {
   try {
@@ -395,7 +459,7 @@ router.get('/report/:kind', async (req, res, next) => {
     const k = fr.KINDS[req.params.kind];
     if (!k) return res.status(404).json({ success: false, message: 'Report not found' });
     if (!(await allowed(req, k.model, 'read'))) return res.status(403).json({ success: false, message: 'You are not allowed to view this report' });
-    const rep = await fr.run(req.params.kind, req.query);
+    const rep = await fr.run(req.params.kind, { ...req.query, viewer: { user: req.user.id, may: (m) => allowed(req, m, 'read') } });
     return res.json({ success: true, result: req.query.format === 'xlsx' ? fr.toSheet(rep) : rep });
   } catch (e) {
     if (e.statusCode && e.statusCode < 500) return res.status(e.statusCode).json({ success: false, message: e.message });

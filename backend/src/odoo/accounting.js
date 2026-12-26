@@ -347,6 +347,11 @@ const nameFor = async (move) => {
   return { name: `${prefix}${String(n).padStart(j.type === 'sale' ? 5 : 4, '0')}`, sequence_prefix: prefix, sequence_number: n };
 };
 
+// What other modules add around posting: check(move, lines) may refuse it,
+// posted(id) and opened(id) (back to draft, cancelled) follow it.
+const LISTEN = { check: [], posted: [], opened: [] };
+const tell = async (kind, ...a) => { for (const fn of LISTEN[kind]) await fn(...a); };
+
 const post = async (ids) => {
   const Move = M('account.move');
   for (const id of ids) {
@@ -369,12 +374,14 @@ const post = async (ids) => {
     }
     if (!zero(lines.reduce((s, l) => s + num(l.balance), 0))) throw err(422, 'The entry is not balanced: total debit must equal total credit.');
     move = await Move.findByPk(id, { raw: true });
+    await tell('check', move, lines);
     const seq = !move.name || move.name === '/' ? await nameFor(move) : {};
     await Move.update({ ...seq, state: 'posted', posted_before: true }, { where: { id } });
     await M('account.move.line').update({ parent_state: 'posted', move_name: seq.name || move.name }, { where: { move_id: String(id) } });
     await refreshResiduals(lines.map((l) => l.id), false);
     await totals(id);
     await syncCharges(id);
+    await tell('posted', id);
   }
   return true;
 };
@@ -386,6 +393,7 @@ const toDraft = async (ids) => {
     await M('account.move').update({ state: 'draft' }, { where: { id } });
     await recomputeMove(id);
     await syncCharges(id);
+    await tell('opened', id);
   }
   return true;
 };
@@ -397,6 +405,7 @@ const cancel = async (ids) => {
     await M('account.move').update({ state: 'cancel' }, { where: { id } });
     await M('account.move.line').update({ parent_state: 'cancel' }, { where: { move_id: String(id) } });
     await syncCharges(id);
+    await tell('opened', id);
   }
   return true;
 };
@@ -1222,4 +1231,4 @@ if (M('account.reconcile.model')) {
   button('account.reconcile.model', 'action_reconcile_stat', async (ids) => ({ type: 'ir.actions.act_window', id: 'm:account.move.line', name: 'Journal Items', res_model: 'account.move.line', domain: [['reconcile_model_id', 'in', ids]], views: [[false, 'list'], [false, 'form']] }));
 }
 
-module.exports = { recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany, postedOf, chargeLine, openMoves };
+module.exports = { LISTEN, journalFor, accountOfType, linesOf, recomputeMove, totals, post, toDraft, cancel, reconcilePair, unreconcile, reverse, lineTaxes, nameFor, refreshCharges, company, companyCurrency, toCompany, postedOf, chargeLine, openMoves };

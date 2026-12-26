@@ -8,7 +8,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../../services/api';
 import {
-  rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload, apiBase, setApiBase,
+  rpc, loadMenus, pyEval, parseArch, children, modifiersOf, saveDownload, apiBase, setApiBase, readBranch, saveBranch,
 } from './runtime';
 import { FormView, ListView, ArchBody, AskDialog, withNames } from './views';
 import ReportView from './reports';
@@ -278,6 +278,29 @@ const Home = ({ apps, title }) => (
   </div>
 );
 
+/** Company or branch, and financial year, to work in. */
+const YEAR = new Date().getFullYear();
+const YEARS = [0, 1, 2, 3].flatMap((i) => [[`${YEAR - i}-01-01_${YEAR - i}-12-31`, `Year ${YEAR - i}`], [`${YEAR - i}-04-01_${YEAR - i + 1}-03-31`, `Apr ${YEAR - i} - Mar ${YEAR - i + 1}`]]);
+const Branch = ({ onChange }) => {
+  const [companies, setCompanies] = useState([]);
+  const [b, setB] = useState(readBranch);
+  useEffect(() => { rpc('res.company', 'name_search', [''], { limit: 200 }).then(setCompanies).catch(() => setCompanies([])); }, []);
+  const set = (k) => (e) => { const next = { ...b, [k]: e.target.value }; setB(next); saveBranch(next); onChange(); };
+  const look = 'border border-slate-200 rounded-lg bg-white px-2 py-1 text-[13px] max-w-[180px]';
+  return (
+    <span className="ml-auto inline-flex items-center gap-1.5">
+      <select aria-label="Company or branch" className={look} value={b.company || ''} onChange={set('company')}>
+        <option value="">All companies</option>
+        {companies.map(([id, name]) => <option key={id} value={String(id)}>{name}</option>)}
+      </select>
+      <select aria-label="Financial year" className={look} value={b.year || ''} onChange={set('year')}>
+        <option value="">All years</option>
+        {YEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </span>
+  );
+};
+
 // base: route prefix; api: '/odoo' (Agency) or '/odoo-dpw' (CargoFlo);
 // title: name shown before an app is opened.
 const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title = 'CargoFlo - Agency' }) => {
@@ -286,6 +309,7 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
   const [menus, setMenus] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [openMenu, setOpenMenu] = useState(null);
+  const [branch, setBranch] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => { setMenus(null); loadMenus().then(setMenus).catch((e) => toast.error(errMsg(e))); }, [apiPath]);
@@ -398,14 +422,15 @@ const AgencyErp = ({ base = '/admin/agency-erp', api: apiPath = '/odoo', title =
             )}
           </div>
         )))}
+        {apiPath === '/odoo-dpw' && <Branch onChange={() => setBranch((n) => n + 1)} />}
         {apiPath === '/odoo-dpw' && (
-          <button type="button" className="ml-auto px-3 py-1.5 rounded-lg text-[13.5px] font-medium inline-flex items-center gap-1.5 hover:bg-slate-100 hover:text-slate-900"
+          <button type="button" className="px-3 py-1.5 rounded-lg text-[13.5px] font-medium inline-flex items-center gap-1.5 hover:bg-slate-100 hover:text-slate-900"
             onClick={() => setDialog({ name: 'Support Ticket', res_model: 'support.ticket', views: [[false, 'form']], target: 'new', context: { default_page: location.pathname }, keepPage: true, env: {} })}>
             <LifeBuoy size={15} /> Support Ticket
           </button>
         )}
       </nav>
-      <Routes>
+      <Routes key={branch}>
         <Route index element={<Home apps={apps} title={title} />} />
         <Route path="action/:actionId" element={<ActionView actionsById={actionsById} openAction={openAction} />} />
         <Route path="action/:actionId/:recordId" element={<ActionView actionsById={actionsById} openAction={openAction} />} />

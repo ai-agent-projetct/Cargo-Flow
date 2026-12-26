@@ -365,13 +365,15 @@ registerCompute(MR, 'repair_request_count', (r) => R.MODELS[RR].count({ where: {
 
 // A company's address is its partner's (Odoo computes res.company.country_id
 // and the other address fields that way). The instance's companies keep the
-// address read from the instance (their partners are not cloned); otherwise
+// address read from the instance (their partners are not cloned) until it is
+// edited here (plus-core.js); otherwise
 // the partner's. House / quote country_id follow it.
+const ADDR = {};
 {
   const fs = require('fs');
   const path = require('path');
   const file = path.join(__dirname, '..', 'odoo-instances', R.INSTANCE, `${R.INSTANCE}-company-address.json`);
-  const ADDR = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  Object.assign(ADDR, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
   const cf = R.fieldsOf('res.company');
   for (const k of ['country_id', 'state_id', 'city', 'zip', 'street', 'street2', 'vat']) {
     if (!cf[k] || cf[k].store !== false) continue;
@@ -385,4 +387,4 @@ registerCompute(MR, 'repair_request_count', (r) => R.MODELS[RR].count({ where: {
   }
 }
 
-module.exports = {};
+module.exports = { ADDR };

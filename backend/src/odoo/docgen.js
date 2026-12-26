@@ -19,6 +19,8 @@ const DOCS = [
   { id: 9004, name: 'Job Cost Sheet (PDF)', model: HM, draw: 'jobCost' },
   { id: 9005, name: 'Job Cost Sheet (PDF)', model: 'freight.master.shipment', draw: 'jobCost' },
 ];
+/** Documents of other modules: { id, name, model, mode, load(id), draw(data) }. */
+const addDoc = (doc) => DOCS.push(doc);
 const extraFor = (model) => (R.isOwn(model) ? DOCS.filter((d) => d.model === model) : []);
 const byId = (id) => DOCS.find((d) => d.id === Number(id)) || null;
 
@@ -80,6 +82,26 @@ const party = async (v) => {
   const p = await readOne('res.partner', idOf(v), ['name', 'street', 'street2', 'city', 'zip', 'country_id', 'phone', 'email', 'vat']);
   return [p.name || label(v), [p.street, p.street2].filter(Boolean).join(', '), [p.zip, p.city, label(p.country_id)].filter(Boolean).join(' '), p.phone ? `Tel ${p.phone}` : '', p.vat ? `TRN ${p.vat}` : ''].filter(Boolean).join('\n');
 };
+// Every dangerous goods class of a job: the job's own and those of its packages.
+const dgOf = async (id) => {
+  const HZ = 'freight.house.package.hazardous';
+  const [h] = await orm().read(HM, [Number(id)], ['is_hazardous', 'haz_class_id', 'haz_un_number']);
+  const PK = 'freight.house.shipment.package';
+  const f = R.fieldsOf(PK);
+  const pk = await orm().searchRead(PK, [['shipment_id', '=', Number(id)], ['is_hazardous', '=', true]], ['haz_class_id', 'un_code', 'package_group', 'container_number', 'hazardous_cargo_ids'].filter((k) => f[k]));
+  const lines = await orm().searchRead(HZ, ['|', ['shipment_id', '=', Number(id)], ['package_group_id', 'in', pk.map((p) => p.id)]], ['haz_class_id', 'un_code', 'package_group', 'proper_shipping_name', 'number_of_packages', 'mass_kg', 'container_number', 'package_group_id', 'flash_point', 'marine_pollutant', 'ems_number']);
+  const un = (v) => String(v || '').replace(/^UN\s*/i, '');
+  const all = [
+    ...(h && h.is_hazardous ? [{ un: un(h.haz_un_number), cls: label(h.haz_class_id) }] : []),
+    ...pk.map((p) => ({ un: un(p.un_code), cls: label(p.haz_class_id), pg: p.package_group, container: label(p.container_number) })),
+    ...lines.map((l) => ({ un: un(l.un_code), cls: label(l.haz_class_id), pg: l.package_group, name: l.proper_shipping_name, packages: l.number_of_packages, kg: l.mass_kg, container: label(l.container_number) || label((pk.find((p) => p.id === idOf(l.package_group_id)) || {}).container_number), flash: l.flash_point, marine: l.marine_pollutant, ems: l.ems_number })),
+  ].filter((x) => x.un || x.cls);
+  const by = new Map();
+  for (const x of all) { const k = `${x.un}|${x.cls}|${x.name || ''}|${x.container || ''}`; if (![...by.values()].some((y) => y.un === x.un && y.cls === x.cls && !x.name)) by.set(k, x); }
+  return [...by.values()].filter((x, i, a) => x.name || !a.some((y) => y !== x && y.un === x.un && y.cls === x.cls && y.name));
+};
+const PG = { pack_group_1: 'I', pack_group_2: 'II', pack_group_3: 'III' };
+const dgText = (dg) => dg.map((x) => [`UN${x.un}`, x.name, x.cls && `Class ${x.cls}`, PG[x.pg] && `PG ${PG[x.pg]}`].filter(Boolean).join(', ')).join('; ');
 const jobData = async (id) => {
   const h = await readOne(HM, id, ['name', 'booking_nomination_no', 'hbl_number', 'shipment_date', 'client_id', 'shipper_id', 'shipper_address_id', 'consignee_id', 'consignee_address_id', 'notify_party_1', 'company_id',
     'origin_un_location_id', 'destination_un_location_id', 'origin_port_un_location_id', 'destination_port_un_location_id', 'place_of_final_delivery_id', 'place_of_issue_id', 'pickup_address', 'delivery_address',
@@ -92,7 +114,7 @@ const jobData = async (id) => {
     .sort((a, b) => n(a.leg_number) - n(b.leg_number));
   const company = h.company_id ? await readOne('res.company', idOf(h.company_id), ['name', 'street', 'city', 'country_id', 'phone', 'email', 'vat']) : {};
   return {
-    h, pk, legs,
+    h, pk, legs, dg: await dgOf(id),
     client: await party(h.client_id),
     shipper: await party(h.shipper_address_id || h.shipper_id) || await party(h.client_id),
     consignee: await party(h.consignee_address_id || h.consignee_id),
@@ -132,7 +154,7 @@ const cmr = (d) => {
   if (!d.pk.length && h.commodity) pg.para(212, ry, 200, h.commodity, 7, 10);
   y += 200;
   pg.field(L, y, w, 30, 'Totals', `${h.pack_unit || d.pk.reduce((s, p) => s + (n(p.quantity) || 1), 0)} packages, ${n(h.gross_weight_unit).toFixed(2)} kg, ${n(h.volume_unit).toFixed(3)} m3`);
-  pg.field(M, y, w, 30, 'Dangerous goods (ADR)', h.is_hazardous ? `UN${String(h.haz_un_number || '').replace(/^UN/i, '')} ${label(h.haz_class_id)} ${h.haz_remark || ''}` : 'Not dangerous goods');
+  pg.field(M, y, w, 30, 'Dangerous goods (ADR)', d.dg.length ? `${dgText(d.dg)} ${h.haz_remark || ''}` : 'Not dangerous goods', d.dg.length > 1 ? 6 : 8);
   y += 30;
   pg.field(L, y, w, 40, '13 Sender\'s instructions', h.customer_ref_no ? `Customer ref. ${h.customer_ref_no}` : '').field(M, y, w, 40, '20 To be paid by', `Incoterm ${label(h.inco_term_id) || '-'}; freight ${h.payment_terms || '-'}`);
   y += 40;
@@ -175,7 +197,8 @@ const packing = (d) => {
     .text(447, y + 3, d.pk.reduce((s, p) => s + n(p.weight_unit), 0).toFixed(2), 7, true).text(507, y + 3, d.pk.reduce((s, p) => s + n(p.volume_unit), 0).toFixed(3), 7, true);
   y += 24;
   pg.text(30, y, `Net weight: ${n(h.net_weight_unit).toFixed(2)} kg    Gross weight: ${n(h.gross_weight_unit).toFixed(2)} kg    Volume: ${n(h.volume_unit).toFixed(3)} m3`, 8);
-  if (h.marks_and_no) pg.para(30, y + 14, W - 60, `Marks & numbers: ${h.marks_and_no}`, 8, 4);
+  if (h.marks_and_no) pg.para(30, y + 14, W - 60, `Marks & numbers: ${h.marks_and_no}`, 8, 3);
+  if (d.dg.length) pg.para(30, y + 46, 340, `Dangerous goods: ${dgText(d.dg)}`, 7, 6);
   pg.text(380, y + 60, 'For and on behalf of the shipper', 8).line(380, y + 100, W - 30, y + 100).text(380, y + 104, 'Authorised signature', 7);
   footer(pg, d, 'Packing List');
   pages.push(pg);
@@ -217,7 +240,7 @@ const fcr = (d) => {
   for (const p of d.pk.slice(0, 13)) { goodsLine(p).forEach((v, i) => pg.text(cols[i][0] + 2, ry, String(v).slice(0, Math.floor(cols[i][1] / 4)), 7)); ry += 12; }
   if (!d.pk.length && h.commodity) pg.para(212, ry, 200, h.commodity, 7, 10);
   y += 196;
-  pg.field(L, y, W - 60, 28, 'Totals', `${h.pack_unit || d.pk.reduce((s, p) => s + (n(p.quantity) || 1), 0)} packages, gross ${n(h.gross_weight_unit).toFixed(2)} kg, ${n(h.volume_unit).toFixed(3)} m3${h.is_hazardous ? `; DG UN${String(h.haz_un_number || '').replace(/^UN/i, '')} ${label(h.haz_class_id)}` : ''}`);
+  pg.field(L, y, W - 60, 28, 'Totals', `${h.pack_unit || d.pk.reduce((s, p) => s + (n(p.quantity) || 1), 0)} packages, gross ${n(h.gross_weight_unit).toFixed(2)} kg, ${n(h.volume_unit).toFixed(3)} m3${d.dg.length ? `; DG ${dgText(d.dg)}` : ''}`);
   y += 34;
   pg.para(L, y, W - 60, 'Received the goods described above for forwarding to the consignee named above. Delivery against surrender of this document, duly endorsed where applicable, subject to the forwarder\'s standard trading conditions.', 7, 3);
   pg.field(M, y + 30, w, 60, `Place and date of issue: ${label(h.place_of_issue_id) || label(h.origin_un_location_id)} ${day(h.shipment_date)}`, `For ${d.companyName}\n\n\nAuthorised signature`);
@@ -296,8 +319,8 @@ const DRAW = { cmr, packing, fcr, jobCost };
 const render = async (templateId, resId) => {
   const doc = byId(templateId);
   if (!doc) throw Object.assign(new Error('Print template not found'), { statusCode: 404 });
-  const d = doc.draw === 'jobCost' ? await costData(doc.model, resId) : await jobData(resId);
-  return { name: `${doc.name} ${d.ref}`, pdf: pdf(DRAW[doc.draw](d)), errors: null, data: d };
+  const d = doc.load ? await doc.load(Number(resId)) : doc.draw === 'jobCost' ? await costData(doc.model, resId) : await jobData(resId);
+  return { name: `${doc.name} ${d.ref}`, pdf: pdf((doc.load ? doc.draw : DRAW[doc.draw])(d)), errors: null, data: d };
 };
 
-module.exports = { extraFor, byId, render, pdf, Page };
+module.exports = { extraFor, byId, render, pdf, Page, addDoc, jobData, readOne, party, footer, label, dgOf, dgText };

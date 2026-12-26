@@ -414,6 +414,26 @@ Object.assign(ACL, {
   'customs.document': [...ACL['house.shipment'].map((x) => [...x]), ['Customs / Customs: Admin', ALL], ['Customs / Customs Support User', RW], ['Customs / Customs: User', RWC]],
   'audit.log': [['Administration / Settings', RO]],
 });
+// The advanced features.
+MODELS.push(['report.schedule', 'Scheduled Reports'], ['cf.scan', 'Document Reader'], ['privacy', 'Privacy and Security'], ['integration', 'Integrations'],
+  ['credit.override', 'Credit Limit Override'], ['reexport', 'Reexport Allowed'], ['job.revoke', 'Job Close Revoke']);
+Object.assign(ACL, {
+  'report.schedule': [['Administration / Settings', ALL]],
+  'cf.scan': [['Administration / Settings', ALL], ...writersOf('invoice', 'house.shipment').map(([g]) => [g, RWC])],
+  privacy: [['Administration / Settings', ALL]],
+  integration: [['Administration / Settings', ALL]],
+  'credit.override': writersOf('finance.approval'),
+  reexport: writersOf('house.shipment'),
+  'job.revoke': writersOf('house.shipment', 'master.shipment'),
+});
+const extra = (rights, ...roles) => roles.forEach((r) => { ROLES[r] = { ...ROLES[r], ...rights }; });
+extra({ 'report.schedule': ALL, privacy: ALL, integration: ALL }, 'Company Admin');
+extra({ 'report.schedule': RWC }, 'Sales Manager', 'Operations Manager', 'Finance Manager');
+extra({ 'cf.scan': RWC }, 'Operations Executive', 'Operations Manager', 'Finance Executive', 'Finance Manager');
+extra({ 'credit.override': RW }, 'Finance Manager');
+extra({ reexport: RW }, 'Operations Executive', 'Operations Manager');
+extra({ 'job.revoke': RW }, 'Operations Manager', 'Finance Manager');
+extra({ privacy: RO }, 'Auditor');
 for (const [role, rights] of Object.entries(ROLES)) {
   GROUPS.push(['Role', role]);
   for (const [m, perms] of Object.entries(rights)) (ACL[m] = ACL[m] || []).push([`Role / ${role}`, perms]);

@@ -187,7 +187,8 @@ const sourceTree = (mrtText) => {
   for (const r of Object.values(D.Relations || {})) {
     const p = tree[r.ParentSource];
     const key = r.ParentColumns && r.ParentColumns[0];
-    if (p && key && tree[r.ChildSource]) p.kids[key] = r.ChildSource;
+    // Only a link by relationId is a nested table; the others join two lists.
+    if (p && key && tree[r.ChildSource] && (r.ChildColumns || {})[0] === 'relationId') p.kids[key] = r.ChildSource;
   }
   const used = new Map();
   for (const [, src, col] of mrtText.matchAll(/\b(root(?:_\w+?)?)\.([A-Za-z_]\w*)/g)) {
@@ -204,6 +205,19 @@ const sourceTree = (mrtText) => {
   }
   return tree;
 };
+// A text that prints a linked record itself ({root.vessel_id}) would print its
+// row number: it gets a column of its own holding the record's name.
+const nameTexts = (mrtText) => {
+  const mrt = JSON.parse(mrtText);
+  const D = mrt.Dictionary || {};
+  let pages = JSON.stringify(mrt.Pages || {});
+  for (const r of Object.values(D.Relations || {})) {
+    if ((r.ChildColumns || {})[0] !== 'relationId' || !r.ParentColumns || !/^\w+$/.test(`${r.ParentSource}${r.ParentColumns[0]}`)) continue;
+    pages = pages.replace(new RegExp(`(?<![\\w.])${r.ParentSource}\\.${r.ParentColumns[0]}(?![\\w.])`, 'g'), `${r.ParentSource}.${r.ParentColumns[0]}__text`);
+  }
+  mrt.Pages = JSON.parse(pages);
+  return JSON.stringify(mrt);
+};
 const fieldsOrNone = (m) => { try { return R.fieldsOf(m) || {}; } catch (e) { return {}; } };
 const dmy = (v, time) => {
   const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?/);
@@ -215,6 +229,8 @@ const keyIn = (snap, key) => [key, `${key}_id`, key.replace(/_name$/, '_id'), ke
   .find((k) => k && snap[k] !== undefined);
 const shown = (f, v) => {
   if (v === null || v === undefined || v === false) return f && f.type === 'boolean' ? false : '';
+  // A deleted user or contact has no name left: print nothing, not its id.
+  if (Array.isArray(v) && v.length === 2 && v[0] === v[1] && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(v[1])) return '';
   if (Array.isArray(v)) return v.length === 2 && typeof v[1] === 'string' && !(f && /2many/.test(f.type)) ? v[1] : v.map((x) => (x && typeof x === 'object' ? (x.display_name || x.name || '') : x)).filter(Boolean).join(', ');
   if (typeof v === 'object') return v.display_name || v.name || '';
   if (f && f.type === 'selection') return ((f.selection || []).find(([k]) => k === v) || [v, v])[1];
@@ -231,7 +247,7 @@ const fillNode = async (tree, name, model, id, fallback, depth, cache) => {
   const out = {};
   for (const col of node.cols) {
     if (node.kids[col]) continue;
-    const k = keyIn(snap, col);
+    const k = keyIn(snap, col.replace(/__text$/, ''));
     out[col] = shown(fields[k], k ? snap[k] : null);
   }
   for (const [col, child] of Object.entries(node.kids)) {
@@ -256,7 +272,7 @@ const fillFromLayout = async (mrtText, model, id, ctx) => {
   const now = new Date().toISOString().replace('T', ' ');
   const stamp = { printed_by: ctx.userName || '', printed_date: dmy(now), printed_datetime: dmy(now, true) };
   for (const [k, v] of Object.entries(stamp)) if (k in out) out[k] = v;
-  return out;
+  return R.INSTANCE === 'dpw' ? require('./print-blocks').addBlocks(model, id, out) : out;
 };
 
 // Product-based templates: the layout of the first freight product (by
@@ -300,6 +316,17 @@ const templatesFor = (model) => [
   ...require('./docgen').extraFor(model).map((d) => ({ id: d.id, name: d.name, output_type: 'pdf' })),
 ];
 
+// Papers that belong to one way of transport: a job offers its own.
+const ONLY = [[/\bM?H?AWB\b|air ?way ?bill/i, ['air']], [/\b[HM]?BL\b|bill of lading|house bill|master bill|sea ?way ?bill/i, ['sea', 'rail']], [/\bCMR\b/i, ['land']]];
+const templatesOf = async (model, id) => {
+  const all = templatesFor(model);
+  if (!R.fieldsOf(model).mode_type || !(await require('./plus-core').settings()).print_by_mode) return all;
+  const [r] = await orm().read(model, [id], ['mode_type', 'is_rail_transport_mode']);
+  const mode = r && (r.is_rail_transport_mode ? 'rail' : r.mode_type);
+  if (!['air', 'sea', 'rail', 'land'].includes(mode)) return all;
+  return all.filter((t) => ONLY.every(([re, modes]) => !re.test(t.name) || modes.includes(mode)));
+};
+
 const render = async (templateId, resId, ctx) => {
   const extra = require('./docgen').byId(templateId);
   if (extra) { const d = await require('./docgen').render(templateId, resId); return { id: extra.id, name: d.name, output_type: 'pdf', product: null, fromSpec: false, mrt: null, data: d.data }; }
@@ -310,6 +337,8 @@ const render = async (templateId, resId, ctx) => {
   const specId = idOf(t.json_spec_id);
   const hasProps = specId && PROPS().some((p) => idOf(p.specification_id) === specId);
   const lay = await layoutFor(t, resId);
+  if (!hasProps) lay.mrt = nameTexts(lay.mrt);
+  if (R.INSTANCE === 'dpw') lay.mrt = await require('./print-blocks').ownPages(lay.mrt, t.model_name, resId);
   const data = hasProps ? await buildSpec(specId, t.model_name, resId, ctx) : await fillFromLayout(lay.mrt, t.model_name, resId, ctx || {});
   return { id: t.id, name: t.name, output_type: t.output_type, product: lay.product, fromSpec: !!hasProps, mrt: lay.mrt, data };
 };
@@ -378,4 +407,4 @@ const renderPdf = async (templateId, resId, ctx) => {
 
 const modelOf = (templateId) => (require('./docgen').byId(templateId) || {}).model || (print().templates.find((x) => x.id === Number(templateId)) || {}).model_name || null;
 
-module.exports = { templatesFor, reportNames, render, renderPdf, buildSpec, snapshot, modelOf };
+module.exports = { templatesFor, templatesOf, reportNames, render, renderPdf, buildSpec, snapshot, modelOf };

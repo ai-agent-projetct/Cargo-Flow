@@ -506,7 +506,9 @@ if (own(QM)) {
     const q = need(await row(QM, ids[0]), 'Quote');
     const rate = await rateOf(kw.value, S(q.company_id));
     if (!rate) throw err(422, 'No exchange rate for that currency in this company.');
-    return orm().write(QM, ids, only(QM, { quote_currency_id: Number(kw.value), estimated_total_quote_currency_revenue: r2(n(q.estimated_total_revenue || q.estimated_revenue) / rate) }), ctx);
+    const off = (await quoteLines(q.id)).filter((l) => S(l.sell_currency_id) === S(kw.value) && n(l.sell_conversion_rate) && Math.abs(n(l.sell_conversion_rate) - rate) > 0.0001);
+    await orm().write(QM, ids, only(QM, { quote_currency_id: Number(kw.value), quote_exchange_rate: rate, estimated_total_quote_currency_revenue: r2(n(q.estimated_total_revenue || q.estimated_revenue) / rate) }), ctx);
+    return off.length ? notify(`Quote currency set. ${off.length} charge(s) in this currency use another exchange rate than ${rate}: check them before printing.`) : true;
   });
   button(QM, 'action_rate_request_summary', async (ids) => ({ type: 'ir.actions.act_window', name: 'Rate Requests', res_model: 'rate.request', views: [[false, 'list'], [false, 'form']], domain: [['quote_id', '=', ids[0]]], context: { default_quote_id: ids[0] } }));
   // Import Sailing Schedule: link the schedules that run the quote's route.
@@ -537,6 +539,15 @@ if (own(QM)) {
   // customer / carrier when the tariff names one) become quote lines; a
   // charge already on the quote gets the tariff rate instead of a new line.
   const fits = (t, q, pairs) => pairs.every(([a, b]) => !S(t[a]) || !S(q[b]) || S(t[a]) === S(q[b]));
+  const listOf = (v) => (Array.isArray(v) ? v : (typeof v === 'string' && v ? JSON.parse(v) : []));
+  /** Containers of a quote, or of a job passed as one, by type. */
+  const boxesOf = async (q) => {
+    const src = q.is_job ? (await rows(q.is_job === MM ? 'freight.master.shipment.package' : 'freight.house.shipment.package', { shipment_id: String(q.id), package_mode: 'container' })).map((b) => [S(b.container_type_id), n(b.quantity) || 1])
+      : (await rows('shipment.quote.container.lines', { quotation_id: String(q.id) })).map((b) => [S(b.container_type_id), n(b.count) || 1]);
+    const by = new Map();
+    for (const [type, count] of src) if (type) by.set(type, (by.get(type) || 0) + count);
+    return [...by].map(([type, count]) => ({ type, count }));
+  };
   const tariffRows = async (kind, q) => {
     const TM = `tariff.${kind}`;
     const TL = `tariff.${kind}.line`;
@@ -544,11 +555,22 @@ if (own(QM)) {
     const pairs = [['transport_mode_id', 'transport_mode_id'], ['cargo_type_id', 'cargo_type_id'], ['shipment_type_id', 'shipment_type_id'], ['origin_port_id', 'port_of_loading_id'], ['destination_port_id', 'port_of_discharge_id'], ['carrier_id', 'carrier_id'], ...(kind === 'sell' ? [['customer_id', 'client_id']] : [])];
     const today = orm().today();
     const out = [];
+    const kg = n(q.chargeable_kg) || Math.max(n(q.gross_weight_unit), n(q.weight_volume_unit));
+    const boxes = await boxesOf(q);
     for (const t of (await rows(TM, {})).filter((x) => x.active !== false && fits(x, q, pairs))) {
       for (const l of await rows(TL, { [`${kind}_tariff_id`]: String(t.id) })) {
         if (l.active === false || l.is_active_charge === false) continue;
         if ((l.date_from && day(l.date_from) > today) || (l.date_to && day(l.date_to) < today)) continue;
-        out.push({ t, l });
+        // A weight band applies when the job's chargeable weight falls in it, and
+        // is priced per kg; without a band the line applies as before.
+        const banded = n(l.slab_start_value) || n(l.slab_end_value);
+        if (banded && !(kg && kg >= n(l.slab_start_value) && (!n(l.slab_end_value) || kg < n(l.slab_end_value)))) continue;
+        const quantity = banded ? kg : 1;
+        const low = n(l.min_charge) && quantity * n(l.unit_price) < n(l.min_charge);
+        const priced = { ...l, quantity: low ? 1 : quantity, unit_price: low ? n(l.min_charge) : l.unit_price, banded: !!banded || !!low };
+        const types = listOf(l.container_type_ids).map(String);
+        if (!types.length) out.push({ t, l: priced });
+        else for (const b of boxes) if (types.includes(b.type)) out.push({ t, l: { ...priced, container_type_id: b.type, quantity: b.count, banded: true } });
       }
     }
     return out;
@@ -571,9 +593,10 @@ if (own(QM)) {
           ? { sell_currency_id: cur && Number(cur), sell_amount_rate: n(l.unit_price), sell_conversion_rate: rate, debtor_partner_id: S(q.client_id) && Number(q.client_id) }
           : { cost_currency_id: cur && Number(cur), cost_amount_rate: n(l.unit_price), cost_conversion_rate: rate, creditor_partner_id: S(t.vendor_id) && Number(t.vendor_id) };
         const same = lines.find((x) => S(x.product_id) === prod && S(x.measurement_basis_id) === S(l.measurement_basis_id) && (!S(l.container_type_id) || S(x.container_type_id) === S(l.container_type_id)));
+        if (l.banded) side.quantity = l.quantity;
         if (same) { await orm().write(QL, [same.id], only(QL, side), ctx); Object.assign(same, side); updated += 1; continue; }
         const vals = only(QL, { quotation_id: q.id, product_id: Number(prod), service_name: await nameOf('product.product', prod), quantity: 1, measurement_basis_id: S(l.measurement_basis_id) && Number(l.measurement_basis_id), container_type_id: S(l.container_type_id) && Number(l.container_type_id), ...side });
-        const nid = await orm().create(QL, vals, ctx);
+        const nid = await D.addCharge(QL, vals, ctx);
         lines.push({ id: nid, ...vals, product_id: prod, measurement_basis_id: S(l.measurement_basis_id), container_type_id: S(l.container_type_id) });
         added += 1;
       }
@@ -689,7 +712,7 @@ if (own(QM)) {
         return input('Fetch from Charge-Master', 'cf_add_master_charges', { kind: 'records', model: 'product.product', domain: [], label: 'Charges' });
       }
       const kind = rev ? 'sell' : 'buy';
-      const asQuote = { ...j, port_of_loading_id: j.origin_port_un_location_id, port_of_discharge_id: j.destination_port_un_location_id, carrier_id: j.shipping_line_id };
+      const asQuote = { ...j, port_of_loading_id: j.origin_port_un_location_id, port_of_discharge_id: j.destination_port_un_location_id, carrier_id: j.shipping_line_id, is_job: c.job };
       const have = await rows(cm, { [c.link]: String(j.id) });
       let added = 0;
       let updated = 0;
@@ -698,9 +721,10 @@ if (own(QM)) {
         if (!prod) continue;
         const cur = S(l.currency_id) || S(t.currency_id);
         const side = { amount_currency_id: cur, amount_rate: n(l.unit_price), amount_conversion_rate: (cur && (await rateOf(cur, S(j.company_id)))) || 1 };
-        const same = have.find((x) => S(x.product_id) === prod && S(x.measurement_basis_id) === S(l.measurement_basis_id));
+        if (l.banded) side.quantity = l.quantity;
+        const same = have.find((x) => S(x.product_id) === prod && S(x.measurement_basis_id) === S(l.measurement_basis_id) && (!S(l.container_type_id) || !S(x.container_type_id) || S(x.container_type_id) === S(l.container_type_id)));
         if (same) { await orm().write(cm, [same.id], only(cm, side), ctx); updated += 1; continue; }
-        const vals = await lineVals(j, { product_id: prod, charge_description: await nameOf('product.product', prod), measurement_basis_id: S(l.measurement_basis_id), ...side, partner_id: rev ? S(j.client_id) : S(t.vendor_id) });
+        const vals = await lineVals(j, { product_id: prod, charge_description: await nameOf('product.product', prod), measurement_basis_id: S(l.measurement_basis_id), ...(S(l.container_type_id) ? { container_type_id: S(l.container_type_id) } : {}), ...side, partner_id: rev ? S(j.client_id) : S(t.vendor_id) });
         await orm().create(cm, vals, ctx);
         have.push({ ...vals, product_id: prod, measurement_basis_id: S(l.measurement_basis_id) });
         added += 1;
@@ -1052,4 +1076,4 @@ for (const b of ['button_cancel_posted_payments', 'button_abandon_cancel_posted_
 for (const b of ['payment_action_capture', 'payment_action_void']) button('account.move', b, off('Online card payment (payment acquirer)'));
 if (own('azure.key.vault.migrate.wizard')) button('azure.key.vault.migrate.wizard', 'action_migrate', off('Azure Key Vault'));
 
-module.exports = { legEvents, masterToHouses };
+module.exports = { legEvents, masterToHouses, putEvent };

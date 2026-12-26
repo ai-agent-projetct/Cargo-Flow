@@ -453,6 +453,9 @@ const write = async (m, ids, vals, ctx = {}) => {
   return true;
 };
 
+// Documents of their own: a record they refer to may go, they stay.
+const DOCUMENTS = new Set(['freight.house.shipment', 'freight.master.shipment', 'freight.service.job', 'shipment.quote', 'rate.request', 'account.move', 'account.asset']);
+const staysBehind = (child, parent) => DOCUMENTS.has(child) || (child === 'mawb.stock.line' && parent !== 'mawb.stock');
 const unlink = async (m, ids, ctx = {}) => {
   if (m === 'res.partner') return partner().unlink(ids);
   if (hooks().beforeUnlink) await hooks().beforeUnlink(m, ids, ctx);
@@ -465,6 +468,10 @@ const unlink = async (m, ids, ctx = {}) => {
       // Journal items belong to their entry: a charge or job only links to them.
       if (f.relation === 'account.move.line' && m !== 'account.move') {
         if (await require('./accounting').postedOf(lineIds)) throw httpError(422, 'You cannot delete an item linked to a posted entry.');
+        await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { id: { [Op.in]: lineIds } } });
+        continue;
+      }
+      if (staysBehind(f.relation, m)) {
         await R.MODELS[f.relation].update({ [f.relation_field]: null }, { where: { id: { [Op.in]: lineIds } } });
         continue;
       }

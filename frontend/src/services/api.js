@@ -782,6 +782,9 @@ export const publicPageAPI = {
 export const portalAPI = {
   get: () => api.get('/odoo-dpw/portal'),
   answerQuote: (id, data) => api.post(`/odoo-dpw/portal/quote/${id}`, data),
+  shipment: (id) => api.get(`/odoo-dpw/portal/shipment/${id}`),
+  emissions: () => api.get('/odoo-dpw/portal/emissions'),
+  document: (kind, id, doc) => api.get(`/odoo-dpw/portal/document/${kind}/${id}/${doc}`),
 };
 
 export const vendorPortalAPI = {

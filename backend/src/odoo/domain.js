@@ -3,7 +3,7 @@
 // Supports the prefix operators '&', '|', '!' (implicit AND between leaves),
 // the comparison operators the agency views use, and dotted paths through
 // many2one links ('repair_request_id.state'), resolved as id sub-queries.
-const { Op } = require('sequelize');
+const { Op, fn, col, where } = require('sequelize');
 
 const OPS = {
   '=': Op.eq, '!=': Op.ne, '<>': Op.ne, '>': Op.gt, '<': Op.lt, '>=': Op.gte, '<=': Op.lte,
@@ -50,6 +50,7 @@ const leaf = async ([path, op, value], ctx) => {
       const inverse = await ctx.inverseIds(f, ids);
       return { id: { [Op.in]: inverse } };
     }
+    if (f.type === 'many2many') return leaf([head, 'in', ids], ctx);
     return { [head]: { [Op.in]: ids.map(String) } };
   }
 
@@ -70,9 +71,15 @@ const leaf = async ([path, op, value], ctx) => {
   // many2many stored as a JSON id array.
   if (f.type === 'many2many') {
     const ids = (Array.isArray(value) ? value : [value]).filter((v) => v !== false && v !== null);
-    if (!ids.length) return op === '!=' || op === 'not in' ? {} : { [head]: null };
-    const like = ids.map((id) => ({ [head]: { [Op.like]: `%${JSON.stringify(id)}%` } }));
-    return op === 'not in' || op === '!=' ? { [Op.not]: { [Op.or]: like } } : { [Op.or]: like };
+    const not = op === '!=' || op === 'not in';
+    if (!ids.length) {
+      if (Array.isArray(value) && !value.length) return not ? {} : { id: null };
+      return not ? where(fn('JSON_LENGTH', col(head)), { [Op.gt]: 0 }) : { [Op.or]: [{ [head]: null }, where(fn('JSON_LENGTH', col(head)), 0)] };
+    }
+    // Whole ids only (7 is not in [771]), saved as numbers or as text.
+    const both = [...new Set(ids.map(String))].flatMap((id) => (/^\d+$/.test(id) ? [Number(id), id] : [id]));
+    const has = where(fn('JSON_OVERLAPS', col(head), JSON.stringify(both)), 1);
+    return not ? { [Op.or]: [{ [head]: null }, { [Op.not]: has }] } : has;
   }
 
   const v = (x) => (f.type === 'many2one' && x !== null && x !== false ? String(x) : x);
